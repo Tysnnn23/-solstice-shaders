@@ -1,0 +1,49 @@
+---
+name: iris-pipeline
+description: Structure d'un shader pack Iris/OptiFine pour Solstice (programmes, passes, buffers, dimensions Nether/End, menu d'options, profils). À utiliser avant de créer, renommer ou réorganiser des fichiers de shader ou shaders.properties.
+---
+
+# Pipeline Iris de Solstice
+
+## Arborescence
+```
+shaders/
+  shaders.properties      # options, profils, buffers, custom uniforms, images
+  dimension.properties    # mappe les dimensions (vanilla + moddées) vers les dossiers
+  lang/en_US.lang, fr_FR.lang
+  lib/                    # code partagé, inclus avec #include "/lib/..."
+    settings.glsl         # TOUS les #define d'options, un seul endroit
+    common/  atmosphere/  lighting/  shadows/  water/  clouds/  post/
+  world0/                 # Overworld
+  world-1/                # Nether
+  world1/                 # End
+tools/validate.py
+CHANGELOG.md  CREDITS.md  LICENSE
+```
+Chaque dossier de dimension contient des fichiers fins qui définissent une macro (`#define WORLD_OVERWORLD`, `WORLD_NETHER`, `WORLD_END`) puis incluent le programme partagé dans `/lib/programs/`. Aucune logique dupliquée entre dimensions.
+
+Rappel : quand un dossier `worldX` existe, seul son contenu est chargé pour cette dimension, et seuls les .vsh/.fsh y sont lus. Utiliser `dimension.properties` pour que les dimensions moddées retombent sur le bon dossier (Overworld par défaut).
+
+## Ordre des passes (Overworld)
+1. `shadow` : carte d'ombres (opaque + cutout). Les feuilles doivent y être en alpha-test pour que la lumière passe entre elles (indispensable aux godrays à travers les feuilles). `shadowcolor0` stocke la couleur des translucides (vitraux, eau) pour des ombres teintées.
+2. `shadowcomp` (optionnel, preset Haute+) : floodfill des lumières colorées à partir de la voxelisation des blocs lumineux d'Iris, stocké dans une custom image 3D.
+3. `gbuffers_*` : écrit albedo, normales encodées, lightmap, ID de matériau, données PBR (LabPBR) dans les colortex.
+4. `deferred*` : AO (GTAO/SSAO), éclairage des opaques, ciel/atmosphère dans une petite LUT.
+5. `gbuffers_water` / translucides : eau, verre, glace.
+6. `composite*` : réflexions (SSR), brouillard volumétrique + godrays, nuages volumétriques (demi-résolution), TAA, bloom (chaîne de downsample), exposition automatique.
+7. `final` : tonemap, étalonnage couleur, netteté légère.
+
+Documenter dans `lib/common/buffers.glsl` le rôle et le format de **chaque** colortex (ex. `colortex0 = RGBA16F scene HDR`). Un buffer sans entrée dans ce tableau est interdit.
+
+## Nether (world-1)
+Pas de soleil ni de carte d'ombres. Ambiance portée par : brouillard volumétrique teinté par biome (uniform `biome` / custom uniforms), lumière émissive de la lave et du feu, particules de chaleur subtiles (distorsion légère, désactivable).
+
+## End (world1)
+Ciel noir étoilé spécifique, lumière directionnelle froide et diffuse, brume violette en couches, bonus : godrays depuis le portail.
+
+## Options et menu
+- Tous les `#define` dans `lib/settings.glsl`, avec valeurs listées (`// [0 1 2]`) pour qu'Iris génère les sliders.
+- Écrans organisés dans `shaders.properties` : Éclairage, Ombres, Atmosphère, Eau, Nuages, Post-process, Dimensions.
+- Profils : `profile.PERFORMANCE`, `profile.MEDIUM`, `profile.HIGH`, `profile.ULTRA` (contenu défini par le skill `gpu-budget`).
+- Désactiver un programme entier via `program.<nom>.enabled=<OPTION>` plutôt qu'un `if` dans le shader quand un effet est coupé.
+- Traductions FR et EN pour chaque option.
