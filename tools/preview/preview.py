@@ -11,6 +11,7 @@ Usage (needs xvfb-run, Mesa, PyOpenGL, glfw, numpy, pillow):
     xvfb-run -a python3 tools/preview/preview.py --all --outdir /tmp/solstice
 """
 import argparse
+import tempfile
 import ctypes
 import math
 import re
@@ -181,10 +182,10 @@ class Renderer:
     # --- properties
     def read_props(self):
         text = (SHADERS / "shaders.properties").read_text()
-        tmp = Path("/tmp/claude-0/s/792645128367/scratchpad/solstice_props.properties")
-        tmp.parent.mkdir(parents=True, exist_ok=True)
-        tmp.write_text(V.preprocess_properties(text, self.option_values))
-        return V.read_properties(tmp)
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d) / "shaders.properties"
+            tmp.write_text(V.preprocess_properties(text, self.option_values))
+            return V.read_properties(tmp)
 
     def enabled(self, name):
         key = f"program.{self.world_dir}/{name}.enabled"

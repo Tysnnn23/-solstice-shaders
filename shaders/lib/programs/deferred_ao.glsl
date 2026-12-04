@@ -24,6 +24,10 @@ uniform sampler2D depthtex0;
 /* RENDERTARGETS: 5 */
 layout(location = 0) out vec4 outAo;
 
+// Alpha tag: colortex5 is shared with the volumetric light pass, whose alpha is a
+// transmittance (<= 1). composite_main uses the tag to tell that no VL was written.
+#define AO_TAG 2.0
+
 #if AO_MODE == 1
 const int AO_SLICES = 1;
 const int AO_STEPS = 4;
@@ -45,13 +49,13 @@ void main() {
     ivec2 lowPx = ivec2(gl_FragCoord.xy);
     ivec2 px = lowPx * 2;
     ivec2 fullSize = ivec2(viewSize);
-    if (px.x >= fullSize.x || px.y >= fullSize.y) { outAo = vec4(1.0, 0.0, 0.0, 1.0); return; }
+    if (px.x >= fullSize.x || px.y >= fullSize.y) { outAo = vec4(1.0, 0.0, 0.0, AO_TAG); return; }
 
     float depth = texelFetch(depthtex0, px, 0).r;
-    if (depth >= 1.0 || isHand(depth)) { outAo = vec4(1.0, 1e4, 0.0, 1.0); return; }
+    if (depth >= 1.0 || isHand(depth)) { outAo = vec4(1.0, 1e4, 0.0, AO_TAG); return; }
 
 #if AO_MODE == 0
-    outAo = vec4(1.0, linearDepth(depth), 0.0, 1.0);
+    outAo = vec4(1.0, linearDepth(depth), 0.0, AO_TAG);
 #else
     vec3 vp = viewPosAt(px);
     vec3 nWorld = decodeNormal(texelFetch(colortex2, px, 0).xy);
@@ -62,7 +66,7 @@ void main() {
     float radius = AO_RADIUS;
     // Screen radius in full-res pixels, capped to keep the cache happy.
     float radiusPx = min(radius * gbufferProjection[1][1] / dist * 0.5 * viewHeight, 0.12 * viewHeight);
-    if (radiusPx < 1.5) { outAo = vec4(1.0, dist, 0.0, 1.0); return; }
+    if (radiusPx < 1.5) { outAo = vec4(1.0, dist, 0.0, AO_TAG); return; }
 
     float noiseA = ignTemporal(gl_FragCoord.xy, frameCounter);
     float noiseB = fract(ign(gl_FragCoord.xy + 37.0) + r1(frameCounter & 63));
@@ -108,7 +112,7 @@ void main() {
         visibility += projLen * 0.25 * (arc0 + arc1);
     }
     visibility = saturate(visibility / float(AO_SLICES));
-    outAo = vec4(visibility, dist, 0.0, 1.0);
+    outAo = vec4(visibility, dist, 0.0, AO_TAG);
 #endif
 }
 #endif

@@ -311,6 +311,9 @@ void main() {
         float vlStart = shadowDistance * 0.95;
   #endif
         vec4 vl = upsampleBilateral(colortex5, gl_FragCoord.xy, depth0 >= 1.0 ? 1e4 : linearDepth(depth0), 0.5);
+        // The VL pass did not run (disabled program): colortex5 still holds the ambient
+        // occlusion of deferred, tagged with alpha 2. Never read that as light.
+        if (vl.a > 1.5) vl = vec4(0.0, 0.0, 0.0, 1.0);
         color = color * vl.a + vl.rgb;
 #else
         float vlStart = 0.0;

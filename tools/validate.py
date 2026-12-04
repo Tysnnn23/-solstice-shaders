@@ -355,11 +355,61 @@ IRIS_INJECTED = {
 def check_reserved_names():
     pat = re.compile(r"\b(" + "|".join(sorted(IRIS_INJECTED)) + r")\b")
     for p in SHADERS.rglob("*"):
-        if p.suffix in (".glsl", ".vsh", ".fsh", ".gsh", ".csh"):
+        if p.suffix in SHADER_SUFFIXES:
             for i, line in enumerate(p.read_text().splitlines(), 1):
                 m = pat.search(line.split("//")[0])
                 if m:
                     err(f"{p.relative_to(SHADERS)}:{i}: '{m.group(1)}' is injected by Iris into Sodium shaders, rename it")
+
+
+# --------------------------------------------------------------------------- Iris option rules
+SHADER_SUFFIXES = (".glsl", ".vsh", ".fsh", ".gsh", ".csh")
+# Keys Iris reads from the raw (not preprocessed) shaders.properties.
+RAW_KEYS = re.compile(r"^(screen(\..*)?|sliders|profile\..*|iris\.features\..*)$")
+
+
+def check_iris_option_rules(opts):
+    """Two Iris behaviours that an offline compile cannot see (shaderpack/option/
+    OptionAnnotatedSource.java and shaderpack/preprocessor/PropertiesPreprocessor.java):
+
+    1. A boolean #define is a configurable option only if some shader line is exactly
+       "#ifdef NAME" or "#ifndef NAME" ("#if defined NAME" does not count). Otherwise the
+       option is missing from the menu and profiles, and is never defined as a macro in
+       shaders.properties, so every "#ifdef NAME" there silently takes the wrong branch.
+    2. .properties files go through a C preprocessor with every option defined as a macro:
+       an option name used as a plain word outside the menu keys is replaced by its value.
+    """
+    referenced = set()
+    ref = re.compile(r"^#(?:ifdef|ifndef)\s+([A-Za-z_]\w*)$")
+    for p in SHADERS.rglob("*"):
+        if p.suffix in SHADER_SUFFIXES:
+            for line in p.read_text().splitlines():
+                m = ref.match(line.strip())
+                if m:
+                    referenced.add(m.group(1))
+    for name, o in opts.items():
+        if o["kind"] == "bool" and name not in referenced:
+            err(f"settings.glsl: boolean option {name} has no plain '#ifdef {name}' line in the shaders, "
+                f"Iris will not treat it as an option")
+
+    names = set(opts)
+    for p in sorted(SHADERS.glob("*.properties")):
+        logical = ""
+        for i, raw in enumerate(p.read_text().splitlines(), 1):
+            st = raw.strip()
+            if st.startswith("#") or not st:
+                logical = ""
+                continue
+            logical += st.rstrip("\\")
+            if st.endswith("\\"):
+                continue
+            line, logical = logical, ""
+            key = re.split(r"[=:]", line, maxsplit=1)[0].strip()
+            if p.name == "shaders.properties" and RAW_KEYS.match(key):
+                continue
+            for tok in re.findall(r"[A-Za-z_]\w*", line):
+                if tok in names:
+                    err(f"{p.name}:{i}: '{tok}' is an option name, Iris would replace it by the option value here")
 
 
 # --------------------------------------------------------------------------- main
@@ -377,6 +427,7 @@ def main():
     props = check_menu_and_lang(opts)
     check_buffers()
     check_reserved_names()
+    check_iris_option_rules(opts)
 
     settings_text = (SHADERS / "lib/settings.glsl").read_text()
     variants = {"default": settings_text}

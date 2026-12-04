@@ -117,4 +117,67 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 // Diagnostic mosaic of the intermediate buffers (see lib/post/debug_view.glsl).
 //#define DEBUG_VIEW
 
+// Iris only turns a boolean #define into a menu option (and into a macro usable in
+// shaders.properties) when some shader line is exactly "#ifdef NAME" or "#ifndef NAME".
+// "#if defined NAME" does not count. Keep one reference per boolean option here:
+// tools/validate.py fails if one is missing.
+#ifdef COLORED_LIGHTS
+#endif
+#ifdef HAND_LIGHT
+#endif
+#ifdef SHADOWS
+#endif
+#ifdef COLORED_SHADOWS
+#endif
+#ifdef VOLUMETRIC_LIGHT
+#endif
+#ifdef SCREEN_GODRAYS
+#endif
+#ifdef WATER_WAVES
+#endif
+#ifdef WATER_CAUSTICS
+#endif
+#ifdef RAIN_PUDDLES
+#endif
+#ifdef RAIN_RIPPLES
+#endif
+#ifdef LABPBR
+#endif
+#ifdef NORMAL_MAPPING
+#endif
+#ifdef WAVING_PLANTS
+#endif
+#ifdef STARS
+#endif
+#ifdef BORDER_FOG
+#endif
+#ifdef VANILLA_CLOUDS
+#endif
+#ifdef VOLUMETRIC_CLOUDS
+#endif
+#ifdef CIRRUS
+#endif
+#ifdef CLOUD_SHADOWS
+#endif
+#ifdef LIGHTNING_FLASH
+#endif
+#ifdef NETHER_SMOKE
+#endif
+#ifdef HEAT_HAZE
+#endif
+#ifdef END_FLASH
+#endif
+#ifdef FOG_BLOCKLIGHT
+#endif
+#ifdef BLOOM
+#endif
+#ifdef LENS_FLARE
+#endif
+#ifdef TAA
+#endif
+#ifdef AUTO_EXPOSURE
+#endif
+#ifdef DEBUG_VIEW
+#endif
+
 #endif

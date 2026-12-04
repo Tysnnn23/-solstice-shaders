@@ -2,6 +2,13 @@
 
 Format : une section par version, la plus récente en haut.
 
+## [1.0.3] — Correctif de l'écran vert
+- **Cause de l'écran vert et surexposé** : Iris ne reconnaît une option on/off que si un shader contient une ligne `#ifdef NOM` toute simple. Huit options du pack n'étaient testées qu'avec `#if defined NOM` (ombres, lumière volumétrique, lumières colorées, godrays écran, normal mapping, air chaud, halos des lumières, reflets d'objectif). Iris les ignorait donc dans `shaders.properties` et coupait les passes d'ombres, de lumière volumétrique et de lumières colorées, alors que le reste du pack les attendait : l'image affichait un buffer de distance à la place de la lumière du brouillard (vert de plus en plus fort avec la distance, ciel et main blancs).
+- Correction : chaque option on/off a maintenant sa ligne de référence dans `lib/settings.glsl`. Les passes d'ombres, de godrays et de lumières colorées tournent enfin en jeu, et ces huit options apparaissent dans le menu et suivent les profils.
+- Sécurité : si la passe de lumière volumétrique ne tourne pas, l'image reste normale (sans brume volumétrique) au lieu de virer au vert.
+- `tools/validate.py` vérifie désormais cette règle d'Iris, et qu'aucun nom d'option n'est utilisé comme mot ordinaire dans les fichiers `.properties` (Iris le remplacerait par sa valeur).
+- Défaut reproduit à l'identique sur le banc de test avant correction ; les ombres, godrays et lumières colorées n'ont **pas encore été vus en jeu**.
+
 ## [1.0.2] — Diagnostic
 - Nouvelle option **Vue de diagnostic** (menu Post-traitement, désactivée par défaut) : 20 vignettes montrant les étapes internes du rendu (couleurs des blocs, lumière, profondeur, ombres, brouillard, nuages, bloom, exposition...). Sert à localiser un défaut d'affichage à partir d'une seule capture.
 - Garde-fous : une valeur invalide (NaN/infini) dans l'image ne peut plus fausser l'exposition automatique ni le bloom, ni rester dans le volume des lumières colorées.
