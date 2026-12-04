@@ -138,9 +138,11 @@ flat in float rainSheet;
 // another at their own speed, and a drop shows where the sheet passes through it. Drops
 // therefore have their place in space: they slide past each other when the player moves
 // and never line up like the streaks of a texture. Returns the coverage of the pixel.
-float rainSlice(vec3 pos, float viewDist) {
+float rainSlice(vec3 pos, vec2 lean, float viewDist) {
     float pixel = viewDist * 2.0 / (gbufferProjection[1][1] * viewHeight);
     float coverage = 0.0;
+    // Wind: shear the field along the sheet, the drops then fall at an angle.
+    pos.xz += lean * pos.y;
     // Two fields of drops laid over each other, on grids that never coincide.
     for (int layer = 0; layer < 2; ++layer) {
         float grid = layer == 0 ? 0.07 : 0.093;
@@ -244,7 +246,14 @@ void main() {
     if (rainSheet > 0.5) {
         float viewDist = length(playerPos);
         // mod(): the drop columns are a few centimetres wide, keep the numbers small.
-        float drops = rainSlice(playerPos + mod(cameraPosition, 256.0), viewDist);
+        // Only the part of the wind that lies in the sheet can show: across it, a leaning
+        // drop would be cut into a dot.
+        vec3 sheetNormal = cross(dFdx(playerPos), dFdy(playerPos));
+        vec2 sheetDir = vec2(-sheetNormal.z, sheetNormal.x);
+        sheetDir *= inversesqrt(max(dot(sheetDir, sheetDir), 1e-12));
+        const vec2 windDir = vec2(0.8, 0.6);
+        vec2 lean = sheetDir * dot(sheetDir, windDir) * RAIN_WIND * (0.22 + 0.3 * thunderStrength);
+        float drops = rainSlice(playerPos + mod(cameraPosition, 256.0), lean, viewDist);
         // Right in front of the eyes a drop is a blur: let it go.
         drops *= vertexColor.a * smoothstep(1.0, 3.0, viewDist);
         if (drops < 0.004) discard;

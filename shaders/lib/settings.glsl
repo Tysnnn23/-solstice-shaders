@@ -104,6 +104,7 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #define LIGHTNING_FLASH
 #define REALISTIC_RAIN
 #define RAIN_AMOUNT 1.0 // [0.5 0.75 1.0 1.5 2.0]
+#define RAIN_WIND 1.0 // [0.0 0.5 1.0 1.5 2.0]
 
 // ---------------------------------------------------------------- Nether & End
 #define NETHER_FOG_DENSITY 1.0 // [0.25 0.5 0.75 1.0 1.5 2.0 3.0]
