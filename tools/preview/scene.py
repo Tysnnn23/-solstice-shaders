@@ -593,8 +593,10 @@ def rain(sc):
             lm = (0, 240)
             out += [_vert((x - sx, top, z - sz), (0, v0), lm, col), _vert((x + sx, top, z + sz), (1, v0), lm, col),
                     _vert((x + sx, bottom, z + sz), (1, v1), lm, col), _vert((x - sx, bottom, z - sz), (0, v1), lm, col)]
+    # No depth write: vanilla only writes the depth of the weather in "Fabulous" graphics,
+    # which Iris turns off.
     sheets = dict(prog="gbuffers_weather", verts=np.array(out, np.float32).reshape(-1, STRIDE), stage="forward",
-                  texture=sc.get("sheet", "rain"))
+                  texture=sc.get("sheet", "rain"), depth=False)
     # Splash particles: small sprites facing the camera, just above the ground in view.
     fwd = np.array(sc["target"], float) - cam
     fwd /= np.linalg.norm(fwd)

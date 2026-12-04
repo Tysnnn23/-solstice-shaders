@@ -65,6 +65,9 @@ layout(location = 0) out vec4 outColor;
 #if defined WORLD_OVERWORLD
 #define USE_CLOUDS
 uniform sampler2D colortex7;
+#ifdef WORLD_OVERWORLD
+uniform sampler2D colortex9;
+#endif
 #if CLOUD_QUALITY == 1
 const float CLOUD_PASS_SCALE = 0.25;
 #else
@@ -440,6 +443,11 @@ void main() {
 #endif
         color = applyAtmosphericFog(color, playerPos0, depth0 >= 1.0, vlStart);
     }
+#ifdef WORLD_OVERWORLD
+    // Rain and snow fall right around the player: over the clouds and the fog.
+    vec4 weather = texelFetch(colortex9, px, 0);
+    color = color * (1.0 - weather.a) + weather.rgb;
+#endif
 #ifndef DEBUG_VIEW
     if (any(isnan(color)) || any(isinf(color))) color = vec3(0.0);
     color = min(color, vec3(1e4));

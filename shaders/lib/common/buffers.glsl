@@ -24,6 +24,9 @@
                                                alpha, cleared to 0 each frame.
  colortex7  RGBA16F         half   no          Volumetric clouds: rgb = in-scatter, a = transmittance.
  colortex8  R11F_G11F_B10F  full   no          Bloom tile atlas (built from colortex0 mip levels).
+ colortex9  RGBA16F         full   no          Rain and snow (gbuffers_weather), premultiplied alpha, cleared to 0
+                                               each frame. Apart from colortex6: the weather writes no depth, so it
+                                               is laid over the picture after the clouds and the fog.
 
  The half-resolution passes use `scale.<pass> = 0.5` and recompute their uv from
  gl_FragCoord, so they stay correct even if the scale directive were ignored.
@@ -40,6 +43,7 @@ const int colortex5Format = RGBA16F;
 const int colortex6Format = RGBA16F;
 const int colortex7Format = RGBA16F;
 const int colortex8Format = R11F_G11F_B10F;
+const int colortex9Format = RGBA16F;
 
 const bool colortex0Clear = false;
 const bool colortex1Clear = true;
@@ -53,6 +57,8 @@ const bool colortex6Clear = true;
 const vec4 colortex6ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 const bool colortex7Clear = false;
 const bool colortex8Clear = false;
+const bool colortex9Clear = true;
+const vec4 colortex9ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 */
 
 // Sky LUT layout inside colortex4 (texels).

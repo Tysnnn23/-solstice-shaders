@@ -121,6 +121,9 @@ flat in vec3 lightColor;
 layout(location = 0) out vec4 outColor;
 layout(location = 1) out vec4 outGbufferA;
 layout(location = 2) out vec4 outGbufferB;
+#elif defined PROG_WEATHER
+/* RENDERTARGETS: 9 */
+layout(location = 0) out vec4 outColor;
 #else
 /* RENDERTARGETS: 6 */
 layout(location = 0) out vec4 outColor;
@@ -136,28 +139,34 @@ flat in float rainSheet;
 // therefore have their place in space: they slide past each other when the player moves
 // and never line up like the streaks of a texture. Returns the coverage of the pixel.
 float rainSlice(vec3 pos, float viewDist) {
-    const float grid = 0.07;
-    vec2 cell = floor(pos.xz / grid);
-    ivec2 ci = ivec2(cell) & 4095;
-    vec3 h = hash33(uvec3(ci, 53));
-    // Fall: 8 to 11 blocks per second. A column is cut into rows, one drop at most in each.
-    const float rowHeight = 2.2;
-    float fall = (pos.y + frameTimeCounter * (8.0 + 3.0 * h.z)) / rowHeight + h.x * 9.0;
-    float row = floor(fall);
-    vec3 k = hash33(uvec3(ci.x + (int(row) & 1023) * 4096, ci.y, 71));
-    if (k.z > 0.7 * RAIN_AMOUNT) return 0.0;
-    // The streak left by the drop during the exposure: 0.3 to 0.8 block, soft at both ends.
-    float len = (0.3 + 0.5 * k.x) / rowHeight;
-    float y = (fract(fall) - (1.0 - len) * fract(k.y * 7.3)) / len;
-    if (y <= 0.0 || y >= 1.0) return 0.0;
-    float body = smoothstep(0.0, 0.12, y) * (1.0 - smoothstep(0.35, 1.0, y));
-    // About a centimetre across. Thinner than a pixel, it keeps one pixel and fades.
-    float radius = 0.004 + 0.004 * h.y;
     float pixel = viewDist * 2.0 / (gbufferProjection[1][1] * viewHeight);
-    float w = max(radius, 0.6 * pixel);
-    float d = distance(pos.xz, (cell + 0.15 + 0.7 * k.xy) * grid);
-    float line = (1.0 - smoothstep(0.3 * w, w, d)) * min(1.0, radius / (0.6 * pixel));
-    return line * body * (0.55 + 0.45 * k.x);
+    float coverage = 0.0;
+    // Two fields of drops laid over each other, on grids that never coincide.
+    for (int layer = 0; layer < 2; ++layer) {
+        float grid = layer == 0 ? 0.07 : 0.093;
+        vec2 p = pos.xz + float(layer) * vec2(0.37, 0.19);
+        vec2 cell = floor(p / grid);
+        ivec2 ci = ivec2(cell) & 4095;
+        vec3 h = hash33(uvec3(ci, 53 + layer));
+        // Fall: 8 to 11 blocks per second. A column is cut into rows, one drop at most in each.
+        const float rowHeight = 2.2;
+        float fall = (pos.y + frameTimeCounter * (8.0 + 3.0 * h.z)) / rowHeight + h.x * 9.0;
+        float row = floor(fall);
+        vec3 k = hash33(uvec3(ci.x + (int(row) & 1023) * 4096, ci.y, 71 + layer));
+        if (k.z > 0.62 * RAIN_AMOUNT) continue;
+        // The streak left by the drop during the exposure: 0.3 to 0.8 block, soft at both ends.
+        float len = (0.3 + 0.5 * k.x) / rowHeight;
+        float y = (fract(fall) - (1.0 - len) * fract(k.y * 7.3)) / len;
+        if (y <= 0.0 || y >= 1.0) continue;
+        float body = smoothstep(0.0, 0.12, y) * (1.0 - smoothstep(0.35, 1.0, y));
+        // About a centimetre across. Thinner than a pixel, it keeps one pixel and fades.
+        float radius = 0.004 + 0.004 * h.y;
+        float w = max(radius, 0.6 * pixel);
+        float d = distance(p, (cell + 0.15 + 0.7 * k.xy) * grid);
+        float line = (1.0 - smoothstep(0.3 * w, w, d)) * min(1.0, radius / (0.6 * pixel));
+        coverage += line * body * (0.55 + 0.45 * k.x);
+    }
+    return min(coverage, 1.0);
 }
 #endif
 
@@ -244,9 +253,9 @@ void main() {
         vec3 viewDir = playerPos / viewDist;
         float forwardGlow = pow(saturate(dot(viewDir, lightDir)), 6.0);
         vec3 skyBehind = sampleSkyView(normalize(vec3(viewDir.x, abs(viewDir.y) + 0.4, viewDir.z)));
-        vec3 dropLight = ambientAndBlock(vec3(0.0, 1.0, 0.0), lmcoord) * 2.0
-                       + (skyBehind * 2.2 + lightColor * (0.1 + 0.8 * forwardGlow)) * skylightFalloff(lmcoord.y);
-        outColor = vec4(vec3(0.82, 0.87, 0.94) * dropLight, drops * 0.6);
+        vec3 dropLight = ambientAndBlock(vec3(0.0, 1.0, 0.0), lmcoord) * 3.0
+                       + (skyBehind * 4.2 + lightColor * (0.1 + 0.8 * forwardGlow)) * skylightFalloff(lmcoord.y);
+        outColor = vec4(vec3(0.82, 0.87, 0.94) * dropLight, drops * 0.78);
         return;
     }
     #endif

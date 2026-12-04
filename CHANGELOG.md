@@ -2,6 +2,13 @@
 
 Format : une section par version, la plus récente en haut.
 
+## [1.4.1] — Pluie visible devant le ciel
+- **Pluie et neige cachées par les nuages et le brouillard** : elles étaient mélangées à l'image *avant* les nuages et le brouillard, qui les recouvraient ; on ne voyait donc les gouttes que devant le sol proche, presque jamais devant le ciel. Elles ont maintenant leur propre tampon (`colortex9`) ajouté en tout dernier : elles passent devant tout, comme elles tombent juste autour du joueur.
+- **Pluie plus fournie** : un deuxième champ de gouttes, décalé et d'un autre pas, croise le premier (plus de profondeur, moins de régularité) ; un peu plus de gouttes, plus claires et un peu plus opaques pour se détacher du ciel gris. De nuit elles restent discrètes, éclairées surtout par les lampes.
+- Banc de test : les nappes de pluie n'écrivent plus la profondeur, comme dans Minecraft sous Iris (c'est ce qui masquait le problème ci-dessus).
+
+Vérifié hors jeu uniquement (compilation, 50 scènes sans valeur invalide) : **pas vue en jeu**.
+
 ## [1.4.0] — Pluie refaite, braises du Nether
 Corrections (retours du joueur) :
 - **Braises du Nether qui partent dans tous les sens** quand on avance ou qu'on saute : elles étaient calculées sur trois « coquilles » centrées sur le joueur, donc chaque pas en faisait apparaître d'autres. Elles sont maintenant placées dans le monde (un réseau fixe qui ne fait que monter doucement) : elles restent à leur place quand on marche, tourne ou saute, et défilent normalement.
