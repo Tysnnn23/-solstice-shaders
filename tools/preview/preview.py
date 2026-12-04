@@ -680,6 +680,8 @@ SCENES = {
     "nether":      dict(world="nether", cam=(-20, 44, -20), target=(10, 34, 10), time=6000, fogColor=(0.33, 0.04, 0.03)),
     "end":         dict(world="end", cam=(-30, 70, -30), target=(0, 66, 0), time=6000, fogColor=(0.06, 0.04, 0.08)),
     "nether_soul": dict(world="nether", cam=(-20, 44, -20), target=(10, 34, 10), time=6000, fogColor=(0.106, 0.278, 0.271)),
+    "in_lava":     dict(world="nether", cam=(5, 29.5, 15), target=(10, 29, 20), time=6000, fogColor=(0.6, 0.1, 0.0), eyeInWater=2),
+    "in_snow":     dict(world="overworld", cam=(-8, 74, 40), target=(30, 74, -20), time=6000, fogColor=(0.62, 0.73, 0.89), eyeInWater=3),
     "nether_glow": dict(world="nether", cam=(-14, 42, 4), target=(-6, 40, -4), time=6000, fogColor=(0.33, 0.04, 0.03)),
     "nether_lava": dict(world="nether", cam=(-12, 36, 30), target=(5, 30, 15), time=6000, fogColor=(0.33, 0.04, 0.03)),
     "end_flash":   dict(world="end", cam=(-30, 70, -30), target=(0, 80, 0), time=6000, fogColor=(0.06, 0.04, 0.08),

@@ -98,6 +98,10 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #define FOG_BLOCKLIGHT
 
 // ---------------------------------------------------------------- Post-process
+#define BLOOM
+#define BLOOM_STRENGTH 1.0 // [0.25 0.5 0.75 1.0 1.5 2.0 3.0]
+//#define LENS_FLARE
+#define LENS_FLARE_STRENGTH 1.0 // [0.5 1.0 1.5 2.0]
 #define TAA
 #define TAA_SHARPNESS 0.4 // [0.0 0.2 0.4 0.6 0.8 1.0]
 #define AUTO_EXPOSURE

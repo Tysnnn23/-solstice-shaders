@@ -2,6 +2,14 @@
 
 Format : une section par version, la plus récente en haut.
 
+## [1.0.0] — Phase 8 : finitions
+- Bloom physique : la scène floutée à 7 échelles (atlas de tuiles construit depuis les mipmaps, filtre tente, moyenne de Karis contre le scintillement), recombinée en B-spline bicubique ; mélange qui conserve l'énergie, plus marqué sous la pluie et sous l'eau.
+- Reflets d'objectif optionnels (profil Ultra) : fantômes colorés et halo quand le soleil est visible, suivent la couleur et la force réelles du soleil.
+- Profils : bloom léger en Performance, reflets d'objectif en Ultra.
+- Halos des lumières dans le brouillard limités aux abords des sources (pas de voile chaud sur toute une nuit).
+- README complet (installation, profils, outils), traductions FR/EN de toutes les options.
+- Banc de test : scènes dans la lave et la neige poudreuse, vérification NaN sur toutes les scènes.
+
 ## [0.7.0] — Phase 7 : Nether et End
 - Nether : brume volumétrique teintée selon le biome (rouge, sarcelle dans la vallée des âmes...), couche épaisse au-dessus de l'océan de lave, fumée qui monte lentement, lueur orange de la lave renvoyée par la brume.
 - Halos : les torches, la lave, la pierre lumineuse et les portails éclairent la brume autour d'eux (avec les lumières colorées, Haute et Ultra).

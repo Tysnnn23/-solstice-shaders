@@ -1,23 +1,46 @@
 # Solstice Shaders
 
-Shader pack réaliste et optimisé pour **Minecraft Java 26.2**, chargé par **Iris 1.11+**.
-Inspiré de Photon, Complementary Unbound et Chocapic13, mais écrit de zéro.
+Shader pack réaliste pour **Minecraft Java 26.2**, chargé par **Iris 1.11+** (Sodium requis), rendu OpenGL.
+Inspiré de Photon, Complementary Unbound et Chocapic13, mais écrit de zéro (voir `CREDITS.md`).
 
-> 🚧 En développement. Le pack sera construit phase par phase (voir `PROMPT.md`).
+## Ce que fait le pack
+- **Ciel physique** : diffusion Rayleigh/Mie/ozone, couchers de soleil naturels, lune selon ses phases, étoiles, effet Purkinje la nuit.
+- **Ombres douces** : PCSS (pénombre qui s'élargit avec la distance), ombres colorées à travers le verre, transmission dans les feuilles.
+- **Volumétrique** : godrays à travers les feuilles, brume matinale, brouillard plus dense sous la pluie.
+- **Lumières réalistes** : couleur réelle de chaque source (torche, lanterne, feu des âmes...), lumières colorées qui se mélangent, scintillement des flammes, lumière tenue en main, adaptation de l'œil.
+- **Eau** : vagues, réfraction, absorption, caustiques, reflets (SSR), vue sous l'eau, flaques et surfaces mouillées sous la pluie.
+- **Nuages** : cumulus volumétriques, cirrus, ombres des nuages, couche grise sous la pluie, éclairs, ciel différent chaque jour.
+- **Nether** : brume volumétrique teintée selon le biome, lueur de l'océan de lave, fumée, air chaud qui ondule.
+- **End** : ciel noir étoilé avec nébuleuse, brume violette en couches, lumière froide et diffuse, flashs de l'End.
+- **Post-process** : TAA, bloom physique, reflets d'objectif (optionnels), tonemap AgX ou ACES, étalonnage.
 
-## Objectifs
-- Atmosphère physique, couchers de soleil naturels, ombres douces
-- Godrays volumétriques à travers les feuilles
-- Lumières réalistes : vraies couleurs par source, scintillement, lumières colorées, adaptation de l'œil
-- Eau, reflets et nuages volumétriques
-- Overworld, Nether et End
-- 4 presets (Performance, Moyen, Haute, Ultra) calibrés sur une RTX 5060
+## Installation
+1. Installe **Iris 1.11+** (avec Sodium) pour Minecraft 26.2.
+2. Télécharge `dist/Solstice-<version>.zip` et mets-le **sans le dézipper** dans `.minecraft/shaderpacks/`.
+3. En jeu : Options → Vidéo → Packs de shaders → **Solstice**.
+4. Choisis un profil en haut du menu du pack : **Performance**, **Moyen**, **Haute** ou **Ultra**.
 
-## Pour développer avec Claude
-Ouvre une session Claude Code sur ce dépôt et colle le contenu de `PROMPT.md`.
+## Profils
+| Effet | Performance | Moyen | Haute | Ultra |
+|---|---|---|---|---|
+| Carte d'ombres | 1024, PCF | 2048, PCF | 2048, PCSS | 4096, PCSS |
+| Godrays / brume volumétrique | godrays écran | 8 pas | 12 pas | 20 pas |
+| Lumières colorées | non | non | 64 blocs | 96 blocs |
+| Nuages | plats | volumétriques ¼ rés. | ½ rés. | ½ rés., plus de pas |
+| Occlusion ambiante | non | SSAO | GTAO | GTAO+ |
+| Reflets SSR | ciel seul | eau | eau + surfaces brillantes | toutes surfaces |
+| Bloom | léger | oui | oui | oui + reflets d'objectif |
+
+Les profils sont calibrés pour une RTX 5060 en 1080p, distance de rendu 16. Chaque effet reste réglable à la main dans les écrans du menu.
+
+## Développement
+- `python3 tools/validate.py` : compile chaque programme pour chaque profil (glslang), vérifie le menu, les traductions et les buffers. `--gl` compile aussi avec le pilote OpenGL.
+- `python3 tools/gen_programs.py` : régénère les fichiers fins `world*/` à partir de `shaders/lib/programs/`.
+- `python3 tools/gen_noise.py` : régénère la texture de bruit 3D des nuages.
+- `python3 tools/package.py` : construit `dist/Solstice-<version>.zip` (version lue dans `CHANGELOG.md`).
+- `tools/preview/` : banc de rendu hors jeu (scènes de test simplifiées, aucune valeur de FPS représentative).
+
 Les règles du projet sont dans `CLAUDE.md`, les skills dans `.claude/skills/`.
 
-## Installation (une fois des versions publiées)
-1. Installe Iris (Sodium inclus) pour Minecraft 26.2.
-2. Mets le zip de `dist/` dans `.minecraft/shaderpacks/` sans le dézipper.
-3. En jeu : Options → Vidéo → Shader Packs → Solstice.
+## Licence
+Pas encore choisie par l'auteur (voir `CREDITS.md` pour les licences des projets dont Solstice s'inspire).

@@ -56,6 +56,7 @@ PROGRAMS = {
     "composite1":             ("composite_clouds.glsl", [], "vf", "410", ["world0"]),
     "composite2":             ("composite_main.glsl", [], "vf", "410", None),
     "composite3":             ("composite_taa.glsl", [], "vf", "410", None),
+    "composite4":             ("composite_bloom.glsl", [], "vf", "410", None),
     "final":                  ("final.glsl", [], "vf", "410", None),
 }
 

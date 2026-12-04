@@ -7,6 +7,7 @@
 #include "/lib/common/noise.glsl"
 #include "/lib/common/space.glsl"
 #include "/lib/post/tonemap.glsl"
+#include "/lib/post/bloom.glsl"
 
 uniform sampler2D colortex3;
 uniform sampler2D colortex4;
@@ -35,6 +36,85 @@ void main() {
 #ifdef FSH
 uniform sampler2D colortex0;
 uniform sampler2D depthtex0;
+
+#ifdef BLOOM
+uniform sampler2D colortex8;
+
+// Cubic B-spline sampling from 4 bilinear taps (Sigg & Hadwiger 2005): smooth
+// reconstruction of the small tiles, no blocky upscaling. p in texels.
+vec3 sampleBicubic(sampler2D tex, vec2 p, vec2 texSize) {
+    p -= 0.5;
+    vec2 i = floor(p), f = p - i;
+    vec2 f2 = f * f, f3 = f2 * f;
+    vec2 w0 = (1.0 - 3.0 * f + 3.0 * f2 - f3) / 6.0;
+    vec2 w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0;
+    vec2 w2 = (1.0 + 3.0 * f + 3.0 * f2 - 3.0 * f3) / 6.0;
+    vec2 w3 = f3 / 6.0;
+    vec2 g0 = w0 + w1, g1 = w2 + w3;
+    vec2 h0 = (i - 0.5 + w1 / g0) / texSize;
+    vec2 h1 = (i + 1.5 + w3 / g1) / texSize;
+    return g0.y * (g0.x * textureLod(tex, h0, 0.0).rgb + g1.x * textureLod(tex, vec2(h1.x, h0.y), 0.0).rgb)
+         + g1.y * (g0.x * textureLod(tex, vec2(h0.x, h1.y), 0.0).rgb + g1.x * textureLod(tex, h1, 0.0).rgb);
+}
+
+// Sum of the blurred levels: a wide, smooth point-spread function.
+vec3 bloomAt(vec2 uv) {
+    vec3 sum = vec3(0.0);
+    float wsum = 0.0, w = 1.0;
+    for (int level = BLOOM_FIRST; level <= BLOOM_LAST; ++level) {
+        vec2 size = bloomTileSize(level);
+        vec2 p = bloomTileOffset(level) + clamp(uv, 0.0, 1.0) * size;
+        sum += sampleBicubic(colortex8, p, viewSize) * w;
+        wsum += w;
+        w *= 0.85;
+    }
+    return sum / wsum;
+}
+#endif
+
+#if defined LENS_FLARE && defined WORLD_OVERWORLD
+// Sun lens flare, in display space: ghosts on the line from the sun through the screen
+// center (reflections between lens elements) and a faint halo. Fades when the sun is
+// hidden (depth taps around it), low, or behind clouds and rain.
+vec3 lensFlare(vec2 uv) {
+    if (sunPosition.z > 0.0) return vec3(0.0);
+    vec4 clip = gbufferProjection * vec4(sunPosition, 1.0);
+    vec2 sunUv = clip.xy / clip.w * 0.5 + 0.5;
+    if (any(lessThan(sunUv, vec2(-0.1))) || any(greaterThan(sunUv, vec2(1.1)))) return vec3(0.0);
+    float vis = 0.0;
+    for (int i = 0; i < 5; ++i) {
+        vec2 o = i == 0 ? vec2(0.0) : vec2(cos(float(i) * 1.5708), sin(float(i) * 1.5708)) * 0.008;
+        vec2 s = sunUv + o * vec2(1.0, aspectRatio);
+        if (all(greaterThan(s, vec2(0.0))) && all(lessThan(s, vec2(1.0))))
+            vis += step(1.0, texelFetch(depthtex0, ivec2(s * viewSize), 0).r);
+    }
+    vec3 sunDirWorld = normalize(mat3(gbufferModelViewInverse) * sunPosition);
+    // Follows the sunlight that actually reaches the camera (dimmer and redder at sunset).
+    vec3 sunLight = skyConstant(SKYC_SUN) / sunIlluminance;
+    vis *= 0.2 * smoothstep(-0.02, 0.04, sunDirWorld.y) * (1.0 - rainStrength) * saturate(luminance(sunLight) * 3.0);
+    if (vis <= 0.0) return vec3(0.0);
+
+    vec2 axis = vec2(0.5) - sunUv;
+    vec2 aspect = vec2(aspectRatio, 1.0);
+    vec3 flare = vec3(0.0);
+    const float ghostPos[5] = float[5](0.45, 0.75, 1.1, 1.45, 2.05);
+    const float ghostRadius[5] = float[5](0.035, 0.018, 0.06, 0.025, 0.11);
+    const vec3 ghostTint[5] = vec3[5](vec3(1.0, 0.75, 0.4), vec3(0.5, 1.0, 0.6), vec3(0.45, 0.6, 1.0),
+                                      vec3(1.0, 0.55, 0.8), vec3(0.6, 0.8, 1.0));
+    for (int i = 0; i < 5; ++i) {
+        vec2 center = sunUv + axis * ghostPos[i];
+        float d = length((uv - center) * aspect);
+        float r = ghostRadius[i];
+        // Soft disc with a slightly brighter rim, like an aperture ghost.
+        float disc = smoothstep(r, r * 0.75, d) * (0.6 + 0.4 * smoothstep(r * 0.5, r * 0.95, d));
+        flare += ghostTint[i] * disc * (0.3 / (1.0 + r * 12.0));
+    }
+    // Halo ring around the screen center, on the sun side.
+    float ring = length((uv - 0.5) * aspect);
+    flare += vec3(0.7, 0.8, 1.0) * exp(-sqr((ring - 0.42) * 28.0)) * 0.06 * saturate(dot(normalize((uv - 0.5) * aspect + 1e-5), normalize(-axis * aspect + 1e-5)));
+    return flare * vis * LENS_FLARE_STRENGTH * mix(vec3(1.0), sunLight / max(maxOf(sunLight), 1e-4), 0.6);
+}
+#endif
 
 #if defined HEAT_HAZE && defined WORLD_NETHER
 #define USE_HEAT_HAZE
@@ -100,8 +180,18 @@ void main() {
         color = mix(color, scotopic * rodTint, rods);
     }
 
+#ifdef BLOOM
+    // Energy-conserving: a small fraction of the light is spread by the lens. More of
+    // it in rain and fog (droplets scatter), and underwater.
+    float bloomAmount = BLOOM_STRENGTH * 0.06 * (1.0 + rainStrength + float(isEyeInWater == 1));
+    color = mix(color, bloomAt(texcoord), bloomAmount);
+#endif
+
     color *= exposure * whiteBalance;
     color = tonemap(color);
+#if defined LENS_FLARE && defined WORLD_OVERWORLD
+    color += lensFlare(texcoord);
+#endif
 
     // Grading in display space.
     color = saturateColor(color, SATURATION);

@@ -53,3 +53,5 @@ Techniques publiques, réimplémentées pour Solstice :
 - **Bruit de Worley** — S. Worley, *A Cellular Texture Basis Function* (1996).
 - **Brouillards du Nether et de l'End** — même intégration par segments que la lumière volumétrique (Hillaire 2015) ; couleurs de brume du Nether prises de l'uniform vanilla `fogColor` ; flashs de l'End via les uniforms Iris `endFlashPosition` / `endFlashIntensity`. Implémentation écrite pour Solstice.
 - **Ondulation de l'air chaud** — distorsion d'image par bruit défilant, technique courante (réécrite).
+- **Bloom** — J. Jimenez, *Next Generation Post Processing in Call of Duty: Advanced Warfare* (SIGGRAPH 2014) : chaîne de flous multi-échelles, filtre tente, moyenne de Karis ; échantillonnage bicubique B-spline en 4 lectures bilinéaires (C. Sigg, M. Hadwiger, *Fast Third-Order Texture Filtering*, GPU Gems 2, 2005).
+- **Reflets d'objectif** — fantômes le long de l'axe soleil–centre de l'image (principe classique des flares d'objectif), réimplémentation simple.
