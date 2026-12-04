@@ -22,7 +22,7 @@ Corrections :
 - La texture de normales fournie par Iris sans pack de ressources est une normale plate (127, 127, 255), pas une texture vide : c'est ce cas que les matières générées détectent.
 
 Profils : ils ne sont plus décrits par rapport à une carte graphique précise ni par des chiffres de FPS non mesurés. Performance coupe les matières générées et les ombres du terrain lointain ; les autres les activent.
-Banc de test : saut de caméra (`pt_move_*`) pour le path tracing, relief lointain au soleil rasant (`lod_relief`, `voxy_relief`), pluie sur l'eau de près.
+Banc de test : saut de caméra (`pt_move_*`) pour le path tracing, relief lointain au soleil rasant (`lod_relief`, `voxy_relief`), pluie sur l'eau de près. 80 scènes sans valeur invalide en profils par défaut, Performance et Ultra.
 Mesures au banc : après un saut de caméra en grotte, la part de l'image éloignée de la référence convergée passe de 2,5 % à 1,3 % ; les ombres du terrain lointain assombrissent 1,3 % de l'image de la scène de relief.
 Vérifié hors jeu uniquement : **rien n'a été vu en jeu**. Les textures du banc sont du bruit, pas celles du jeu : l'aspect des matières générées sur les vraies textures reste à juger en jeu.
 
