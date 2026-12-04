@@ -14,7 +14,45 @@ struct Wetness {
     float puddle;  // standing water on flat ground
 };
 
-Wetness surfaceWetness(vec3 worldPos, vec3 flatNormal, float skyLight, int id) {
+#if defined WET_SHORE && defined WETNESS_SHORE_VOXELS && defined COLORED_LIGHTS && defined IRIS_FEATURE_CUSTOM_IMAGES
+#define USE_SHORE_WETNESS
+#include "/lib/lighting/voxel.glsl"
+#ifndef VOXEL_SAMPLER_DECLARED
+#define VOXEL_SAMPLER_DECLARED
+uniform usampler3D voxelSampler;
+#endif
+
+// Sand soaked by the water next to it: 1 against the water, 0 about two blocks away.
+// The shadow pass marks the water blocks in the voxel volume (WET_SHORE); the distance
+// to the closest one around the sand block gives the wet band, which breathes a little
+// with the waves.
+float shoreWetness(vec3 worldPos, vec3 flatNormal) {
+    vec3 vp = playerToVoxel(worldPos - cameraPosition - flatNormal * 0.5);
+    ivec3 c = ivec3(floor(vp));
+    if (any(lessThan(c, ivec3(3))) || any(greaterThanEqual(c, VOXEL_SIZE - 3))) return 0.0;
+    // Sand under water is soaked.
+    if (int(texelFetch(voxelSampler, c + ivec3(0, 1, 0), 0).r & 255u) == MAT_WATER) return 1.0;
+    float best = 9.0;
+    for (int i = 0; i < 12; ++i) {
+        // The 8 neighbors, then the 4 blocks two steps away along the axes.
+        ivec2 o = i < 8 ? ivec2((i + (i >= 4 ? 1 : 0)) % 3 - 1, (i + (i >= 4 ? 1 : 0)) / 3 - 1)
+                        : ivec2(i == 8 ? 2 : (i == 9 ? -2 : 0), i == 10 ? 2 : (i == 11 ? -2 : 0));
+        for (int dy = -1; dy <= 0; ++dy) {
+            ivec3 q = c + ivec3(o.x, dy, o.y);
+            if (int(texelFetch(voxelSampler, q, 0).r & 255u) != MAT_WATER) continue;
+            // Horizontal distance from the point to that block of water.
+            vec2 d = max(max(vec2(q.xz) - vp.xz, vp.xz - vec2(q.xz) - 1.0), 0.0);
+            best = min(best, length(d) + (dy < 0 ? 0.5 : 0.0));
+        }
+    }
+    if (best > 8.0) return 0.0;
+    float lap = 0.2 * sin(frameTimeCounter * 0.7 + valueNoise2(worldPos.xz * 0.7) * 6.0);
+    float grain = valueNoise2(worldPos.xz * 5.0) * 0.25;
+    return 1.0 - smoothstep(0.25, 1.5, best + lap + grain);
+}
+#endif
+
+Wetness rainWetness(vec3 worldPos, vec3 flatNormal, float skyLight, int id) {
     Wetness w = Wetness(0.0, 0.0);
 #ifdef RAIN_PUDDLES
     // Only rainy biomes, only surfaces that see the sky.
@@ -51,6 +89,14 @@ Wetness surfaceWetness(vec3 worldPos, vec3 flatNormal, float skyLight, int id) {
         w.puddle = smoothstep(threshold, threshold + 0.1, n) * smoothstep(0.3, 0.9, amount);
   #endif
     }
+#endif
+    return w;
+}
+
+Wetness surfaceWetness(vec3 worldPos, vec3 flatNormal, float skyLight, int id) {
+    Wetness w = rainWetness(worldPos, flatNormal, skyLight, id);
+#ifdef USE_SHORE_WETNESS
+    if (id == MAT_SAND && flatNormal.y > -0.5) w.wet = max(w.wet, shoreWetness(worldPos, flatNormal) * 0.9);
 #endif
     return w;
 }

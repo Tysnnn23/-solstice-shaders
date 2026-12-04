@@ -57,7 +57,8 @@ vec3 applyAtmosphericFog(vec3 color, vec3 playerPos, bool isSky, float startDist
     fogAmount *= mix(0.1, 1.0, eyeSky);
     color = mix(color, fogColor, fogAmount);
 
-#ifdef BORDER_FOG
+#if defined BORDER_FOG && !defined USE_LOD
+    // (With the far terrain of a LOD mod the world goes on: nothing to hide.)
     float border = smoothstep(far * 0.72, far * 0.98, length(playerPos.xz));
     color = mix(color, sampleSkyView(dir), border);
 #endif

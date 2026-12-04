@@ -8,6 +8,7 @@
 #include "/lib/common/color.glsl"
 #include "/lib/common/noise.glsl"
 #include "/lib/common/space.glsl"
+#include "/lib/common/lod.glsl"
 
 uniform sampler2D colortex4;
 #define SKY_LUT_SAMPLER colortex4
@@ -50,6 +51,13 @@ void main() {
     vec3 viewPos = screenToView(uv, depth);
     vec3 dir = normalize(mat3(gbufferModelViewInverse) * viewPos);
     float maxDist = depth >= 1.0 ? 1e6 : length(viewPos);
+#ifdef USE_LOD
+    // Far mountains of a LOD mod stand in front of the clouds behind them.
+    if (depth >= 1.0) {
+        float lodDepth = lodDepth0(uv);
+        if (lodDepth < 1.0) maxDist = length(lodScreenToPlayer(uv, lodDepth));
+    }
+#endif
     // Below the layer and looking down: nothing to do.
     if (dir.y <= 0.0 && cameraPosition.y < float(CLOUD_ALTITUDE) || isHand(depth)) {
         outClouds = vec4(0.0, 0.0, 0.0, 1.0);

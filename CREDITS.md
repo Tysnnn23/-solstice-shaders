@@ -19,6 +19,11 @@ Ces packs ont servi d'inspiration visuelle et d'exemples de techniques. **Aucun 
 - **BSL Shaders** — CaptTatsu — <https://capttatsu.com/bslshaders/>
   Inspiration pour le rendu de secours de la pluie. Inspiration uniquement, aucun code repris.
 
+- **Distant Horizons** — James Seibel et contributeurs — <https://gitlab.com/distant-horizons-team/distant-horizons> ;
+  **Voxy** — MCRcortex — <https://github.com/MCRcortex/voxy>.
+  Solstice utilise uniquement leurs interfaces pour les packs de shaders (programmes `dh_*` d'Iris,
+  `voxy.json` et patchs de Voxy). Aucun code de ces mods ni des packs qui les supportent n'a été repris.
+
 ## Code tiers
 Aucun code tiers n'est inclus dans le pack pour l'instant.
 
@@ -67,3 +72,8 @@ Techniques publiques, réimplémentées pour Solstice :
 - **Absorption de l'eau** — ordres de grandeur d'après R. M. Pope, E. S. Fry, *Absorption spectrum (380–700 nm) of pure water* (Applied Optics 1997) et les types d'eaux de N. G. Jerlov ; coefficients ajustés à la main.
 - **Rebonds multiples par réutilisation de l'image précédente, reflets hybrides écran + voxels texturés depuis l'atlas** — idées répandues dans les packs voxel/RT (dont Photon et Complementary pour l'esprit) ; implémentation propre à Solstice, aucun code repris.
 - **Gouttes sur l'objectif** (sortie de l'eau) — technique procédurale propre à Solstice (gouttes en grille, lentille inversée) ; idée générale répandue dans les jeux, aucun code repris.
+- **Profondeur de champ** — modèle de la lentille mince (cercle de confusion) ; flou par collecte sur un disque de Vogel, technique courante réimplémentée.
+- **Flou de mouvement** — vitesse par pixel reconstruite depuis la profondeur (G. Rosado, *Motion Blur as a Post-Processing Effect*, GPU Gems 3, 2007).
+- **Éclairs** — un coup de foudre est une suite de décharges en retour espacées de quelques dizaines de millisecondes (V. Rakov, M. Uman, *Lightning: Physics and Effects*, 2003) : scintillement procédural écrit pour Solstice.
+- **Neige scintillante** — paillettes par cellules dont l'orientation dépend du regard, technique courante (cf. « glints » procéduraux), réimplémentée.
+- **Terrain lointain** — interfaces documentées par Iris (programmes `dh_terrain`, `dh_water`, `dhDepthTex0/1`, `dhProjection`) et par Voxy (`voxy.json`, `voxy_emitFragment`, `vxDepthTexOpaque/Trans`, `vxProjInv`) ; implémentation écrite pour Solstice.

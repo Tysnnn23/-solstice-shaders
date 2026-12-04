@@ -38,6 +38,16 @@ IRIS_MACROS = {
     "IRIS_FEATURE_CUSTOM_IMAGES": "", "IRIS_FEATURE_COMPUTE_SHADERS": "", "IRIS_FEATURE_SSBO": "",
     "IRIS_FEATURE_SEPARATE_HARDWARE_SAMPLERS": "", "IRIS_FEATURE_PER_BUFFER_BLENDING": "",
 }
+# Block families Distant Horizons tells apart (always defined by Iris).
+for _i, _n in enumerate(["UNKNOWN", "LEAVES", "STONE", "WOOD", "METAL", "DIRT", "LAVA", "DEEPSLATE", "SNOW", "SAND",
+                         "TERRACOTTA", "NETHER_STONE", "WATER", "GRASS", "AIR", "ILLUMINATED"]):
+    IRIS_MACROS["DH_BLOCK_" + _n] = str(_i)
+# What Iris injects in the dh_* programs (DHTerrainTransformer): stand-ins so that they
+# compile outside the game. The bench feeds the block family through mc_Entity.
+DH_PREAMBLE = {
+    ".vsh": ["in vec4 mc_Entity;", "#define dhMaterialId int(mc_Entity.x + 0.5)"],
+    ".fsh": ["bool dh_hasTexture() { return false; }", "vec4 dh_sampleTexture() { return vec4(1.0); }"],
+}
 RENDER_STAGES = ["NONE", "SKY", "SUNSET", "CUSTOM_SKY", "SUN", "MOON", "STARS", "VOID", "TERRAIN_SOLID",
                  "TERRAIN_CUTOUT_MIPPED", "TERRAIN_CUTOUT", "ENTITIES", "BLOCK_ENTITIES", "DESTROY", "OUTLINE",
                  "DEBUG", "HAND_SOLID", "TERRAIN_TRANSLUCENT", "TRIPWIRE", "PARTICLES", "CLOUDS", "RAIN_SNOW",
@@ -165,6 +175,26 @@ def read_properties(path):
             props[k.strip()] = " ".join(v.split())
         buf = ""
     return props
+
+
+def check_properties_keys():
+    """Java .properties ends a key at the first blank, '=' or ':'. A line such as
+    `uniform.float name = ...` is read as key `uniform.float`, and Iris then ignores it
+    without failing: the custom uniform stays at 0 in game."""
+    path = SHADERS / "shaders.properties"
+    continued = False
+    for n, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        line = raw.strip()
+        was_continued, continued = continued, raw.rstrip().endswith("\\")
+        if was_continued or not line or line[0] in "#!":
+            continue
+        m = re.match(r"([^\s=:]+)\s+([^\s=:])", line)
+        if m:
+            err(f"shaders.properties:{n}: the key stops at the blank after '{m.group(1)}' "
+                f"(write it without spaces, e.g. uniform.<type>.<name> = ...)")
+        m = re.match(r"(uniform|variable)\.(.*?)\s*=", line)
+        if m and not re.fullmatch(r"(bool|float|int|vec2|vec3|vec4)\.[A-Za-z_]\w*", m.group(2)):
+            err(f"shaders.properties:{n}: custom uniforms are {m.group(1)}.<type>.<name> = <expression>")
 
 
 def check_menu_and_lang(opts):
@@ -300,6 +330,8 @@ def build_source(path, settings_text, extra_macros):
     if not lines or not lines[0].startswith("#version"):
         raise RuntimeError(f"{path.relative_to(SHADERS)}: first line must be #version")
     defs = [f"#define {k} {v}".rstrip() for k, v in extra_macros.items()]
+    if path.stem.startswith("dh_"):
+        defs += DH_PREAMBLE.get(path.suffix, [])
     return "\n".join([lines[0]] + defs + lines[1:]) + "\n"
 
 
@@ -324,6 +356,102 @@ def glslang(source, stage, label, tmpdir):
                 msgs.append(l.strip())
         return f"{label}: " + " ;; ".join(msgs[:5])
     return None
+
+
+# --------------------------------------------------------------------------- Voxy
+# What Voxy puts around a patch (its quads.frag, GLSL 4.60 core): the parameters of a
+# fragment, the uniform block built from the list of voxy.json, and its own main().
+VOXY_STRUCT = """struct VoxyFragmentParameters {
+    vec4 sampledColour;
+    vec2 tile;
+    vec2 uv;
+    uint face;
+    uint modelId;
+    vec2 lightMap;
+    vec4 tinting;
+    uint customId;
+};
+void voxy_emitFragment(VoxyFragmentParameters parameters);
+"""
+VOXY_MAIN = ("void main() { voxy_emitFragment(VoxyFragmentParameters(vec4(1.0), vec2(0.0), vec2(0.0), "
+             "1u, 0u, vec2(0.5), vec4(1.0), 0u)); }\n")
+VOXY_FILES = ["voxy_opaque.glsl", "voxy_translucent.glsl"]
+
+
+def voxy_uniform_block(names, world):
+    """Declaration of the uniform block Voxy generates. A name must be a uniform of
+    Iris the pack already uses (lib/common/uniforms.glsl) or a custom uniform."""
+    known = dict((n, t) for t, n in re.findall(r"^uniform\s+(\w+)\s+(\w+)\s*;",
+                                               (SHADERS / "lib/common/uniforms.glsl").read_text(), re.M))
+    props = (SHADERS / "shaders.properties").read_text()
+    known.update((n, t) for t, n in re.findall(r"^uniform\.(\w+)\.(\w+)\s*=", props, re.M))
+    decl = []
+    for n in names:
+        if n not in known:
+            err(f"{world}/voxy.json: uniform '{n}' is neither in lib/common/uniforms.glsl nor a custom uniform")
+            continue
+        if known[n] == "bool":
+            err(f"{world}/voxy.json: uniform '{n}' is a bool (not safe in Voxy's uniform block)")
+        decl.append(f"    {known[n]} {n};")
+    if not decl:
+        return ""
+    return "layout(binding = 7, std140) uniform ShaderUniformBindings {\n" + "\n".join(decl) + "\n};\n"
+
+
+def voxy_sources(settings_text, macros, version="460 core"):
+    """Fragment (and jitter) sources of every Voxy patch, as Voxy would assemble them.
+    Returns [(label, {"frag": src} or {"vert": src})]."""
+    import json
+    out = []
+    defs = "".join(f"#define {k} {v}".rstrip() + "\n" for k, v in macros.items())
+    for w in WORLDS:
+        jpath = SHADERS / w / "voxy.json"
+        if not jpath.exists():
+            err(f"{w}/voxy.json is missing (run tools/gen_programs.py)")
+            continue
+        text = jpath.read_text()
+        if "//" in text or "#" in text:
+            err(f"{w}/voxy.json: no comment and no preprocessor line (Voxy mangles the quotes of such lines)")
+        try:
+            data = json.loads(text)
+        except ValueError as e:
+            err(f"{w}/voxy.json: {e}")
+            continue
+        if data.get("version") != 1:
+            err(f"{w}/voxy.json: version must be 1")
+        for key in ("opaqueDrawBuffers", "translucentDrawBuffers", "uniforms"):
+            if not isinstance(data.get(key), list):
+                err(f"{w}/voxy.json: '{key}' must be a list")
+        trans = data.get("translucentDrawBuffers") or []
+        for k in (data.get("blending") or {}):
+            if k != "-1" and not (k.isdigit() and int(k) < len(trans)):
+                err(f"{w}/voxy.json: blending key {k} is not an index of translucentDrawBuffers")
+        block = voxy_uniform_block(data.get("uniforms") or [], w)
+        head = f"#version {version}\n" + defs
+        taa = data.get("taaOffset")
+        if taa:
+            out.append((f"{w}/voxy.json taaOffset",
+                        {"vert": head + block + "vec2 getTAA()\n" + taa
+                                 + "\nvoid main() { gl_Position = vec4(getTAA(), 0.0, 1.0); }\n"}))
+        for name, count in zip(VOXY_FILES, (len(data.get("opaqueDrawBuffers") or []), len(trans))):
+            path = SHADERS / w / name
+            if not path.exists():
+                err(f"{w}/{name} is missing (run tools/gen_programs.py)")
+                continue
+            body = expand(path, settings_text)
+            code = re.sub(r"//.*", "", body)
+            if re.search(r"^\s*#\s*version", code, re.M):
+                err(f"{w}/{name}: a Voxy patch has no #version line")
+            if re.search(r"^\s*uniform\s", code, re.M):
+                err(f"{w}/{name}: a Voxy patch declares no uniform or sampler (list them in voxy.json)")
+            if re.search(r"\b(dFdx|dFdy|fwidth)\s*\(", code):
+                err(f"{w}/{name}: no screen-space derivative in a Voxy patch")
+            locs = sorted(int(x) for x in re.findall(r"layout\s*\(\s*location\s*=\s*(\d+)\s*\)\s*out", code))
+            # Both variants live in one file: the highest location must fit the larger list.
+            if locs and locs[-1] >= max(len(data.get("opaqueDrawBuffers") or []), len(trans)):
+                err(f"{w}/{name}: output location {locs[-1]} has no draw buffer in voxy.json")
+            out.append((f"{w}/{name}", {"frag": head + VOXY_STRUCT + block + body + "\n" + VOXY_MAIN}))
+    return out
 
 
 # --------------------------------------------------------------------------- buffers
@@ -424,6 +552,7 @@ def main():
         return 2
 
     opts = parse_settings()
+    check_properties_keys()
     props = check_menu_and_lang(opts)
     check_buffers()
     check_reserved_names()
@@ -448,7 +577,9 @@ def main():
     jobs = []
     with tempfile.TemporaryDirectory() as tmpdir, cf.ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as ex:
         for vname, stext in variants.items():
-            for macros, mlabel in [(IRIS_MACROS, ""), (no_features, "/no-iris-features")]:
+            for macros, mlabel in [(IRIS_MACROS, ""), (no_features, "/no-iris-features"),
+                                   (dict(IRIS_MACROS, DISTANT_HORIZONS="", DISTANT_HORIZONS_TEXTURES=""), "/distant-horizons"),
+                                   (dict(IRIS_MACROS, VOXY="2"), "/voxy")]:
                 if mlabel and vname != "default":
                     continue
                 for p in programs:
@@ -459,6 +590,12 @@ def main():
                         err(f"{label}: {e}")
                         continue
                     jobs.append(ex.submit(glslang, src, STAGE_EXT[p.suffix], label, tmpdir))
+        # Voxy patches, in every profile.
+        voxy_macros = dict(IRIS_MACROS, VOXY="2")
+        for vname, stext in variants.items():
+            for label, srcs in voxy_sources(stext, voxy_macros):
+                for stage, src in srcs.items():
+                    jobs.append(ex.submit(glslang, src, stage, f"{label} [{vname}]", tmpdir))
         for j in jobs:
             r = j.result()
             if r:
@@ -491,6 +628,18 @@ def gl_link_check(programs, settings_text):
             if ext in files:
                 entry[key] = build_source(files[ext], settings_text, IRIS_MACROS)
         work.append(entry)
+    # Voxy patches: Mesa's software driver stops at GLSL 4.50, and nothing in them needs
+    # 4.60, so they are checked as 4.50 core here.
+    errors_before = len(errors)
+    for label, srcs in voxy_sources(settings_text, dict(IRIS_MACROS, VOXY="2"), version="450 core"):
+        entry = {"name": label}
+        entry.update(srcs)
+        if "frag" in srcs:
+            entry["vert"] = "#version 450 core\nvoid main() { gl_Position = vec4(0.0, 0.0, 0.0, 1.0); }\n"
+        else:
+            entry["frag"] = "#version 450 core\nout vec4 c;\nvoid main() { c = vec4(1.0); }\n"
+        work.append(entry)
+    del errors[errors_before:]  # already reported by the glslang pass
     with tempfile.TemporaryDirectory() as tmpdir:
         jpath = Path(tmpdir) / "work.json"
         jpath.write_text(json.dumps(work))

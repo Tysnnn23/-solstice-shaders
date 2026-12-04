@@ -82,6 +82,13 @@ void voxelize(vec3 playerPos, int id) {
 #ifdef RT_BLOCKLIGHT
     if (emission > 0) registerLight(v, emission);
 #endif
+#ifdef WET_SHORE
+    // Water blocks are marked (not solid, no light): the sand next to them gets wet.
+    if (id == MAT_WATER && emission == 0) {
+        imageStore(voxelMap, v, uvec4(encodeVoxel(MAT_WATER, 0, false)));
+        return;
+    }
+#endif
 #ifdef VOXEL_COLORS
     // Leaves: an occluder for the ray tracers, invisible to the floodfill.
     if (!solid && emission == 0 && id != MAT_LEAVES) return;

@@ -12,12 +12,14 @@
 #include "/lib/common/noise.glsl"
 #include "/lib/common/materials.glsl"
 #include "/lib/common/space.glsl"
+#include "/lib/common/lod.glsl"
 #include "/lib/common/gbuffer.glsl"
 
 uniform sampler2D colortex4;
 #define SKY_LUT_SAMPLER colortex4
 #include "/lib/atmosphere/atmosphere.glsl"
 #include "/lib/atmosphere/fog.glsl"
+#include "/lib/atmosphere/volumetrics.glsl"
 #include "/lib/atmosphere/celestial.glsl"
 #include "/lib/atmosphere/end_sky.glsl"
 #include "/lib/atmosphere/sky_extras.glsl"
@@ -38,6 +40,7 @@ void main() {
 #include "/lib/lighting/lighting.glsl"
 #include "/lib/water/water_optics.glsl"
 #include "/lib/water/waves.glsl"
+#define WETNESS_SHORE_VOXELS
 #include "/lib/lighting/wetness.glsl"
 #include "/lib/lighting/ssr.glsl"
 #if defined SHADOWS && !defined WORLD_NETHER
@@ -208,6 +211,10 @@ vec3 shadeWater(GBuffer g, ivec2 px, vec2 uv, float depth0, vec3 viewPos0, vec3 
     float dist0 = length(viewPos0);
     vec3 tint = waterScatterTint(g.albedo);
     float sunVis = sunVisibility(playerPos0, g.lightmap.y);
+#ifdef WORLD_OVERWORLD
+    // Clouds drift over the water as they do over the land.
+    sunVis *= cloudShadow(playerPos0 + cameraPosition, lightDir);
+#endif
     vec3 ambient = waterAmbient(g.lightmap.y, g.lightmap.x);
     vec3 sun = lightColor * sunVis;
 
@@ -266,7 +273,8 @@ vec3 shadeWater(GBuffer g, ivec2 px, vec2 uv, float depth0, vec3 viewPos0, vec3 
         }
 #endif
 #ifdef USE_RT_REFLECTIONS
-        if (ssrA < 0.99 && flow < 0.9) {
+        // Looking straight down, water reflects 2 % of the light: not worth a ray.
+        if (ssrA < 0.99 && flow < 0.9 && F.g > 0.03) {
             float seg;
             vec4 rt = rtReflection(playerPos0 + g.flatNormal * 0.02, r, dist0, smoothstep(0.0, 0.55, g.lightmap.y), 0.0, seg);
             if (rt.a > 0.0) refl = mix(refl, applyAtmosphericFog(rt.rgb, r * seg, false, 0.0), rt.a * (1.0 - ssrA) * (1.0 - flow));
@@ -339,6 +347,116 @@ vec3 shadeWater(GBuffer g, ivec2 px, vec2 uv, float depth0, vec3 viewPos0, vec3 
     return color;
 }
 
+#if defined RAIN_DEPTH && defined REALISTIC_RAIN && defined WORLD_OVERWORLD
+// Rain beyond the few blocks around the player where the game draws it. Three curtains
+// of drops stand at 12, 19 and 30 blocks (cylinders around the eye, fixed in height in
+// the world): the rain gains depth and veils the distance instead of stopping short.
+// Each drop is a fine streak falling at its own speed, leaning with the wind, thinner
+// than a pixel out there. Returns rgb = light of the drops, a = coverage.
+vec4 farRain(vec3 dir, float sceneDist) {
+    float l = length(dir.xz);
+    if (l < 0.08) return vec4(0.0);
+    float pixelAngle = 2.0 / (gbufferProjection[1][1] * viewHeight);
+    // Wind, as for the rain nearby: only its part along the curtain shows.
+    vec2 tangent = vec2(-dir.z, dir.x) / l;
+    float lean = dot(tangent, vec2(0.8, 0.6)) * RAIN_WIND * (0.22 + 0.18 * thunderStrength);
+    float angle = atan(dir.z, dir.x);
+    float coverage = 0.0;
+    for (int layer = 0; layer < 3; ++layer) {
+        float radius = layer == 0 ? 12.0 : (layer == 1 ? 19.0 : 30.0);
+        float t = radius / l;
+        if (t > sceneDist) break;
+        float worldY = dir.y * t + cameraPosition.y;
+        if (worldY > float(CLOUD_ALTITUDE)) continue;
+        // Position along the curtain, in blocks; the columns close up around the circle.
+        const float grid = 0.16;
+        float columns = floor(TAU * radius / grid);
+        float x = (angle / TAU + 0.5) * columns + lean * mod(worldY, 64.0) / grid;
+        float column = floor(x);
+        uint ci = uint(mod(column, columns));
+        vec3 h = hash33(uvec3(ci, 131u + uint(layer), 9u));
+        const float rowHeight = 2.2;
+        float fall = (mod(worldY, 256.0) + frameTimeCounter * (8.0 + 3.0 * h.z)) / rowHeight + h.x * 9.0;
+        float row = floor(fall);
+        vec3 k = hash33(uvec3(ci + (uint(row) & 1023u) * 4096u, 17u + uint(layer), 3u));
+        if (k.z > 0.5 * RAIN_AMOUNT * (1.0 + 0.45 * thunderStrength)) continue;
+        float len = (0.5 + 0.7 * k.x) / rowHeight;
+        float y = (fract(fall) - (1.0 - len) * fract(k.y * 7.3)) / len;
+        if (y <= 0.0 || y >= 1.0) continue;
+        float body = smoothstep(0.0, 0.12, y) * (1.0 - smoothstep(0.35, 1.0, y));
+        // A drop is thinner than a pixel at this distance: it keeps one pixel and fades.
+        float pixel = t * pixelAngle;
+        float w = max(0.006, 0.6 * pixel);
+        float d = abs(x - column - 0.2 - 0.6 * k.x) * grid;
+        float line = (1.0 - smoothstep(0.3 * w, w, d)) * min(1.0, 0.012 / (0.6 * pixel));
+        coverage += line * body * (0.55 + 0.45 * k.y);
+    }
+    if (coverage <= 0.0) return vec4(0.0);
+    // Lit like the drops nearby: the sky seen through a small lens, a glitter towards the
+    // sun or the moon, and the lightning.
+    vec3 skyBehind = sampleSkyView(normalize(vec3(dir.x, abs(dir.y) + 0.4, dir.z)));
+    vec3 light = skyIrradiance(vec3(0.0, 1.0, 0.0)) * 3.0 + skyBehind * 4.2
+               + lightColor * (0.1 + 0.8 * pow(saturate(dot(dir, lightDir)), 6.0));
+#ifdef LIGHTNING_FLASH
+    light += LIGHTNING_COLOR * lightningFlash(dir * 19.0) * 0.12;
+#endif
+    return vec4(vec3(0.82, 0.87, 0.94) * light, min(coverage, 1.0) * 0.6);
+}
+#endif
+
+#ifdef USE_LOD
+// Water of the far terrain (LOD mods): the same body and the same sky in it as the water
+// nearby, without what works in screen space (refraction, reflections of the scene):
+// there is nothing to work with out there.
+vec3 shadeLodWater(GBuffer g, vec3 behind, vec3 playerPos, vec3 dir, float thickness) {
+    vec3 v = -dir;
+    vec3 n = g.normal;
+    vec3 tint = waterScatterTint(g.albedo);
+    float sunVis = linearStep(0.6, 0.95, g.lightmap.y);
+#ifdef WORLD_OVERWORLD
+    sunVis *= cloudShadow(playerPos + cameraPosition, lightDir);
+#endif
+    vec3 ambient = waterAmbient(g.lightmap.y, g.lightmap.x);
+    vec3 sun = lightColor * sunVis;
+    float d = min(thickness, 64.0);
+    vec3 body = behind * waterTransmittance(d) + waterInscatter(d, ambient, sun, 0.35, tint);
+    vec3 F = fresnelSchlick(abs(dot(n, v)), vec3(0.02));
+    vec3 r = reflect(-v, n);
+    r.y = abs(r.y);
+    vec3 refl = reflectedSkyWater(r) * skylightFalloff(g.lightmap.y);
+    vec3 color = mix(body, refl, F);
+    color += sun * specularGGX(n, v, lightDir, roughnessFromSmoothness(g.smoothness), vec3(0.02));
+    return color;
+}
+#endif
+
+#if defined WATER_MIST && defined WORLD_OVERWORLD
+// Mist lying on the water at dawn (and thinner at dusk and by night): a layer less than
+// two blocks thick that the view crosses on its way to the water. Seen from above it is
+// a faint veil, at a grazing angle it hides the far end of the lake. Wisps drift slowly.
+vec3 waterMist(vec3 color, vec3 playerPos, vec3 dir, float skyLight) {
+    float eyeAbove = -playerPos.y;   // height of the eye above this water
+    if (eyeAbove <= 0.05) return color;
+    vec3 sunDir = normalize(mat3(gbufferModelViewInverse) * sunPosition);
+    float amount = mistFactor(sunDir) * (1.0 - 0.7 * rainStrength) * (0.5 + clamp(humiditySmooth, 0.0, 1.0))
+                 * linearStep(0.6, 0.95, skyLight);
+    if (amount < 0.01) return color;
+    const float thickness = 1.8;
+    // Part of the view ray inside the layer.
+    float path = min(length(playerPos) * min(thickness, eyeAbove) / eyeAbove, 90.0);
+    vec3 wp = playerPos + cameraPosition;
+    float t = frameTimeCounter;
+    float wisps = valueNoise2(wp.xz * 0.045 + vec2(t * 0.02, t * 0.013)) * 0.65
+                + valueNoise2(wp.xz * 0.17 - vec2(t * 0.035, 0.0)) * 0.35;
+    float density = 0.05 * WATER_MIST_DENSITY * amount * (0.25 + 0.75 * smoothstep(0.25, 0.75, wisps));
+    float f = 1.0 - exp(-density * path);
+    // Lit by the sky and by the low sun, brighter towards it (forward scattering).
+    vec3 radiance = skyIrradiance(vec3(0.0, 1.0, 0.0)) * 0.8
+                  + lightColor * (0.25 + 1.5 * hgPhase(dot(dir, lightDir), 0.6)) * cloudShadow(wp, lightDir);
+    return mix(color, radiance, f);
+}
+#endif
+
 #ifdef GLASS_REFLECTIONS
 // Reflection on glass and ice, applied on top of the glass body. A pane has two faces:
 // light is reflected by the front one, and again by the back one (2R / (1 + R) in all).
@@ -410,7 +528,13 @@ vec3 opaqueReflections(vec3 color, ivec2 px, vec3 viewPos, vec3 playerPos, vec3 
     vec4 ssr = traceScreenSpace(viewPos, mat3(gbufferModelView) * r, dither, depthtex1, colortex0, hit);
     if (ssr.a > 0.0) refl = mix(refl, fogReflection(ssr.rgb, hit, playerPos, r), ssr.a);
 #ifdef USE_RT_REFLECTIONS
-    if (ssr.a < 0.99) {
+    // Rays only where the reflection shows (and, in the light mode, on smooth surfaces).
+  #ifdef RT_ROUGH_REFLECTIONS
+    const float rtMaxRoughness = 1.0;
+  #else
+    const float rtMaxRoughness = 0.3;
+  #endif
+    if (ssr.a < 0.99 && maxOf(specAlbedo) * share > 0.02 && roughness <= rtMaxRoughness) {
         float seg;
         vec4 rt = rtReflection(playerPos + g.flatNormal * 0.03, r, length(viewPos), smoothstep(0.0, 0.55, g.lightmap.y), roughness, seg);
         if (rt.a > 0.0) refl = mix(refl, applyAtmosphericFog(rt.rgb, r * seg, false, 0.0) * g.ao, rt.a * (1.0 - ssr.a));
@@ -443,6 +567,27 @@ void main() {
     vec3 playerPos0 = viewToPlayer(viewPos0);
     vec3 dir = normalize(playerPos0);
     float dither = ignTemporal(gl_FragCoord.xy, frameCounter);
+    // Nothing at all behind this pixel: the sky.
+    bool sky = depth0 >= 1.0;
+#ifdef USE_LOD
+    // Nothing drawn by the game, but maybe the far terrain of a LOD mod.
+    bool lod = false;
+    float lodD0 = 1.0;
+    if (sky) {
+        lodD0 = lodDepth0(uv);
+        if (lodD0 < 1.0) {
+            lod = true;
+            sky = false;
+            playerPos0 = lodScreenToPlayer(uv, lodD0);
+            viewPos0 = playerToView(playerPos0);
+        }
+    }
+#endif
+    // Distance along the view axis, for the depth-aware upsampling of the half-resolution passes.
+    float linearDepth0 = sky ? 1e4 : linearDepth(depth0);
+#ifdef USE_LOD
+    if (lod) linearDepth0 = -viewPos0.z;
+#endif
 
     vec3 color = texelFetch(colortex0, px, 0).rgb;
     vec4 forward = texelFetch(colortex6, px, 0);
@@ -457,9 +602,33 @@ void main() {
         float NoV = saturate(dot(n, v));
         if (g.id == MAT_WATER) {
             color = shadeWater(g, px, uv, depth0, viewPos0, playerPos0, dir, dither);
+#if defined WATER_MIST && defined WORLD_OVERWORLD
+            if (isEyeInWater == 0 && g.flatNormal.y > 0.5) color = waterMist(color, playerPos0, dir, g.lightmap.y);
+#endif
         } else if (g.id == MAT_STAINED_GLASS || g.id == MAT_GLASS || g.id == MAT_ICE || g.id == MAT_TINTED_GLASS) {
             // Colored transmission: the background is filtered by the glass color.
             float coverage = g.ao; // translucent programs store texture alpha here
+#ifdef GLASS_REFRACTION
+            // What lies behind is bent on its way through: ice is uneven (frozen ripples,
+            // trapped bubbles), and a pane of stained glass is never perfectly flat.
+            {
+                vec3 wp = playerPos0 + cameraPosition;
+                // Coordinates in the plane of the face.
+                vec2 q = abs(g.flatNormal.y) > 0.5 ? wp.xz : vec2(wp.x + wp.z, wp.y);
+                bool ice = g.id == MAT_ICE;
+                float scale = ice ? 5.0 : 1.7;
+                vec2 bend = vec2(valueNoise2(q * scale + 3.7), valueNoise2(q * scale + 31.1)) - 0.5;
+                if (ice) bend += 0.5 * (vec2(valueNoise2(q * 17.0 + 5.3), valueNoise2(q * 17.0 + 47.9)) - 0.5);
+                float behind = depth1 >= 1.0 ? 8.0 : min(distance(viewPos0, screenToView(uv, depth1)), 8.0);
+                float amount = (ice ? 0.05 : (g.id == MAT_GLASS ? 0.004 : 0.012)) * behind;
+                vec2 refrUv = uv + bend * amount / max(-viewPos0.z, 0.5) * vec2(gbufferProjection[0][0], gbufferProjection[1][1]) * 0.5;
+                refrUv = clamp(refrUv, vec2(0.0), vec2(1.0) - 1.0 / viewSize);
+                // Never pick something that stands in front of the glass.
+                if (texelFetch(depthtex1, ivec2(refrUv * viewSize), 0).r > depth0) {
+                    color = textureLod(colortex0, refrUv, 0.0).rgb;
+                }
+            }
+#endif
             vec3 tint = g.id == MAT_TINTED_GLASS ? vec3(0.15) : mix(vec3(1.0), g.albedo, coverage);
             color *= tint;
 #ifdef GLASS_REFLECTIONS
@@ -472,19 +641,35 @@ void main() {
     } else if (depth0 < 1.0 && !isHand(depth0)) {
         color = opaqueReflections(color, px, viewPos0, playerPos0, dir, dither);
     }
+#ifdef USE_LOD
+    if (lod && isEyeInWater == 0) {
+        // Water of the far terrain, over the opaque LODs.
+        float lodD1 = lodDepth1(uv);
+        if (lodD0 < lodD1) {
+            GBuffer g = decodeGBuffer(texelFetch(colortex1, px, 0), texelFetch(colortex2, px, 0));
+            if (g.id == MAT_WATER) {
+                float thickness = lodD1 >= 1.0 ? 64.0 : distance(playerPos0, lodScreenToPlayer(uv, lodD1));
+                color = shadeLodWater(g, color, playerPos0, dir, thickness);
+  #if defined WATER_MIST && defined WORLD_OVERWORLD
+                color = waterMist(color, playerPos0, dir, g.lightmap.y);
+  #endif
+            }
+        }
+    }
+#endif
     // Forward translucents (premultiplied alpha).
     color = color * (1.0 - forward.a) + forward.rgb;
     color = mix(color, glassRefl, glassF);
 
-    float dist = depth0 >= 1.0 ? far : length(viewPos0);
+    float dist = sky ? far : length(viewPos0);
 
 #ifdef USE_CLOUDS
     // Clouds in front of the sky / distant terrain.
   #ifdef VOLUMETRIC_CLOUDS
-    vec4 clouds = upsampleBilateral(colortex7, gl_FragCoord.xy, depth0 >= 1.0 ? 1e4 : linearDepth(depth0), CLOUD_PASS_SCALE);
+    vec4 clouds = upsampleBilateral(colortex7, gl_FragCoord.xy, linearDepth0, CLOUD_PASS_SCALE);
   #else
     vec4 clouds = vec4(0.0, 0.0, 0.0, 1.0);
-    if (depth0 >= 1.0) {
+    if (sky) {
         vec3 ambient = skyIrradiance(vec3(0.0, 1.0, 0.0));
         vec4 ci = cirrusLayer(dir, lightDir, lightColor, ambient);
         vec4 cu = flatClouds(dir, lightDir, lightColor, ambient);
@@ -493,7 +678,7 @@ void main() {
   #endif
     color = color * clouds.a + clouds.rgb;
   #ifdef LIGHTNING_FLASH
-    if (depth0 >= 1.0) color += LIGHTNING_COLOR * lightningFlash(vec3(0.0)) * 0.004 * saturate(dir.y * 4.0 + 0.3);
+    if (sky) color += LIGHTNING_COLOR * lightningFlash(vec3(0.0)) * 0.004 * saturate(dir.y * 4.0 + 0.3);
   #endif
 #endif
 #if defined NETHER_EMBERS && defined WORLD_NETHER
@@ -547,7 +732,7 @@ void main() {
     // the air between them and the eye).
     {
         float drops = wetness * (1.0 - rainStrength) * step(sunAngle, 0.5) * eyeSkyLight();
-        float far0 = depth0 >= 1.0 ? 1.0 : linearStep(60.0, 160.0, dist);
+        float far0 = sky ? 1.0 : linearStep(60.0, 160.0, dist);
         if (drops * far0 > 0.01 && isEyeInWater == 0) {
             vec3 tintBow = rainbowTint(dir, lightDir);
             color += tintBow * lightColor * (0.22 * drops * far0 * smoothstep(-0.05, 0.08, dir.y));
@@ -557,7 +742,7 @@ void main() {
     if (isEyeInWater == 1) {
         float shafts = 1.0;
 #if defined USE_VL && defined UNDERWATER_RAYS && !defined WORLD_NETHER
-        vec4 rays = upsampleBilateral(colortex5, gl_FragCoord.xy, depth0 >= 1.0 ? 1e4 : linearDepth(depth0), 0.5);
+        vec4 rays = upsampleBilateral(colortex5, gl_FragCoord.xy, linearDepth0, 0.5);
         // Alpha 2 = the VL pass did not run (see below).
         if (rays.a < 1.5) shafts = rays.r;
 #endif
@@ -576,7 +761,7 @@ void main() {
   #else
         float vlStart = shadowDistance * 0.95;
   #endif
-        vec4 vl = upsampleBilateral(colortex5, gl_FragCoord.xy, depth0 >= 1.0 ? 1e4 : linearDepth(depth0), 0.5);
+        vec4 vl = upsampleBilateral(colortex5, gl_FragCoord.xy, linearDepth0, 0.5);
         // The VL pass did not run (disabled program): colortex5 still holds the ambient
         // occlusion of deferred, tagged with alpha 2. Never read that as light.
         if (vl.a > 1.5) vl = vec4(0.0, 0.0, 0.0, 1.0);
@@ -587,8 +772,44 @@ void main() {
 #if !defined VOLUMETRIC_LIGHT && defined SCREEN_GODRAYS && !defined WORLD_NETHER
         color += screenGodrays(uv, dir);
 #endif
-        color = applyAtmosphericFog(color, playerPos0, depth0 >= 1.0, vlStart);
+        color = applyAtmosphericFog(color, playerPos0, sky, vlStart);
     }
+#if defined LIGHTNING_FLASH && defined WORLD_OVERWORLD
+    if (lightningBoltPosition.w > 0.5 && isEyeInWater == 0) {
+        // Glow of the channel: the air, the rain and the mist around the bolt scatter its
+        // light. Distance from the view ray to the vertical line the bolt follows.
+        vec3 bolt = lightningBoltPosition.xyz;
+        float l = length(dir.xz);
+        if (l > 1e-3) {
+            float along = dot(bolt.xz, dir.xz) / (l * l);
+            if (along > 0.0) {
+                float miss = abs(bolt.x * dir.z - bolt.z * dir.x) / l;
+                float y = dir.y * along;
+                float top = float(CLOUD_ALTITUDE) - cameraPosition.y;
+                float inside = smoothstep(bolt.y - 6.0, bolt.y + 2.0, y) * (1.0 - smoothstep(top, top + 40.0, y));
+                // The bolt zigzags a few blocks around that line: a soft halo, no hard beam.
+                float glow = 0.3 * exp(-miss / 4.5) + 0.1 * exp(-miss / 16.0);
+                // Behind a wall only the part of the glow in front of it remains.
+                float sceneDist = sky ? 1e5 : length(viewPos0);
+                float visible = sceneDist > along ? 1.0 : 0.12;
+                color += LIGHTNING_COLOR * (lightningStrokes() * glow * inside * visible * 2.5 * (0.5 + 0.5 * rainStrength));
+            }
+        }
+    }
+#endif
+#if defined RAIN_DEPTH && defined REALISTIC_RAIN && defined WORLD_OVERWORLD
+    if (rainStrength > 0.02 && biome_precipitation == 1 && isEyeInWater == 0) {
+        float sceneDist = sky ? 1e5 : length(viewPos0);
+        // Only where the view ends on something the rain can reach (or on the sky): a
+        // cave wall or the inside of a house have no rain in front of them.
+        float open = sky ? 1.0
+                   : linearStep(0.5, 0.9, decodeGBuffer(texelFetch(colortex1, px, 0), texelFetch(colortex2, px, 0)).lightmap.y);
+        if (open > 0.0 && sceneDist > 12.0) {
+            vec4 rain = farRain(dir, sceneDist);
+            color = mix(color, rain.rgb, rain.a * open * rainStrength);
+        }
+    }
+#endif
 #ifdef WORLD_OVERWORLD
     // Rain and snow fall right around the player: over the clouds and the fog.
     vec4 weather = texelFetch(colortex9, px, 0);

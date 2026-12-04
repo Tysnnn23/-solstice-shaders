@@ -2,6 +2,43 @@
 
 Format : une section par version, la plus récente en haut.
 
+## [1.8.0] — Terrain lointain (Distant Horizons, Voxy), pluie et orages, nouveaux effets
+Nouveautés (toutes dans le menu, désactivables) :
+- **Terrain lointain** (Atmosphère, activé) : compatible **Distant Horizons** et **Voxy**.
+  - Le terrain dessiné au-delà de la distance de rendu passe par le même éclairage que le reste : soleil, ciel, brume de distance, nuages devant les montagnes, pluie.
+  - Son eau reflète le ciel et le soleil, et reçoit la brume du matin.
+  - Le brouillard de bord de monde s'efface tout seul quand un de ces mods est là.
+  - Limites : le terrain lointain ne projette pas d'ombre, il n'apparaît pas dans les reflets en espace écran, et son eau ne reflète que le ciel.
+  - Voxy : sous l'eau lointaine, le fond est remplacé par un fond uni (Voxy dessine son eau avant notre éclairage).
+- **Pluie plus réaliste** :
+  - **Pluie au loin** : des rideaux de gouttes jusqu'à 30 blocs, qui voilent le lointain.
+  - Des bourrasques font varier la densité de la pluie.
+  - Les gouttes s'illuminent pendant un éclair.
+- **Éclairs plus réalistes** :
+  - Le flash scintille en plusieurs décharges rapides au lieu d'un seul palier.
+  - Les surfaces tournées vers la foudre sont plus éclairées que les autres.
+  - Le canal de l'éclair a un halo doux, et sa lumière vacille avec les décharges.
+  - **Éclairs dans les nuages** : pendant l'orage, des décharges illuminent les nuages de l'intérieur, au loin.
+- **Réfraction dans le verre et la glace** : la glace déforme ce qu'on voit à travers, le verre teinté un peu.
+- **Ombres des nuages sur l'eau** et **brume sur l'eau** à l'aube (densité réglable).
+- **Neige scintillante** au soleil, et **sable mouillé** au bord de l'eau.
+- **Profondeur de champ** et **flou de mouvement** (Post-traitement, désactivés par défaut, force réglable). La main reste nette.
+- **Feuillage lumineux** : face à un soleil bas, feuilles et herbe laissent passer une lumière chaude.
+- **Ciel nocturne plus riche** : planètes, lueur de la haute atmosphère, aurores plus détaillées.
+- **Reflets RT en mode léger** pour le profil Haute (option « Rayons sur les surfaces mates » désactivée) : rayons seulement pour l'eau, le verre et les surfaces lisses.
+
+Corrections :
+- **Uniforms personnalisés ignorés par Iris** : ils étaient écrits `uniform.float nom = …` au lieu de `uniform.float.nom = …`. D'après le code d'Iris, une telle ligne est écartée sans erreur et la valeur reste à 0.
+  - Effets concernés en jeu depuis leur ajout : **flaques**, **gouttes sur l'écran** à la sortie de l'eau, humidité du biome dans le brouillard, aurores des biomes froids.
+  - Le banc de test fournissait ces valeurs lui-même, donc il ne voyait pas le problème. Le validateur refuse maintenant cette écriture.
+
+Profils : Performance coupe la pluie au loin, la brume sur l'eau, la réfraction du verre et la neige scintillante ; les autres les activent.
+Outils : `tools/gen_programs.py` génère aussi les fichiers Voxy (`voxy.json` et deux patchs par dimension) ; le validateur les compile dans un gabarit du shader de Voxy.
+Banc de test : émulation de Distant Horizons (`lod_*`) et de Voxy (`voxy_*`), scènes de profondeur de champ, de flou de mouvement, d'aube sur la mer et d'éclairs. 75 scènes sans valeur invalide en profils par défaut, Performance et Ultra.
+Vérifié hors jeu uniquement : **rien n'a été vu en jeu**.
+- Distant Horizons et Voxy ne sont testés qu'à travers une émulation écrite d'après leur code et celui d'Iris.
+- Voxy demande OpenGL 4.6 et Fabric. Sa version 0.2.19-beta pour 26.2 a été construite contre Iris 1.11.2 : son fonctionnement avec Iris 1.11.4 n'est pas garanti.
+
 ## [1.7.0] — Lumière des blocs en ray tracing, reflets sur le verre, eau plus réaliste
 Nouveautés (toutes dans le menu, désactivables) :
 - **Lumière des blocs en ray tracing** (Éclairage, activée en Ultra, nécessite le path tracing) : torches, lanternes et lampes projettent de vraies ombres.

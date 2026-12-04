@@ -627,3 +627,60 @@ def snow_texture():
 
 
 TEXTURES = {"rain": rain_texture, "splash": splash_texture, "snow": snow_texture}
+
+
+# ----------------------------------------------------------------------------- far terrain
+def lod_terrain(sea_level=62, extent=2400, cell=32):
+    """Stand-in for the far terrain of Distant Horizons: a coarse heightfield of colored
+    columns around the origin (plains, forests, a sea, mountains with snow in the
+    distance). Returns (opaque quads, water quads); the block family goes in mc_Entity.x
+    (DH_BLOCK_* ids), the light as Iris hands it over ((level + 0.5) / 16)."""
+    n = int(2 * extent / cell)
+    xs = (np.arange(n) - n / 2) * cell
+    X, Z = np.meshgrid(xs + cell / 2, xs + cell / 2, indexing="ij")
+    R = np.hypot(X, Z)
+    # Level with the bench worlds near the origin (their ground is around y = 64), a
+    # shallow sea here and there, relief growing with the distance.
+    h = (61 + 9 * np.sin(X / 310 + 1.3) * np.cos(Z / 270 - 0.4) + 5 * np.sin(X / 97) * np.sin(Z / 113)
+         + 60 * np.maximum(0, np.sin(X / 900 + 0.5) * np.sin(Z / 1100 + 2.0))
+         + 0.1 * np.clip(R - 300, 0, 1700) * (0.5 + 0.5 * np.sin(X / 180) * np.cos(Z / 210)))
+    h = np.floor(h)
+    forest = (np.sin(X / 140 + 2.0) * np.sin(Z / 160 - 1.0) > 0.25) & (h > sea_level + 3) & (h < 120)
+    h = np.where(forest, h + 6, h)
+    lm = (0.5 / 16, 15.5 / 16)
+    opaque, water = [], []
+
+    def quad(out, pts, normal, color, family):
+        for p in pts:
+            out.extend([*p, 0, 0, *lm, *color, *normal, family, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0])
+
+    for i in range(n):
+        for j in range(n):
+            x0, z0, y = xs[i], xs[j], h[i, j]
+            x1, z1 = x0 + cell, z0 + cell
+            if forest[i, j]:
+                color, fam = (0.20, 0.40, 0.15, 1), 1
+            elif y > 165:
+                color, fam = (0.95, 0.96, 0.98, 1), 8
+            elif y > 125:
+                color, fam = (0.50, 0.50, 0.51, 1), 2
+            elif y < sea_level:
+                color, fam = (0.47, 0.40, 0.31, 1), 5
+            elif y < sea_level + 3:
+                color, fam = (0.86, 0.80, 0.60, 1), 9
+            else:
+                color, fam = (0.42, 0.60, 0.26, 1), 13
+            quad(opaque, [(x0, y, z0), (x0, y, z1), (x1, y, z1), (x1, y, z0)], (0, 1, 0), color, fam)
+            side = (color[0] * 0.8, color[1] * 0.75, color[2] * 0.7, 1) if fam in (13, 1) else color
+            for di, dj, nrm, pts in [(1, 0, (1, 0, 0), lambda lo: [(x1, lo, z0), (x1, y, z0), (x1, y, z1), (x1, lo, z1)]),
+                                     (-1, 0, (-1, 0, 0), lambda lo: [(x0, lo, z1), (x0, y, z1), (x0, y, z0), (x0, lo, z0)]),
+                                     (0, 1, (0, 0, 1), lambda lo: [(x1, lo, z1), (x1, y, z1), (x0, y, z1), (x0, lo, z1)]),
+                                     (0, -1, (0, 0, -1), lambda lo: [(x0, lo, z0), (x0, y, z0), (x1, y, z0), (x1, lo, z0)])]:
+                a, b = i + di, j + dj
+                lo = h[a, b] if 0 <= a < n and 0 <= b < n else y - 40
+                if lo < y:
+                    quad(opaque, pts(lo), nrm, side, 2 if fam in (13, 1, 9) and y - lo > 4 else fam)
+            if y < sea_level:
+                quad(water, [(x0, sea_level, z0), (x0, sea_level, z1), (x1, sea_level, z1), (x1, sea_level, z0)],
+                     (0, 1, 0), (0.25, 0.42, 0.80, 0.6), 12)
+    return np.array(opaque, np.float32).reshape(-1, STRIDE), np.array(water, np.float32).reshape(-1, STRIDE)

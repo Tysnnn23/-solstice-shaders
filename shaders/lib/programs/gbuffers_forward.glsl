@@ -96,6 +96,9 @@ void main() {
 #include "/lib/lighting/lighting.glsl"
 #include "/lib/lighting/blocklight.glsl"
 #include "/lib/water/waves.glsl"
+#if defined PROG_WEATHER || defined PROG_LIGHTNING
+#include "/lib/atmosphere/lightning.glsl"
+#endif
 #if defined PROG_ENTITY_FORWARD && defined SHADOWS && !defined WORLD_NETHER
 #define FORWARD_SHADOWS
 #include "/lib/lighting/shadow_space.glsl"
@@ -141,6 +144,7 @@ flat in float rainSheet;
 float rainSlice(vec3 pos, vec2 lean, float viewDist) {
     float pixel = viewDist * 2.0 / (gbufferProjection[1][1] * viewHeight);
     float coverage = 0.0;
+    float squall = 0.7 + 0.6 * valueNoise2(pos.xz * 0.06 + frameTimeCounter * vec2(0.5, 0.3));
     // Wind: shear the field along the sheet, the drops then fall at an angle.
     pos.xz += lean * pos.y;
     // Two fields of drops laid over each other, on grids that never coincide.
@@ -155,8 +159,8 @@ float rainSlice(vec3 pos, vec2 lean, float viewDist) {
         float fall = (pos.y + frameTimeCounter * (8.0 + 3.0 * h.z)) / rowHeight + h.x * 9.0;
         float row = floor(fall);
         vec3 k = hash33(uvec3(ci.x + (int(row) & 1023) * 4096, ci.y, 71 + layer));
-        // Thunderstorms pour harder.
-        if (k.z > 0.62 * RAIN_AMOUNT * (1.0 + 0.45 * thunderStrength)) continue;
+        // Thunderstorms pour harder, and rain comes in squalls: denser curtains sweep by.
+        if (k.z > 0.62 * RAIN_AMOUNT * (1.0 + 0.45 * thunderStrength) * squall) continue;
         // The streak left by the drop during the exposure: 0.3 to 0.8 block, soft at both ends.
         float len = (0.3 + 0.5 * k.x) / rowHeight;
         float y = (fract(fall) - (1.0 - len) * fract(k.y * 7.3)) / len;
@@ -221,8 +225,15 @@ void main() {
         return;
     }
     #endif
-    // The bolt is untextured: vertex color only, very bright, additive.
-    outColor = vec4(vertexColor.rgb * vec3(0.8, 0.9, 1.25) * 60.0 * vertexColor.a, 0.0);
+    // The bolt is untextured: vertex color only, very bright, additive. Vanilla draws it
+    // as nested shells, so the light adds up towards the axis: a white-hot core in a
+    // blue-violet sheath. It beats with the return strokes, like the light it throws.
+    #ifdef LIGHTNING_FLASH
+    float strokes = 0.35 + 1.1 * lightningStrokes();
+    #else
+    float strokes = 1.0;
+    #endif
+    outColor = vec4(vertexColor.rgb * vec3(0.72, 0.8, 1.35) * 90.0 * vertexColor.a * strokes, 0.0);
     return;
 
   #elif defined PROG_EMISSIVE || defined PROG_GLINT
@@ -265,6 +276,8 @@ void main() {
         vec3 skyBehind = sampleSkyView(normalize(vec3(viewDir.x, abs(viewDir.y) + 0.4, viewDir.z)));
         vec3 dropLight = ambientAndBlock(vec3(0.0, 1.0, 0.0), lmcoord) * 3.0
                        + (skyBehind * 4.2 + lightColor * (0.1 + 0.8 * forwardGlow)) * skylightFalloff(lmcoord.y);
+        // A bolt of lightning freezes every drop in white light.
+        dropLight += LIGHTNING_COLOR * lightningFlash(playerPos) * 0.12 * skylightFalloff(lmcoord.y);
         outColor = vec4(vec3(0.82, 0.87, 0.94) * dropLight, drops * 0.78);
         return;
     }

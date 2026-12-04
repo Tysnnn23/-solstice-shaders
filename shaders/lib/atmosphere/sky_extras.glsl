@@ -45,6 +45,32 @@ vec3 milkyWay(vec3 c) {
     return hue * glow * (1.0 - 0.75 * dust) * 0.0009 * sunIlluminance;
 }
 
+// Planets: three steady points on the path of the sun (they do not twinkle, unlike the
+// stars). The brightest never strays far from the sun: it is the evening or the morning
+// star, depending on the day. The other two wander along the ecliptic over the weeks.
+vec3 planets(vec3 c) {
+    float day = float(worldDay);
+    vec3 sum = vec3(0.0);
+    for (int i = 0; i < 3; ++i) {
+        float angle = i == 0 ? 0.72 * sin(day * 0.39 + 1.0)
+                    : (i == 1 ? day * 0.21 + 2.0 : day * 0.6 + 4.4);
+        float tilt = i == 0 ? 0.02 : (i == 1 ? -0.035 : 0.05);
+        vec3 pos = normalize(vec3(tilt, cos(angle), sin(angle)));
+        float d = 1.0 - dot(c, pos);
+        if (d > 2e-3) continue;
+        vec3 hue = i == 0 ? vec3(1.0, 0.97, 0.88) : (i == 1 ? vec3(1.0, 0.92, 0.78) : vec3(1.0, 0.55, 0.33));
+        float power = i == 0 ? 0.07 : (i == 1 ? 0.04 : 0.02);
+        sum += hue * power * (exp(-d * 6.0e5) + 0.04 * exp(-d * 1.5e4));
+    }
+    return sum * sunIlluminance;
+}
+
+// Airglow: the upper air itself shines faintly at night, a green band low on the sky.
+vec3 airglow(vec3 dir) {
+    float band = exp(-pow((dir.y - 0.17) / 0.11, 2.0));
+    return vec3(0.25, 1.0, 0.45) * band * 0.00006 * sunIlluminance;
+}
+
 // One meteor now and then: a thin streak that lives for less than a second.
 vec3 shootingStars(vec3 dir) {
     const float period = 7.0;
@@ -99,8 +125,14 @@ vec3 aurora(vec3 dir, float dither) {
         float n = valueNoise2(q * 2.4 + vec2(t * 2.0, 0.0));
         float fold = 1.0 - abs(2.0 * n - 1.0);
         fold *= fold; fold *= fold; fold *= fold;
-        vec3 hue = mix(vec3(0.08, 1.0, 0.42), vec3(0.5, 0.18, 0.95), hf * hf);
-        sum += hue * (fold * region * (1.0 - 0.55 * hf));
+        // Fine vertical rays inside each curtain, and slow waves of brightness that run
+        // along it.
+        float rays = 0.55 + 0.9 * valueNoise2(vec2(q.x * 21.0 + n * 6.0, t * 9.0));
+        float pulse = 0.7 + 0.3 * sin(q.x * 3.0 - frameTimeCounter * 0.35 + n * 5.0);
+        // Oxygen green at the base, then red, violet nitrogen at the very top.
+        vec3 hue = mix(vec3(0.08, 1.0, 0.42), vec3(0.85, 0.12, 0.3), smoothstep(0.35, 0.8, hf));
+        hue = mix(hue, vec3(0.45, 0.2, 0.95), smoothstep(0.75, 1.0, hf));
+        sum += hue * (fold * rays * pulse * region * (1.0 - 0.55 * hf));
     }
     float horizon = smoothstep(0.06, 0.3, dir.y);
     return sum * (horizon / float(steps)) * 0.009 * sunIlluminance;

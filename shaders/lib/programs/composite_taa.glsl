@@ -10,6 +10,7 @@
 #include "/lib/common/buffers.glsl"
 #include "/lib/common/color.glsl"
 #include "/lib/common/space.glsl"
+#include "/lib/common/lod.glsl"
 
 uniform sampler2D colortex0;
 uniform sampler2D colortex3;
@@ -143,8 +144,19 @@ void main() {
     if (!isHand(depth)) {
         vec3 viewPos = screenToView(uv, depth);
         vec3 playerPos = viewToPlayer(viewPos);
+        bool infinite = depth >= 1.0;
+#ifdef USE_LOD
+        // Far terrain of a LOD mod: it has a position, unlike the sky.
+        if (infinite) {
+            float lodDepth = lodDepth0(uv);
+            if (lodDepth < 1.0) {
+                infinite = false;
+                playerPos = lodScreenToPlayer(uv, lodDepth);
+            }
+        }
+#endif
         vec3 prevView;
-        if (depth >= 1.0) {
+        if (infinite) {
             prevView = mat3(gbufferPreviousModelView) * playerPos;
         } else {
             prevView = transformPoint(gbufferPreviousModelView, playerPos + cameraPosition - previousCameraPosition);

@@ -47,3 +47,12 @@ Ciel noir étoilé spécifique, lumière directionnelle froide et diffuse, brume
 - Profils : `profile.PERFORMANCE`, `profile.MEDIUM`, `profile.HIGH`, `profile.ULTRA` (contenu défini par le skill `gpu-budget`).
 - Désactiver un programme entier via `program.<nom>.enabled=<OPTION>` plutôt qu'un `if` dans le shader quand un effet est coupé.
 - Traductions FR et EN pour chaque option.
+
+## Pièges vérifiés dans le code d'Iris
+- Uniforms personnalisés : `uniform.<type>.<nom> = <expression>` (avec des points). Écrit `uniform.float nom = …`, Iris écarte la ligne sans erreur et la valeur reste à 0. Le validateur le refuse.
+- Iris passe les sources au préprocesseur avant de lire `RENDERTARGETS` : un programme à variantes peut en porter un par branche `#ifdef`.
+
+## Terrain lointain (Distant Horizons, Voxy)
+- Distant Horizons : programmes `dh_terrain`, `dh_water`, `dh_generic` (source `lib/programs/dh_terrain.glsl`), pas de `dh_shadow`.
+- Voxy : `voxy.json`, `voxy_opaque.glsl`, `voxy_translucent.glsl` dans chaque dossier de dimension, générés par `tools/gen_programs.py` (source `lib/voxy/surface.glsl`). Pas de `#version`, pas de déclaration d'uniform, pas de commentaire dans le JSON.
+- Les deux écrivent le même g-buffer que le terrain du jeu ; les passes lisent leur profondeur via `lib/common/lod.glsl`. Voxy dessine ses LOD translucides avant les passes différées, Distant Horizons après.

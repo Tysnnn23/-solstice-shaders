@@ -30,7 +30,7 @@ void main() {
     gl_Position = ftransform();
     texcoord = gl_MultiTexCoord0.xy;
 
-    // Exposure computed by composite3 (automatic eye adaptation or manual estimate).
+    // Exposure computed by the TAA pass (automatic eye adaptation or manual estimate).
     exposure = texelFetch(colortex3, ivec2(0), 0).a * exp2(EXPOSURE_BIAS);
     if (!(exposure > 0.0 && exposure < 1e4)) exposure = 1.0;
 

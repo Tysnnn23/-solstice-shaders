@@ -8,6 +8,7 @@
 #include "/lib/common/noise.glsl"
 #include "/lib/common/materials.glsl"
 #include "/lib/common/space.glsl"
+#include "/lib/common/lod.glsl"
 #include "/lib/common/gbuffer.glsl"
 
 uniform sampler2D colortex4;
@@ -51,6 +52,7 @@ void main() {
 #include "/lib/lighting/lighting.glsl"
 #include "/lib/lighting/blocklight.glsl"
 #include "/lib/water/waves.glsl"
+#define WETNESS_SHORE_VOXELS
 #include "/lib/lighting/wetness.glsl"
 #include "/lib/lighting/ssr.glsl"
 #include "/lib/clouds/clouds.glsl"
@@ -98,7 +100,7 @@ vec3 renderSky(vec3 dir, float dither) {
     if (maxOf(night) > 1e-4) {
 #ifdef NIGHT_SKY
         vec3 c = toCelestialFrame(dir, sunDir);
-        sky += (milkyWay(c) + shootingStars(dir)) * night;
+        sky += (milkyWay(c) + planets(c) + airglow(dir) + shootingStars(dir)) * night;
 #endif
 #if AURORA > 0
         float amount = auroraAmount();
@@ -199,6 +201,11 @@ float handLightShadow(vec3 viewPos, float dither) {
 }
 #endif
 
+// True while shading the far terrain of a LOD mod (lib/common/lod.glsl): the buffers
+// computed per pixel from the game's depth (path tracing, ray-traced block light,
+// contact shadows) hold nothing there.
+bool lodSurface = false;
+
 vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao) {
     vec3 worldPos = playerPos + cameraPosition;
     // Rain: darker, glossier materials and puddles (composite repeats this for reflections).
@@ -247,7 +254,7 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao) {
 #endif
 #ifdef CONTACT_SHADOWS
         // Plants light up by transmission and the hand has its own depth range: skip both.
-        if (g.sss <= 0.0 && g.id != MAT_HAND && maxOf(shadow) > 0.02) {
+        if (g.sss <= 0.0 && g.id != MAT_HAND && !lodSurface && maxOf(shadow) > 0.02) {
             shadow *= contactShadow(playerToView(playerPos), mat3(gbufferModelView) * lightDir, dither);
         }
 #endif
@@ -261,6 +268,8 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao) {
 #ifdef WORLD_OVERWORLD
     shadow *= cloudShadow(worldPos, lightDir);
 #endif
+    // Far terrain is beyond the shadow map: its sky light stands in for the shadows.
+    if (lodSurface) shadow *= linearStep(0.5, 0.95, g.lightmap.y);
     // Light leaking guard: deep inside caves the sun never reaches.
     shadow *= linearStep(0.0, 0.25, g.lightmap.y);
     vec3 direct = lightColor * shadow;
@@ -276,6 +285,15 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao) {
         vec3 transmitted = lightColor * transmit;
         float VoL = dot(-v, lightDir);
         float phase = hgPhase(VoL, 0.45) * 4.0 * PI;
+#ifdef FOLIAGE_GLOW
+        // Leaves and grass against a low sun: the light crossing them comes out
+        // stronger and yellow-green (chlorophyll absorbs the blue and the red).
+        if (isPlant(g.id)) {
+            float low = 1.0 - smoothstep(0.08, 0.5, lightDir.y);
+            float against = saturate(VoL * 0.5 + 0.5);
+            transmitted *= mix(vec3(1.0), vec3(1.25, 1.1, 0.55), 0.6 * low) * (1.0 + 1.3 * low * against);
+        }
+#endif
         diffuse += transmitted * g.sss * SSS_STRENGTH * 0.22 * mix(1.0, phase, 0.6) * linearStep(0.0, 0.25, g.lightmap.y);
     }
     // Ambient sky light, occluded by the skylight lightmap and AO.
@@ -283,7 +301,7 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao) {
 #ifdef USE_PATH_TRACING
     // Path-traced sky light and bounce light: the rays already found the large-scale
     // occlusion, AO only adds the small contact shadows.
-    if (g.id != MAT_HAND) {
+    if (g.id != MAT_HAND && !lodSurface) {
         vec4 pt = samplePathTraced(gl_FragCoord.xy, -playerToView(playerPos).z, g.flatNormal);
         float fineAo = mix(1.0, g.ao, vanillaAoWeight * 0.5) * pow(ssao, AO_STRENGTH * 0.5);
         ambient = mix(ambient, pt.rgb * multiBounceAo(fineAo, g.albedo), pt.a);
@@ -295,7 +313,7 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao) {
     vec3 blockLight = blockLighting(g.lightmap.x, playerPos, g.flatNormal, n);
 #ifdef USE_RT_BLOCKLIGHT_SHADOW
     // Ray-traced shadows of the block light (RT_BLOCKLIGHT).
-    if (g.id != MAT_HAND && maxOf(blockLight) > 1e-5) {
+    if (g.id != MAT_HAND && !lodSurface && maxOf(blockLight) > 1e-5) {
         blockLight *= sampleBlockLightShadow(gl_FragCoord.xy, -playerToView(playerPos).z, g.flatNormal);
     }
 #endif
@@ -312,7 +330,13 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao) {
     diffuse += blockLight;
     diffuse += minimumLight() * aoColor;
 #if defined WORLD_OVERWORLD && defined LIGHTNING_FLASH
-    diffuse += LIGHTNING_COLOR * lightningFlash(playerPos) * 0.02 * skylightFalloff(g.lightmap.y) * aoColor;
+    {
+        // The light comes from the channel, high above the point struck: faces turned
+        // to it are lit hard, the others only by what the clouds and the rain send back.
+        vec3 toBolt = normalize(lightningBoltPosition.xyz + vec3(0.0, 50.0, 0.0) - playerPos);
+        float facing = 0.3 + 0.9 * saturate(dot(g.normal, toBolt));
+        diffuse += LIGHTNING_COLOR * lightningFlash(playerPos) * 0.02 * facing * skylightFalloff(g.lightmap.y) * aoColor;
+    }
 #endif
 
     vec2 envBrdf = envBrdfApprox(NoV, roughness);
@@ -321,6 +345,19 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao) {
 
     // Specular highlight from the sun/moon.
     color += direct * specularGGX(n, v, lightDir, roughness, f0);
+#ifdef SNOW_SPARKLE
+    // Snow crystals: each tiny facet faces its own way; the few that mirror the sun
+    // towards the eye flash, and others take over as the view moves.
+    if (g.id == MAT_SNOW && maxOf(direct) > 1e-4) {
+        float fade = 1.0 - smoothstep(10.0, 36.0, length(playerPos));
+        if (fade > 0.0) {
+            vec3 h = hash33(uvec3(ivec3(floor(worldPos * 40.0)) & 8191));
+            vec3 facet = normalize(g.flatNormal + (h - 0.5) * 1.7);
+            float aligned = dot(facet, normalize(lightDir + v));
+            color += direct * (smoothstep(0.988, 0.998, aligned) * fade * 5.0 * step(0.0, flatNoL));
+        }
+    }
+#endif
 
     // Sky reflection (no SSR yet), occluded by the skylight.
     vec3 r = reflect(-v, n);
@@ -351,11 +388,34 @@ void main() {
     vec3 dir = normalize(mat3(gbufferModelViewInverse) * viewPos);
 
     GBuffer g = decodeGBuffer(texelFetch(colortex1, px, 0), texelFetch(colortex2, px, 0));
+#ifdef USE_LOD
+    // Nothing drawn by the game here: maybe the far terrain of a LOD mod.
+    if (depth >= 1.0 && g.id != 0) {
+        float lodDepth = lodDepthDeferred(uv);
+        if (lodDepth < 1.0) {
+            lodSurface = true;
+            playerPos = lodScreenToPlayer(uv, lodDepth);
+  #if defined VOXY && !defined DISTANT_HORIZONS
+            // Voxy draws its translucent LODs right after its opaque ones, before this
+            // pass: under far water or glass the g-buffer already holds that surface and
+            // the ground behind it is gone. A plain bed stands in for it (the composite
+            // pass lays the water or the glass over the result).
+            if (g.id >= MAT_WATER && g.id <= MAT_TINTED_GLASS) {
+                g.albedo = vec3(0.16, 0.14, 0.11);
+                g.id = MAT_DEFAULT;
+                g.normal = g.flatNormal = vec3(0.0, 1.0, 0.0);
+                g.ao = 1.0;
+                g.smoothness = 0.1; g.f0 = 0.04; g.emission = 0.0; g.sss = 0.0; g.porosity = 0.0;
+            }
+  #endif
+        }
+    }
+#endif
     vec3 color;
-    if (g.id == 0 || depth >= 1.0) {
+    if (g.id == 0 || (depth >= 1.0 && !lodSurface)) {
         color = renderSky(dir, ignTemporal(gl_FragCoord.xy, frameCounter));
     } else {
-        float ssao = isHand(depth) ? 1.0 : upsampleAo(gl_FragCoord.xy, linearDepth(depth));
+        float ssao = isHand(depth) || lodSurface ? 1.0 : upsampleAo(gl_FragCoord.xy, linearDepth(depth));
         color = shadeOpaque(g, playerPos, dir, ssao);
     }
 #ifndef DEBUG_VIEW

@@ -4,6 +4,7 @@
 // Requires: uniforms, space.glsl, `uniform sampler2D depthtex0`.
 #ifndef SOLSTICE_UPSAMPLE
 #define SOLSTICE_UPSAMPLE
+#include "/lib/common/lod.glsl"
 
 vec4 upsampleBilateral(sampler2D tex, vec2 fragCoord, float dist, float scale) {
     vec2 p = fragCoord * scale - 0.5;
@@ -19,6 +20,13 @@ vec4 upsampleBilateral(sampler2D tex, vec2 fragCoord, float dist, float scale) {
         ivec2 fp = min(ivec2((vec2(lp) + 0.5) / scale), maxFull);
         float d = texelFetch(depthtex0, fp, 0).r;
         float ld = d >= 1.0 ? 1e4 : linearDepth(d);
+#ifdef USE_LOD
+        if (d >= 1.0) {
+            vec2 fuv = (vec2(fp) + 0.5) / viewSize;
+            float lodDepth = lodDepth0(fuv);
+            if (lodDepth < 1.0) ld = lodLinearDepth(fuv, lodDepth);
+        }
+#endif
         float wb = (o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y);
         float wd = exp(-abs(ld - dist) / (0.05 * dist + 0.1));
         float w = wb * wd + 1e-4 * wb;

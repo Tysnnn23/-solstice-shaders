@@ -114,6 +114,52 @@ def make_depth(w, h):
     return tex
 
 
+def active_source(src):
+    """The lines of a shader source the preprocessor keeps (#if / #ifdef / #define are
+    followed, nothing is expanded). Iris reads the RENDERTARGETS comments and the const
+    directives after preprocessing: a program with variants has one per branch."""
+    values, out, stack = {}, [], []
+    for line in src.splitlines():
+        st = line.strip()
+        parent = all(a for a, _ in stack)
+        if st.startswith("#"):
+            kw, _, rest = st[1:].strip().partition(" ")
+            rest = rest.split("//")[0].strip()
+            if kw in ("ifdef", "ifndef", "if"):
+                if not parent:
+                    c = False
+                elif kw == "ifdef":
+                    c = rest in values
+                elif kw == "ifndef":
+                    c = rest not in values
+                else:
+                    c = V.eval_pp_expr(rest, values)
+                stack.append((c, c or not parent))
+                continue
+            if kw == "elif":
+                _, taken = stack[-1]
+                c = (not taken) and all(a for a, _ in stack[:-1]) and V.eval_pp_expr(rest, values)
+                stack[-1] = (c, taken or c)
+                continue
+            if kw == "else":
+                _, taken = stack[-1]
+                stack[-1] = (not taken, True)
+                continue
+            if kw == "endif":
+                stack.pop()
+                continue
+            if parent and kw == "define":
+                nm, _, val = rest.partition(" ")
+                if "(" not in nm:
+                    val = val.strip()
+                    values[nm] = val if re.fullmatch(r"-?[\d.]+", val) else True
+            elif parent and kw == "undef":
+                values.pop(rest, None)
+        if parent:
+            out.append(line)
+    return "\n".join(out)
+
+
 class Program:
     def __init__(self, name, sources, attribs=True):
         self.name = name
@@ -139,7 +185,7 @@ class Program:
             nm = nm.decode() if isinstance(nm, bytes) else nm
             nm = nm.split("[")[0]
             self.uniforms[nm] = (glGetUniformLocation(self.id, nm), typ)
-        frag = sources.get("frag", "")
+        frag = active_source(sources.get("frag", ""))
         m = re.search(r"/\*\s*(?:RENDERTARGETS|DRAWBUFFERS):\s*([\d,]+)\s*\*/", frag)
         if m:
             raw = m.group(1)
@@ -162,8 +208,19 @@ PBR_TEST = False
 
 # ----------------------------------------------------------------------------- renderer
 class Renderer:
-    def __init__(self, world_dir, width, height, overrides=None):
+    def __init__(self, world_dir, width, height, overrides=None, lod=False):
         self.world_dir = world_dir
+        # lod: emulate a far-terrain mod. True or "dh": Distant Horizons (its macro, its
+        # programs, its depth buffers). "voxy": Voxy (its macro, the patches of voxy.json
+        # in a stand-in of its fragment shader, its depth buffers, and its timing: both
+        # LOD passes right after the game's opaque terrain).
+        self.lod = "dh" if lod is True else (lod or None)
+        if self.lod == "dh":
+            self.macros = dict(V.IRIS_MACROS, DISTANT_HORIZONS="", DISTANT_HORIZONS_TEXTURES="")
+        elif self.lod == "voxy":
+            self.macros = dict(V.IRIS_MACROS, VOXY="2")
+        else:
+            self.macros = V.IRIS_MACROS
         self.W, self.H = width, height
         opts = V.parse_settings()
         settings = (SHADERS / "lib/settings.glsl").read_text()
@@ -212,9 +269,11 @@ class Renderer:
             for ext, key in [(".vsh", "vert"), (".gsh", "geom"), (".fsh", "frag"), (".csh", "comp")]:
                 p = d / (name + ext)
                 if p.exists():
-                    src[key] = V.build_source(p, self.settings_text, V.IRIS_MACROS)
+                    src[key] = V.build_source(p, self.settings_text, self.macros)
             self.programs[name] = Program(name, src, attribs="comp" not in src)
             self.programs[name].sources = src
+        if self.lod == "voxy":
+            self.load_voxy_programs()
         # buffer directives from all fragment sources
         alltext = "\n".join(s.get("frag", "") for s in (p.sources for p in self.programs.values()))
         self.formats = {int(n): f for n, f in re.findall(r"const\s+int\s+colortex(\d+)Format\s*=\s*(\w+);", alltext)}
@@ -225,6 +284,58 @@ class Renderer:
         self.shadow_res = int(float(consts.get("shadowMapResolution", self.option_values.get("shadowMapResolution", 1024))))
         self.shadow_dist = float(consts.get("shadowDistance", self.option_values.get("shadowDistance", 160)))
         self.spr = float(self.option_values.get("sunPathRotation", 0.0))
+
+    def load_voxy_programs(self):
+        """Stand-in for Voxy: its fragment shader reduced to what a patch sees (the
+        parameters of a fragment, the uniforms of voxy.json, the discard under the game's
+        terrain), around the pack's patches. GLSL 4.50 instead of 4.60 (Mesa)."""
+        import json
+        data = json.loads((SHADERS / self.world_dir / "voxy.json").read_text())
+        block = V.voxy_uniform_block(data["uniforms"], self.world_dir)
+        # Plain uniforms instead of Voxy's uniform block: the bench sets them by name.
+        plain = "".join(f"uniform {l.strip()}\n" for l in block.splitlines()[1:-1])
+        vert = ("#version 450 compatibility\n" + plain + "vec2 getTAA()\n" + data["taaOffset"] + """
+in vec4 mc_Entity;
+out vec4 vColor;
+out vec2 vLight;
+flat out uint vFace;
+flat out uint vId;
+void main() {
+    vColor = gl_Color;
+    vLight = clamp(gl_MultiTexCoord1.xy, vec2(8.0 / 256.0), vec2(248.0 / 256.0));
+    vec3 n = gl_Normal;
+    vFace = n.y < -0.5 ? 0u : (n.y > 0.5 ? 1u : (n.z < -0.5 ? 2u : (n.z > 0.5 ? 3u : (n.x < -0.5 ? 4u : 5u))));
+    // The stand-in terrain carries Distant Horizons families: to the ids of block.properties.
+    int fam = int(mc_Entity.x + 0.5);
+    vId = fam == 1 ? 13u : (fam == 12 ? 20u : (fam == 8 ? 32u : (fam == 9 ? 33u : 0u)));
+    gl_Position = gl_ProjectionMatrix * gl_ModelViewMatrix * gl_Vertex;
+    gl_Position.xy += getTAA() * gl_Position.w;
+}
+""")
+        tail = """
+in vec4 vColor;
+in vec2 vLight;
+flat in uint vFace;
+flat in uint vId;
+uniform sampler2D depthtex0;
+void main() {
+    // Voxy drops the fragments the game's terrain covers.
+    if (texelFetch(depthtex0, ivec2(gl_FragCoord.xy), 0).r < 1.0) discard;
+    voxy_emitFragment(VoxyFragmentParameters(vColor, vec2(0.0), vec2(0.0), vFace, 0u, vLight, vec4(1.0), vId));
+}
+"""
+        defs = "".join(f"#define {k} {v}".rstrip() + "\n" for k, v in self.macros.items())
+        targets = {"voxy_opaque": data["opaqueDrawBuffers"], "voxy_translucent": data["translucentDrawBuffers"]}
+        for name, tg in targets.items():
+            body = V.expand(SHADERS / self.world_dir / (name + ".glsl"), self.settings_text)
+            frag = "#version 450 core\n" + defs + V.VOXY_STRUCT + plain + body + tail
+            prog = Program(name, {"vert": vert, "frag": frag})
+            prog.sources = {"vert": vert, "frag": frag}
+            prog.targets = list(tg)
+            self.programs[name] = prog
+        for k, mode in (data.get("blending") or {}).items():
+            if k != "-1":
+                self.props[f"blend.voxy_translucent.colortex{data['translucentDrawBuffers'][int(k)]}"] = mode
 
     def create_buffers(self):
         W, H = self.W, self.H
@@ -237,6 +348,8 @@ class Renderer:
         self.depth = make_depth(W, H)
         self.depth1 = make_depth(W, H)
         self.depth2 = make_depth(W, H)
+        self.dh_depth0 = make_depth(W, H)
+        self.dh_depth1 = make_depth(W, H)
         self.fbo = glGenFramebuffers(1)
         R = self.shadow_res
         self.shadowtex0 = make_depth(R, R)
@@ -310,6 +423,10 @@ class Renderer:
         self.trans = t
         self.vbo_o = self.upload(o)
         self.vbo_t = glGenBuffers(1)
+        if self.lod:
+            lo, lw = S.lod_terrain()
+            self.lod_opaque, self.lod_water = len(lo), len(lw)
+            self.vbo_lod_o, self.vbo_lod_w = self.upload(lo), self.upload(lw)
 
     def upload(self, arr):
         vbo = glGenBuffers(1)
@@ -381,7 +498,9 @@ class Renderer:
         if m:
             i = int(m.group(1))
             return self.tex[i][self.read[i]], GL_TEXTURE_2D
-        table = {"depthtex0": self.depth, "depthtex1": self.depth1, "depthtex2": self.depth2,
+        table = {"dhDepthTex0": self.dh_depth0, "dhDepthTex": self.dh_depth0, "dhDepthTex1": self.dh_depth1,
+                 "vxDepthTexTrans": self.dh_depth0, "vxDepthTexOpaque": self.dh_depth1,
+                 "depthtex0": self.depth, "depthtex1": self.depth1, "depthtex2": self.depth2,
                  "shadowtex0": self.shadowtex0, "shadowtex1": self.shadowtex1,
                  "shadowtex0HW": self.shadowtex0, "shadowtex1HW": self.shadowtex1,
                  "shadowcolor0": self.shadowcolor[0], "shadowcolor1": self.shadowcolor[1],
@@ -419,6 +538,9 @@ class Renderer:
         view = look_dir(target - cam)
         far = sc.get("far", 160.0)
         proj = perspective(70.0, W / H, 0.05, far * 4)
+        # Distant Horizons: same field of view, its own clip planes.
+        dh_near, dh_far = far * 0.4, (2048 + 512) * math.sqrt(2)
+        self.dh_proj = perspective(70.0, W / H, dh_near, dh_far)
         wt = sc["time"]
         sa = sky_angle(wt)
         sun = ry(math.radians(-90)) @ rz(math.radians(self.spr)) @ rx(sa * 2 * math.pi) @ np.array([0, 1, 0])
@@ -445,7 +567,7 @@ class Renderer:
             gbufferModelView=view, gbufferModelViewInverse=np.linalg.inv(view), gbufferProjection=proj,
             gbufferProjectionInverse=np.linalg.inv(proj), gbufferPreviousModelView=view, gbufferPreviousProjection=proj,
             shadowModelView=smv, shadowModelViewInverse=np.linalg.inv(smv), shadowProjection=sproj,
-            shadowProjectionInverse=np.linalg.inv(sproj), cameraPosition=cam + coord, previousCameraPosition=cam + coord,
+            shadowProjectionInverse=np.linalg.inv(sproj), cameraPosition=cam + coord, previousCameraPosition=cam + coord - np.array(sc.get("camVel", (0.0, 0.0, 0.0)), float),
             sunPosition=v3 @ sun * 100, moonPosition=v3 @ -sun * 100, shadowLightPosition=v3 @ light * 100,
             upPosition=v3 @ np.array([0, 100, 0]), sunAngle=sun_angle, shadowAngle=shadow_angle,
             frameTimeCounter=frame / 60.0 + sc.get("t0", 10.0), frameTime=1 / 60.0, viewWidth=W, viewHeight=H,
@@ -455,9 +577,15 @@ class Renderer:
             isEyeInWater=sc.get("eyeInWater", 0), heldItemId=sc.get("heldId", -1), heldItemId2=-1, heldBlockLightValue=sc.get("held", 0),
             heldBlockLightValue2=0, renderStage=0, eyeBrightness=(bl * 16, sl * 16), eyeBrightnessSmooth=(bl * 16, sl * 16),
             fogColor=fog, skyColor=(0.5, 0.7, 1.0), entityColor=(0, 0, 0, 0), entityId=-1, blockEntityId=-1,
-            lightningBoltPosition=(0, 0, 0, 0), endFlashIntensity=sc.get("endFlash", 0.0),
+            lightningBoltPosition=tuple(sc["bolt"]) + (1,) if "bolt" in sc else (0, 0, 0, 0), endFlashIntensity=sc.get("endFlash", 0.0),
             endFlashPosition=v3 @ (np.array(sc.get("flashDir", (0.0, 1.0, 0.0))) / np.linalg.norm(sc.get("flashDir", (0.0, 1.0, 0.0)))) * 100,
             temperature=0.8, rainfall=0.4, humiditySmooth=0.4, coldSmooth=sc.get("cold", 0.0), biome_precipitation=1,
+            centerDepthSmooth=0.5 + 0.5 * ((far + 0.05) / (far - 0.05) - 2 * far * 0.05 / ((far - 0.05) * sc.get("focus", 30.0))),
+            dhProjection=self.dh_proj, dhProjectionInverse=np.linalg.inv(self.dh_proj), dhPreviousProjection=self.dh_proj,
+            dhNearPlane=dh_near, dhFarPlane=dh_far, dhRenderDistance=2048,
+            vxProj=self.dh_proj, vxProjInv=np.linalg.inv(self.dh_proj), vxProjPrev=self.dh_proj,
+            vxModelView=view, vxModelViewInv=np.linalg.inv(view), vxModelViewPrev=view, vxRenderDistance=128,
+            taaJitter=1.0 if "TAA" in self.option_values else 0.0,
             lensWater=sc.get("lens", 0.0), puddleWetness=sc.get("puddles", sc.get("wet", sc.get("rain", 0.0))))
         self.view, self.proj, self.smv, self.sproj = view, proj, smv, sproj
         # Iris feeds camera-relative vertices: fold the translation into gl_ModelViewMatrix.
@@ -530,16 +658,16 @@ class Renderer:
             glDeleteBuffers(1, [vbo])
             self.uvals, self.atlas = saved, saved_atlas
 
-    def gbuffer_pass(self, name, vbo, count, depth_write=True):
+    def gbuffer_pass(self, name, vbo, count, depth_write=True, depth=None, proj=None):
         if name not in self.programs:
             return
         prog = self.programs[name]
         atts = [self.tex[i][self.read[i]] for i in prog.targets]
-        self.fbo_bind(atts, self.depth)
+        self.fbo_bind(atts, depth or self.depth)
         glViewport(0, 0, self.W, self.H)
         glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL); glDepthMask(GL_TRUE if depth_write else GL_FALSE)
         self.apply_blend(name, len(atts))
-        self.set_matrices(self.view_mv, self.proj)
+        self.set_matrices(self.view_mv, self.proj if proj is None else proj)
         self.bind_program(prog, True)
         self.draw_mesh(vbo, count, None)
         glDisable(GL_DEPTH_TEST); glDepthMask(GL_TRUE)
@@ -646,7 +774,21 @@ class Renderer:
         self.fbo_bind([], self.depth)
         glViewport(0, 0, self.W, self.H)
         glClearDepth(1.0); glClear(GL_DEPTH_BUFFER_BIT)
+        if self.lod == "dh":
+            # Distant Horizons draws its opaque LODs first, in its own depth buffer; the
+            # game's terrain then goes over them.
+            self.fbo_bind([], self.dh_depth0)
+            glClearDepth(1.0); glClear(GL_DEPTH_BUFFER_BIT)
+            self.gbuffer_pass("dh_terrain", self.vbo_lod_o, self.lod_opaque, depth=self.dh_depth0, proj=self.dh_proj)
         self.gbuffer_pass("gbuffers_terrain", self.vbo_o, len(self.opaque))
+        if self.lod == "voxy":
+            # Voxy draws at the end of the game's opaque terrain: its opaque LODs, then
+            # its translucent ones over a copy of their depth, all before the deferred passes.
+            self.fbo_bind([], self.dh_depth1)
+            glClearDepth(1.0); glClear(GL_DEPTH_BUFFER_BIT)
+            self.gbuffer_pass("voxy_opaque", self.vbo_lod_o, self.lod_opaque, depth=self.dh_depth1, proj=self.dh_proj)
+            self.copy_depth(self.dh_depth1, self.dh_depth0, (self.W, self.H))
+            self.gbuffer_pass("voxy_translucent", self.vbo_lod_w, self.lod_water, depth=self.dh_depth0, proj=self.dh_proj)
         self.draw_extras(sc, "opaque")
         for n in self.passes("deferred"):
             self.fullscreen_pass(n)
@@ -662,6 +804,10 @@ class Renderer:
             glBufferData(GL_ARRAY_BUFFER, q.nbytes, q, GL_DYNAMIC_DRAW)
             cam = np.array(sc["cam"], np.float32)
             self.gbuffer_pass("gbuffers_water", self.vbo_t, len(q))
+        if self.lod == "dh":
+            # ... and its translucent LODs after the deferred passes.
+            self.copy_depth(self.dh_depth0, self.dh_depth1, (self.W, self.H))
+            self.gbuffer_pass("dh_water", self.vbo_lod_w, self.lod_water, depth=self.dh_depth0, proj=self.dh_proj)
         self.draw_extras(sc, "forward")
         for n in self.passes("composite"):
             self.fullscreen_pass(n)
@@ -767,6 +913,28 @@ SCENES = {
     "rt_lake_down": dict(world="overworld", cam=(2, 63.4, 26), target=(9, 61.5, 18), time=4000),
     "glass_house": dict(world="overworld", cam=(6, 66.5, 29), target=(14, 65.5, 25.2), time=4000),
     "glass_evening": dict(world="overworld", cam=(20.5, 66.0, 29), target=(15, 65.5, 25.2), time=11500),
+    "dof_near":    dict(world="overworld", cam=(6, 66.5, 29), target=(14, 65.5, 25.2), time=4000, focus=4.0),
+    "motion_pan":  dict(world="overworld", cam=(6, 66.5, 29), target=(14, 65.5, 25.2), time=4000, camVel=(0.0, 0.0, 0.35)),
+    "bolt_0":      dict(world="overworld", cam=(12, 68.5, 44), target=(2, 69, 30), time=6000, rain=1.0, thunder=1.0, extras="rain",
+                        bolt=(-16.0, -4.0, -22.0), t0=10.00400),
+    "bolt_1":      dict(world="overworld", cam=(12, 68.5, 44), target=(2, 69, 30), time=6000, rain=1.0, thunder=1.0, extras="rain",
+                        bolt=(-16.0, -4.0, -22.0), t0=10.04945),
+    "bolt_2":      dict(world="overworld", cam=(12, 68.5, 44), target=(2, 69, 30), time=6000, rain=1.0, thunder=1.0, extras="rain",
+                        bolt=(-16.0, -4.0, -22.0), t0=10.09491),
+    "bolt_3":      dict(world="overworld", cam=(12, 68.5, 44), target=(2, 69, 30), time=6000, rain=1.0, thunder=1.0, extras="rain",
+                        bolt=(-16.0, -4.0, -22.0), t0=10.14036),
+    # Far terrain (Distant Horizons emulated: dh_* programs, dhDepthTex, dhProjection).
+    "lod_valley":  dict(world="overworld", cam=(6, 110, 29), target=(-300, 60, -160), time=4000, far=72.0, lod=True),
+    "lod_sunset":  dict(world="overworld", cam=(6, 110, 29), target=(-300, 80, 60), time=11800, far=72.0, lod=True),
+    "lod_lake":    dict(world="overworld", cam=(-330, 92, -60), target=(-470, 60, -120), time=3000, far=72.0, lod=True),
+    "lod_dawn":    dict(world="overworld", cam=(-330, 92, -60), target=(-470, 60, -120), time=450, far=72.0, lod=True),
+    "lod_storm":   dict(world="overworld", cam=(6, 110, 29), target=(-300, 60, -160), time=6000, rain=1.0, thunder=1.0, far=72.0, lod=True),
+    "lod_night":   dict(world="overworld", cam=(6, 110, 29), target=(-300, 90, -160), time=18000, far=72.0, lod=True),
+    # The same far terrain through Voxy (voxy.json and its two patches).
+    "voxy_valley": dict(world="overworld", cam=(6, 110, 29), target=(-300, 60, -160), time=4000, far=72.0, lod="voxy"),
+    "voxy_lake":   dict(world="overworld", cam=(-330, 92, -60), target=(-470, 60, -120), time=3000, far=72.0, lod="voxy"),
+    "voxy_sunset": dict(world="overworld", cam=(6, 110, 29), target=(-300, 80, 60), time=11800, far=72.0, lod="voxy"),
+    "sea_dawn":    dict(world="sea", cam=(-60, 64.5, 20), target=(-160, 62, 26), time=450, far=256.0),
     "sea_sunset":  dict(world="sea", cam=(-60, 64.5, 20), target=(-160, 62, 26), time=11900, far=256.0),
     "end_void":    dict(world="end", cam=(30, 66, 30), target=(75, 40, 75), time=6000, fogColor=(0.06, 0.04, 0.08)),
 }
@@ -816,11 +984,13 @@ def main():
     for name in names:
         sc = SCENES[name]
         wname = sc["world"]
-        if wname not in renderers:
-            renderers[wname] = Renderer(WORLD_DIRS[wname], args.width, args.height, overrides)
-            worlds[wname] = WORLD_BUILDERS[wname]()
-            renderers[wname].set_scene(worlds[wname])
-        r = renderers[wname]
+        key = (wname, sc.get("lod") or None)
+        if key not in renderers:
+            renderers[key] = Renderer(WORLD_DIRS[wname], args.width, args.height, overrides, lod=key[1])
+            if wname not in worlds:
+                worlds[wname] = WORLD_BUILDERS[wname]()
+            renderers[key].set_scene(worlds[wname])
+        r = renderers[key]
         r.reset_history()
         t0 = time.time()
         for f in range(args.frames):

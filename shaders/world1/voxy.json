@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "opaqueDrawBuffers": [
+    1,
+    2
+  ],
+  "translucentDrawBuffers": [
+    6,
+    1,
+    2
+  ],
+  "blending": {
+    "0": "SRC_ALPHA ONE_MINUS_SRC_ALPHA ONE ONE_MINUS_SRC_ALPHA",
+    "1": "off",
+    "2": "off"
+  },
+  "uniforms": [
+    "frameCounter",
+    "viewWidth",
+    "viewHeight",
+    "taaJitter"
+  ],
+  "taaOffset": "{ const vec2 seq[8] = vec2[8](vec2( 0.000000, -0.166667), vec2(-0.250000, 0.166667), vec2( 0.250000, -0.388889), vec2(-0.375000, -0.055556), vec2( 0.125000, 0.277778), vec2(-0.125000, -0.277778), vec2( 0.375000, 0.055556), vec2(-0.437500, 0.388889)); return seq[frameCounter & 7] * (2.0 * taaJitter) / vec2(viewWidth, viewHeight); }",
+  "excludeLodsFromVanillaDepth": true
+}

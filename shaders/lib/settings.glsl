@@ -31,6 +31,8 @@
 // traced through the voxel volume, with the real block textures.
 //#define RT_REFLECTIONS
 #define RT_STEPS 48 // [24 32 48 64 96]
+// Off = light mode: rays only for water, glass and smooth surfaces.
+#define RT_ROUGH_REFLECTIONS
 // Ray-traced shadows of the block light (needs PATH_TRACING): every surface casts a ray
 // towards the torches and lamps around it.
 //#define RT_BLOCKLIGHT
@@ -70,12 +72,16 @@ const float shadowDistance = 160.0; // [64.0 96.0 128.0 160.0 192.0 224.0 256.0]
 #define WATER_STORM_WAVES
 #define WATER_SSS
 #define WATER_SHORE_FOAM
+// Mist lying on the water at dawn.
+#define WATER_MIST
+#define WATER_MIST_DENSITY 1.0 // [0.5 1.0 1.5 2.0 3.0]
 #define WATER_CAUSTICS
 #define CAUSTICS_STRENGTH 1.0 // [0.5 0.75 1.0 1.5 2.0]
 #define CLOUD_REFLECTIONS
 #define SSR_MODE 2 // [0 1 2 3]
 // Glass and ice reflect the scene (screen space, then RT_REFLECTIONS) and the sun.
 #define GLASS_REFLECTIONS
+#define GLASS_REFRACTION
 #define SSR_STEPS 20 // [12 16 20 24 32 48]
 #define RAIN_PUDDLES
 #define PUDDLE_AMOUNT 1.0 // [0.5 1.0 1.5 2.0]
@@ -94,9 +100,21 @@ const float shadowDistance = 160.0; // [64.0 96.0 128.0 160.0 192.0 224.0 256.0]
 #define WAVING_PLANTS
 #define WAVING_SPEED 1.0 // [0.5 0.75 1.0 1.5 2.0]
 #define WIND_GUSTS
+// Sunlight through leaves and grass is stronger and warmer when the sun is low.
+#define FOLIAGE_GLOW
+// Snow glitters in the sun.
+#define SNOW_SPARKLE
+// Sand is wet (darker, shinier) next to water. Needs COLORED_LIGHTS (voxel volume).
+#define WET_SHORE
 #define AMBIENT_LIFE
 #define DAY_GRADE
 #define LENS_WATER
+// Depth of field: out-of-focus blur around the point looked at.
+//#define DOF
+#define DOF_STRENGTH 1.0 // [0.5 0.75 1.0 1.5 2.0 3.0]
+// Motion blur along the camera movement.
+//#define MOTION_BLUR
+#define MOTION_BLUR_STRENGTH 1.0 // [0.5 0.75 1.0 1.5 2.0]
 // In-game hours puddles take to dry up once the rain is over (0 = as fast as the ground).
 #define PUDDLE_DRY_TIME 6 // [0 1 2 4 6 12 24 48]
 
@@ -112,6 +130,8 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #define RAINBOW
 #define FOG_DENSITY 1.0 // [0.0 0.25 0.5 0.75 1.0 1.5 2.0 3.0]
 #define BORDER_FOG
+// Far terrain of Distant Horizons or Voxy, when one of them is installed.
+#define LOD_TERRAIN
 //#define VANILLA_CLOUDS
 
 // ---------------------------------------------------------------- Clouds & weather
@@ -126,6 +146,10 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #define CIRRUS_AMOUNT 0.5 // [0.0 0.25 0.5 0.75 1.0]
 #define CLOUD_SHADOWS
 #define LIGHTNING_FLASH
+// Lightning inside the clouds during thunderstorms.
+#define STORM_LIGHTNING
+// Curtains of rain in the distance.
+#define RAIN_DEPTH
 #define REALISTIC_RAIN
 #define RAIN_AMOUNT 1.0 // [0.5 0.75 1.0 1.5 2.0]
 #define RAIN_WIND 1.0 // [0.0 0.5 1.0 1.5 2.0]
@@ -176,6 +200,20 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #endif
 #ifdef GLASS_REFLECTIONS
 #endif
+#ifdef GLASS_REFRACTION
+#endif
+#ifdef DOF
+#endif
+#ifdef MOTION_BLUR
+#endif
+#ifdef RT_ROUGH_REFLECTIONS
+#endif
+#ifdef FOLIAGE_GLOW
+#endif
+#ifdef SNOW_SPARKLE
+#endif
+#ifdef WET_SHORE
+#endif
 #ifdef RT_BLOCKLIGHT
 #endif
 #ifdef WATER_STORM_WAVES
@@ -183,6 +221,8 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #ifdef WATER_SSS
 #endif
 #ifdef WATER_SHORE_FOAM
+#endif
+#ifdef WATER_MIST
 #endif
 #ifdef WIND_GUSTS
 #endif
@@ -246,6 +286,8 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #endif
 #ifdef BORDER_FOG
 #endif
+#ifdef LOD_TERRAIN
+#endif
 #ifdef VANILLA_CLOUDS
 #endif
 #ifdef VOLUMETRIC_CLOUDS
@@ -255,6 +297,10 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #ifdef CLOUD_SHADOWS
 #endif
 #ifdef LIGHTNING_FLASH
+#endif
+#ifdef STORM_LIGHTNING
+#endif
+#ifdef RAIN_DEPTH
 #endif
 #ifdef NETHER_SMOKE
 #endif

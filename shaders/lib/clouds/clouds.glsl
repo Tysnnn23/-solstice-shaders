@@ -86,19 +86,7 @@ float cloudSunScatter(float od, float mu) {
     return cloudSunScatter(od, ph);
 }
 
-// Lightning flash lighting the clouds and the scene (0 when no bolt).
-float lightningFlash(vec3 playerPos) {
-#ifdef LIGHTNING_FLASH
-    if (lightningBoltPosition.w < 0.5) return 0.0;
-    float d = length(lightningBoltPosition.xz - playerPos.xz);
-    // Fast irregular flicker while the bolt exists.
-    float f = 0.55 + 0.45 * sin(frameTimeCounter * 47.0) * sin(frameTimeCounter * 23.0 + 1.3);
-    return f * 30.0 / (1.0 + d * d / 40000.0);
-#else
-    return 0.0;
-#endif
-}
-const vec3 LIGHTNING_COLOR = vec3(0.65, 0.75, 1.0);
+#include "/lib/atmosphere/lightning.glsl"
 
 // High, thin ice clouds: a stretched 2D layer. rgb = light, a = transmittance.
 vec4 cirrusLayer(vec3 dir, vec3 lightDir, vec3 lightColor, vec3 ambient) {
@@ -140,6 +128,10 @@ vec4 flatClouds(vec3 dir, vec3 lightDir, vec3 lightColor, vec3 ambient) {
     float od = m * 8.0 * (1.0 + 2.0 * rainStrength);
     vec3 lit = lightColor * PI * cloudSunScatter(od, mu) + ambient * mix(1.1, 0.6, m) * (1.0 - 0.45 * rainStrength);
     lit += LIGHTNING_COLOR * lightningFlash(dir * t) * 0.02;
+#ifdef STORM_LIGHTNING
+    vec4 storm = stormDischarge();
+    if (storm.w > 0.0) lit += LIGHTNING_COLOR * storm.w * 1.2 * exp(-distance(xz, storm.xz) / 140.0);
+#endif
     float fade = exp(-t / CLOUD_FADE_DIST) * smoothstep(0.0, 0.06, abs(dir.y));
     return vec4(lit * a * fade, 1.0 - a * fade);
 }
@@ -197,6 +189,9 @@ vec4 renderClouds(vec3 dir, float maxDist, float dither, vec3 lightDir, vec3 lig
         ambient *= 1.0 - 0.45 * rainStrength;
         lightColor *= 1.0 - 0.6 * rainStrength;
         vec3 flashPos = lightningBoltPosition.xyz;
+#ifdef STORM_LIGHTNING
+        vec4 storm = stormDischarge();
+#endif
         for (int i = 0; i < steps; ++i) {
             float t = seg.x + (float(i) + dither) * stepLen;
             vec3 wp = cameraPosition + dir * t;
@@ -223,6 +218,10 @@ vec4 renderClouds(vec3 dir, float maxDist, float dither, vec3 lightDir, vec3 lig
                    + ambient * mix(0.35, 1.0, h);
 #ifdef LIGHTNING_FLASH
             S += LIGHTNING_COLOR * lightningFlash(wp - cameraPosition) * exp(-distance(wp.xz - cameraPosition.xz, flashPos.xz) / 250.0) * 0.05;
+#endif
+#ifdef STORM_LIGHTNING
+            // A discharge inside the deck: the cloud glows from within around it.
+            if (storm.w > 0.0) S += LIGHTNING_COLOR * storm.w * 2.4 * exp(-distance(wp, storm.xyz) / 110.0);
 #endif
             float stepT = exp(-sigma * stepLen);
             scatter += T * S * (1.0 - stepT);  // albedo ~ 1: (S * sigma) * (1 - e) / sigma

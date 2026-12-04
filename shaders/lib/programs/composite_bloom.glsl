@@ -1,4 +1,4 @@
-// Bloom tiles (scale.composite4 = 0.5): each texel of tile L is a tent-filtered (9 taps)
+// Bloom tiles (scale.composite6 = 0.5): each texel of tile L is a tent-filtered (9 taps)
 // sample of the scene's mip level L-1, which together with the box-filtered mip chain
 // approximates a Gaussian at that scale (cf. Jimenez 2014). The first level uses a
 // Karis average so single very bright pixels do not flicker.
