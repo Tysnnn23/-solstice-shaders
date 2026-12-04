@@ -48,8 +48,11 @@ flat out float dragonAlpha;  // 1 = not a dying dragon
 #endif
 #ifdef VOXELIZE
 layout(r32ui) uniform writeonly uimage3D voxelMap;
-#ifdef PATH_TRACING
+#ifdef VOXEL_COLORS
 uniform sampler2D gtexture;
+#endif
+#ifdef RT_REFLECTIONS
+layout(r32ui) uniform writeonly uimage3D voxelTex;
 #endif
 
 void voxelize(vec3 playerPos, int id) {
@@ -61,12 +64,26 @@ void voxelize(vec3 playerPos, int id) {
     // A vertex sitting on a corner of the unit cube means a full block.
     bool fullCube = all(greaterThan(abs(offset), vec3(0.49)));
     bool solid = fullCube && !(id >= MAT_GRASS && id <= MAT_TINTED_GLASS) && id != MAT_PARTIAL;
-#ifdef PATH_TRACING
-    // Leaves: a partial occluder for the path tracer, invisible to the floodfill.
+#ifdef VOXEL_COLORS
+    // Leaves: an occluder for the ray tracers, invisible to the floodfill.
     if (!solid && emission == 0 && id != MAT_LEAVES) return;
     // Average color of the face: a coarse mip of its sprite, times the biome tint.
-    vec3 color = textureLod(gtexture, mc_midTexCoord, 4.0).rgb * gl_Color.rgb;
+    vec4 avg = textureLod(gtexture, mc_midTexCoord, 4.0);
+    vec3 color = avg.rgb * gl_Color.rgb;
     imageStore(voxelMap, v, uvec4(encodeVoxel(max(id, 0), emission, solid, color)));
+#ifdef RT_REFLECTIONS
+    // Where this face's texture lies in the atlas. Mostly transparent quads (the grass
+    // overlay on the sides of grass blocks) would hide the real face: skipped.
+    if (avg.a > 0.45 || id == MAT_LEAVES) {
+        vec2 atlasPx = vec2(textureSize(gtexture, 0));
+        vec2 tc = (gl_TextureMatrix[0] * gl_MultiTexCoord0).xy;
+        vec2 halfPx = abs(tc - mc_midTexCoord) * atlasPx;
+        float spritePx = 2.0 * max(halfPx.x, halfPx.y);
+        bool tinted = any(lessThan(gl_Color.rgb, vec3(0.97)));
+        uint face = encodeVoxelFace(mc_midTexCoord * atlasPx, spritePx, tinted);
+        imageStore(voxelTex, voxelFaceSlot(v, gl_Normal), uvec4(face));
+    }
+#endif
 #else
     if (!solid && emission == 0) return;
     imageStore(voxelMap, v, uvec4(encodeVoxel(max(id, 0), emission, solid)));

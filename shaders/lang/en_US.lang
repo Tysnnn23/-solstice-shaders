@@ -258,6 +258,12 @@ option.PT_STEPS=Ray reach
 option.PT_STEPS.comment=Number of blocks each ray may cross.
 option.PT_BOUNCE=Bounce strength
 option.PT_BOUNCE.comment=Amount of light reflected by surfaces.
+option.PT_RAYS=Rays per pixel
+option.PT_RAYS.comment=2 = half the noise, twice the cost of the path tracing.
+option.RT_REFLECTIONS=Ray-traced reflections
+option.RT_REFLECTIONS.comment=Water and shiny blocks also reflect what is off screen or hidden (behind you, under the camera), with the real block textures, lit by the sun, the sky and the block lights. Needs colored lights.
+option.RT_STEPS=Reflection reach
+option.RT_STEPS.comment=Number of blocks a reflected ray may cross.
 option.WIND_GUSTS=Wind gusts
 option.WIND_GUSTS.comment=Waves of wind sweep over grass and crops in the wind direction; leaves rustle.
 option.AMBIENT_LIFE=Life in the air

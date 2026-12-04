@@ -26,6 +26,11 @@
 //#define PATH_TRACING
 #define PT_STEPS 32 // [16 24 32 48 64]
 #define PT_BOUNCE 1.0 // [0.5 0.75 1.0 1.25 1.5 2.0]
+#define PT_RAYS 1 // [1 2]
+// Ray-traced reflections (needs COLORED_LIGHTS): what screen-space reflections miss is
+// traced through the voxel volume, with the real block textures.
+//#define RT_REFLECTIONS
+#define RT_STEPS 48 // [24 32 48 64 96]
 
 // ---------------------------------------------------------------- Shadows & occlusion
 #define SHADOWS
@@ -157,6 +162,8 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #ifdef COLORED_LIGHTS
 #endif
 #ifdef PATH_TRACING
+#endif
+#ifdef RT_REFLECTIONS
 #endif
 #ifdef WIND_GUSTS
 #endif

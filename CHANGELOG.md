@@ -2,6 +2,21 @@
 
 Format : une section par version, la plus récente en haut.
 
+## [1.6.0] — Reflets en ray tracing, path tracing amélioré
+Nouveautés (dans le menu Éclairage, désactivables) :
+- **Reflets en ray tracing** (activé en Haute et Ultra) : là où les reflets en espace écran ne voient rien (objet hors de l'écran, caché, derrière le joueur), le rayon réfléchi traverse les blocs autour du joueur. Le bloc touché apparaît **avec sa vraie texture** (lue directement dans l'atlas des blocs, teinte du biome comprise), éclairé par le soleil avec son ombre, le ciel et les lumières des blocs. Les lampes, la lave, etc. brillent dans le reflet. Ça vaut pour l'eau vue d'en haut, la réflexion totale vue de sous l'eau (fond du lac) et les surfaces brillantes ou mouillées. L'espace écran garde l'image exacte partout où il l'a. Réglage : portée des reflets (24 à 96 blocs). Nécessite les lumières colorées.
+- **Path tracing amélioré** :
+  - **Rebonds multiples** : un rayon qui touche un bloc récupère la lumière indirecte déjà calculée à cet endroit à l'image précédente. Chaque image ajoute donc un rebond, et la lumière circule dans une pièce comme en vrai. Le gain de chaque rebond reste sous 1 (pas d'emballement, testé sur 40 images).
+  - **2 rayons par pixel en Ultra** (option 1 ou 2) : deux fois moins de bruit.
+  - **Historique bilinéaire** : moins de flou et de traînées quand la caméra bouge, et chaque échantillon est vérifié séparément sur les bords des objets.
+  - **Économie dans le noir** : aucun rayon n'est lancé là où il n'y a ni ciel ni lumière de bloc (grottes noires).
+  - Un rayon qui s'arrête faute de portée n'est plus traité comme du ciel plein.
+- Le code de traversée des voxels est maintenant commun au path tracing et aux reflets (`lib/lighting/voxel_rt.glsl`).
+
+Mémoire : avec les reflets RT, il y a un volume de plus, de 16 Mo (portée normale) ou 54 Mo (grande portée).
+Banc de test : nouvelle scène `rt_lake_down` (eau vue de près, reflet hors écran). 56 scènes sans valeur invalide, en profil par défaut et en Ultra.
+Vérifié hors jeu uniquement : **rien de tout cela n'a été vu en jeu**. Les FPS du path tracing et des reflets RT restent à mesurer.
+
 ## [1.5.0] — Path tracing, journée plus vivante, eau sur l'écran
 Nouveautés (toutes dans le menu, désactivables) :
 - **Path tracing (GI)** — Éclairage, activé en Ultra : un rayon par pixel (demi-résolution) traverse les blocs autour du joueur (le volume de voxels des lumières colorées, qui retient maintenant la couleur moyenne de chaque bloc). Il rapporte le ciel s'il s'échappe, sinon la lumière renvoyée par le bloc touché : soleil (avec ombre), lumière des blocs, un peu de ciel. Résultat : lumière qui rebondit du sol sur les murs, couleurs qui débordent (vert sous les arbres, orangé autour des torches), ciel réellement bloqué sous les surplombs et dans les grottes, feuillage qui laisse passer un peu de lumière. Accumulé sur ~24 images puis filtré. Réglages : portée des rayons, force du rebond. Nécessite les lumières colorées. **Coût non mesuré** : c'est l'effet le plus lourd du pack.

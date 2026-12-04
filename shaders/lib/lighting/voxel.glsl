@@ -3,8 +3,13 @@
 //   bits 0-7  material id (block.properties), bits 8-11 vanilla light emission (0-15),
 //   bit 12    opaque full block (stops light),
 //   bits 13-30 average albedo of the block, sRGB 6:6:6 (read by the path tracer).
-// Leaves are stored without the solid bit when PATH_TRACING is on: the floodfill
-// ignores them, the path tracer treats them as a partial occluder.
+// Leaves are stored without the solid bit when PATH_TRACING or RT_REFLECTIONS is on:
+// the floodfill ignores them, the ray tracers treat them as a (partial) occluder.
+// With RT_REFLECTIONS a second volume, `voxelTex` (R32UI, 4x wider, cleared each frame),
+// tells where the texture of each face lies in the block atlas, one texel per face
+// direction (x * 4 + slot): 0 = east/west sides, 1 = top, 2 = bottom, 3 = north/south.
+//   bits 0-12 / 13-25 center of the sprite in atlas texels / 2, bits 26-29 log2 of its
+//   size, bit 30 biome-tinted face, bit 31 always set (0 = no face stored).
 // shadowcomp propagates light between two persistent RGBA16F volumes (ping-pong).
 #ifndef SOLSTICE_VOXEL
 #define SOLSTICE_VOXEL
@@ -43,6 +48,21 @@ uint encodeVoxel(int id, int emission, bool solid, vec3 srgbColor) {
 // sRGB albedo stored by encodeVoxel (0 when the writer gave none).
 vec3 voxelColor(uint v) {
     return vec3((v >> 13u) & 63u, (v >> 19u) & 63u, (v >> 25u) & 63u) / 63.0;
+}
+
+#if defined PATH_TRACING || defined RT_REFLECTIONS
+#define VOXEL_COLORS
+#endif
+
+ivec3 voxelFaceSlot(ivec3 v, vec3 normal) {
+    int slot = abs(normal.x) > 0.5 ? 0 : (normal.y > 0.5 ? 1 : (normal.y < -0.5 ? 2 : 3));
+    return ivec3(v.x * 4 + slot, v.y, v.z);
+}
+
+uint encodeVoxelFace(vec2 midTexel, float spritePx, bool tinted) {
+    uvec2 m = uvec2(clamp(round(midTexel * 0.5), vec2(0.0), vec2(8191.0)));
+    uint sz = uint(clamp(round(log2(max(spritePx, 1.0))), 0.0, 15.0));
+    return m.x | (m.y << 13u) | (sz << 26u) | (tinted ? (1u << 30u) : 0u) | (1u << 31u);
 }
 
 #endif

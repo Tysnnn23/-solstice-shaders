@@ -385,7 +385,7 @@ class Renderer:
                  "shadowtex0": self.shadowtex0, "shadowtex1": self.shadowtex1,
                  "shadowtex0HW": self.shadowtex0, "shadowtex1HW": self.shadowtex1,
                  "shadowcolor0": self.shadowcolor[0], "shadowcolor1": self.shadowcolor[1],
-                 "gtexture": self.atlas, "normals": self.default_normal, "specular": self.default_spec,
+                 "gtexture": self.atlas, "blockAtlas": self.atlas, "normals": self.default_normal, "specular": self.default_spec,
                  "noisetex": self.noisetex}
         if name in table:
             return table[name], GL_TEXTURE_2D
@@ -764,6 +764,7 @@ SCENES = {
     "rain_start":  dict(world="overworld", cam=(12, 68.5, 44), target=(2, 64, 30), time=6000, rain=1.0, wet=0.3, extras="rain"),
     "rain_night":  dict(world="overworld", cam=(12, 68.5, 44), target=(2, 66, 30), time=18000, rain=1.0, extras="rain"),
     "snow_fall":   dict(world="overworld", cam=(12, 68.5, 44), target=(2, 66, 30), time=6000, rain=1.0, extras="rain", sheet="snow"),
+    "rt_lake_down": dict(world="overworld", cam=(2, 63.4, 26), target=(9, 61.5, 18), time=4000),
     "end_void":    dict(world="end", cam=(30, 66, 30), target=(75, 40, 75), time=6000, fogColor=(0.06, 0.04, 0.08)),
 }
 WORLD_DIRS = {"overworld": "world0", "sea": "world0", "nether": "world-1", "end": "world1"}

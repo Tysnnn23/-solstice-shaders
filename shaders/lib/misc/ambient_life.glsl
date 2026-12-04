@@ -14,7 +14,10 @@
 #if defined COLORED_LIGHTS && defined IRIS_FEATURE_CUSTOM_IMAGES
 #define LIFE_VOXELS
 #include "/lib/lighting/voxel.glsl"
+#ifndef VOXEL_SAMPLER_DECLARED
+#define VOXEL_SAMPLER_DECLARED
 uniform usampler3D voxelSampler;
+#endif
 
 // Ground (a solid block) within 3 blocks below, and free air here.
 bool aboveGround(vec3 playerPos) {

@@ -60,6 +60,44 @@ flat in vec3 lightColor;
 /* RENDERTARGETS: 0 */
 layout(location = 0) out vec4 outColor;
 
+// Ray-traced reflections: what screen-space reflections cannot see (off screen, behind
+// something, behind the camera) is found by tracing the reflected ray through the voxel
+// volume, textured from the block atlas and lit like the scene (sun + shadow map, block
+// light, sky). Screen space keeps the exact image where it has it.
+#if defined RT_REFLECTIONS && defined COLORED_LIGHTS && defined IRIS_FEATURE_CUSTOM_IMAGES
+#define VOXEL_RT_TEXTURED
+#include "/lib/lighting/flood.glsl"
+#include "/lib/lighting/voxel_rt.glsl"
+#endif
+#if defined USE_VOXEL_RT && defined RT_REFLECTIONS
+#define USE_RT_REFLECTIONS
+
+// rgb = radiance leaving the block hit along -r (not fogged), a = 1 if a block was hit,
+// 0 if the ray found nothing (the caller keeps its sky); hitDist = length of the
+// reflected segment. skyAccess: sky light of the reflecting surface. roughness widens
+// the texture filtering.
+vec4 rtReflection(vec3 originPlayer, vec3 r, float viewDist, float skyAccess, float roughness, out float hitDist) {
+    hitDist = 0.0;
+    vec3 origin = playerToVoxel(originPlayer);
+    ivec3 start = ivec3(floor(origin));
+    if (!insideVoxelVolume(start)) return vec4(0.0);
+    VoxelHit h = traceVoxels(origin, r, RT_STEPS, 2, 0.0);
+    if (!h.hit) return vec4(0.0);
+    vec3 hitVoxel = origin + r * h.t;
+    vec3 hitPlayer = voxelToPlayer(hitVoxel);
+    // Size of one screen pixel at the end of the reflected path, in blocks.
+    float pixelAngle = 2.0 / (viewSize.y * gbufferProjection[1][1]);
+    float footprint = (viewDist + h.t) * pixelAngle + roughness * h.t * 0.25;
+    vec3 albedo = voxelSurface(h, hitVoxel, footprint);
+    vec3 color = albedo * voxelHitIrradiance(h, hitPlayer, skyAccess) + voxelEmission(h, albedo);
+    hitDist = h.t;
+    // Fade out towards the border of the volume, where blocks are missing.
+    vec3 edgeDist = min(hitVoxel, vec3(VOXEL_SIZE) - hitVoxel);
+    float edge = saturate(minOf(edgeDist) / 6.0);
+    return vec4(color, edge);
+}
+#endif
+
 #include "/lib/common/upsample.glsl"
 #include "/lib/clouds/clouds.glsl"
 #if defined AMBIENT_LIFE && defined WORLD_OVERWORLD
@@ -218,11 +256,20 @@ vec3 shadeWater(GBuffer g, ivec2 px, vec2 uv, float depth0, vec3 viewPos0, vec3 
         refl = reflectedSkyWater(r);
         if (flow > 0.0) refl = mix(refl, skyIrradiance(r), flow * 0.85);
         refl *= skylightFalloff(g.lightmap.y);
+        float ssrA = 0.0;
 #if SSR_MODE >= 1
         if (flow < 0.9) {
             vec3 hit;
             vec4 ssr = traceScreenSpace(viewPos0, mat3(gbufferModelView) * r, dither, depthtex1, colortex0, hit);
-            if (ssr.a > 0.0) refl = mix(refl, fogReflection(ssr.rgb, hit, playerPos0, r), ssr.a * (1.0 - flow));
+            ssrA = ssr.a * (1.0 - flow);
+            if (ssr.a > 0.0) refl = mix(refl, fogReflection(ssr.rgb, hit, playerPos0, r), ssrA);
+        }
+#endif
+#ifdef USE_RT_REFLECTIONS
+        if (ssrA < 0.99 && flow < 0.9) {
+            float seg;
+            vec4 rt = rtReflection(playerPos0 + g.flatNormal * 0.02, r, dist0, smoothstep(0.0, 0.55, g.lightmap.y), 0.0, seg);
+            if (rt.a > 0.0) refl = mix(refl, applyAtmosphericFog(rt.rgb, r * seg, false, 0.0), rt.a * (1.0 - ssrA) * (1.0 - flow));
         }
 #endif
     } else {
@@ -234,13 +281,26 @@ vec3 shadeWater(GBuffer g, ivec2 px, vec2 uv, float depth0, vec3 viewPos0, vec3 
         vec3 r = reflect(dir, n);
         r.y = -abs(r.y);
         refl = waterInscatter(64.0, ambient, sun, 0.35, tint) * mix(0.25, 0.6, saturate(1.0 + r.y * 1.5));
+        float ssrA = 0.0;
 #if SSR_MODE >= 1
         vec3 hit;
         vec4 ssr = traceScreenSpace(viewPos0, mat3(gbufferModelView) * r, dither, depthtex1, colortex0, hit);
+        ssrA = ssr.a;
         if (ssr.a > 0.0) {
             float seg = distance(viewToPlayer(screenToView(hit.xy, hit.z)), playerPos0);
             vec3 bed = ssr.rgb * waterTransmittance(seg) + waterInscatter(seg, ambient, sun, 0.35, tint);
             refl = mix(refl, bed, ssr.a);
+        }
+#endif
+#ifdef USE_RT_REFLECTIONS
+        if (ssrA < 0.99) {
+            float seg;
+            vec4 rt = rtReflection(playerPos0 - g.flatNormal * 0.02, r, dist0, smoothstep(0.0, 0.55, g.lightmap.y), 0.0, seg);
+            if (rt.a > 0.0) {
+                // The block is seen through water: same absorption as the lake bed.
+                vec3 bed = rt.rgb * waterTransmittance(seg) + waterInscatter(seg, ambient, sun, 0.35, tint);
+                refl = mix(refl, bed, rt.a * (1.0 - ssrA));
+            }
         }
 #endif
     }
@@ -284,6 +344,13 @@ vec3 opaqueReflections(vec3 color, ivec2 px, vec3 viewPos, vec3 playerPos, vec3 
     vec3 hit;
     vec4 ssr = traceScreenSpace(viewPos, mat3(gbufferModelView) * r, dither, depthtex1, colortex0, hit);
     if (ssr.a > 0.0) refl = mix(refl, fogReflection(ssr.rgb, hit, playerPos, r), ssr.a);
+#ifdef USE_RT_REFLECTIONS
+    if (ssr.a < 0.99) {
+        float seg;
+        vec4 rt = rtReflection(playerPos + g.flatNormal * 0.03, r, length(viewPos), smoothstep(0.0, 0.55, g.lightmap.y), roughness, seg);
+        if (rt.a > 0.0) refl = mix(refl, applyAtmosphericFog(rt.rgb, r * seg, false, 0.0) * g.ao, rt.a * (1.0 - ssr.a));
+    }
+#endif
     return color + refl * specAlbedo * share;
 #else
     return color;
