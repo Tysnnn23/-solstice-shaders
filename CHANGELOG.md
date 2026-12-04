@@ -2,6 +2,12 @@
 
 Format : une section par version, la plus récente en haut.
 
+## [1.4.3] — Orages plus denses
+- **Pluie d'orage** : pendant un orage, il tombe environ 45 % de gouttes en plus, et le vent les couche davantage (un peu moins qu'en 1.4.2, où l'inclinaison d'orage était trop forte).
+- Banc de test : nouvelle scène `rain_storm` (51 scènes sans valeur invalide).
+
+Vérifié hors jeu uniquement : **pas vue en jeu**.
+
 ## [1.4.2] — Pluie poussée par le vent
 - **Vent dans la pluie** (nouvelle option, menu Nuages et météo, réglable de 0 à 2) : les gouttes tombent en biais au lieu d'être parfaitement verticales, et plus encore pendant les orages. À 0, la pluie redevient verticale comme en 1.4.1.
 

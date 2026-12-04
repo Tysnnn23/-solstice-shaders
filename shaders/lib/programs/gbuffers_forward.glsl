@@ -155,7 +155,8 @@ float rainSlice(vec3 pos, vec2 lean, float viewDist) {
         float fall = (pos.y + frameTimeCounter * (8.0 + 3.0 * h.z)) / rowHeight + h.x * 9.0;
         float row = floor(fall);
         vec3 k = hash33(uvec3(ci.x + (int(row) & 1023) * 4096, ci.y, 71 + layer));
-        if (k.z > 0.62 * RAIN_AMOUNT) continue;
+        // Thunderstorms pour harder.
+        if (k.z > 0.62 * RAIN_AMOUNT * (1.0 + 0.45 * thunderStrength)) continue;
         // The streak left by the drop during the exposure: 0.3 to 0.8 block, soft at both ends.
         float len = (0.3 + 0.5 * k.x) / rowHeight;
         float y = (fract(fall) - (1.0 - len) * fract(k.y * 7.3)) / len;
@@ -252,7 +253,7 @@ void main() {
         vec2 sheetDir = vec2(-sheetNormal.z, sheetNormal.x);
         sheetDir *= inversesqrt(max(dot(sheetDir, sheetDir), 1e-12));
         const vec2 windDir = vec2(0.8, 0.6);
-        vec2 lean = sheetDir * dot(sheetDir, windDir) * RAIN_WIND * (0.22 + 0.3 * thunderStrength);
+        vec2 lean = sheetDir * dot(sheetDir, windDir) * RAIN_WIND * (0.22 + 0.18 * thunderStrength);
         float drops = rainSlice(playerPos + mod(cameraPosition, 256.0), lean, viewDist);
         // Right in front of the eyes a drop is a blur: let it go.
         drops *= vertexColor.a * smoothstep(1.0, 3.0, viewDist);

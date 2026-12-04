@@ -751,6 +751,7 @@ SCENES = {
     "dragon_close_75": dict(world="end", cam=(-13, 82, -7), target=(0, 78, 1), time=6000, fogColor=(0.06, 0.04, 0.08),
                          extras="dragon_death", death=0.75),
     "rain_drops":  dict(world="overworld", cam=(12, 68.5, 44), target=(2, 66, 30), time=6000, rain=1.0, extras="rain"),
+    "rain_storm":  dict(world="overworld", cam=(12, 68.5, 44), target=(2, 66, 30), time=6000, rain=1.0, thunder=1.0, extras="rain"),
     "splash_only": dict(world="overworld", cam=(12, 66.6, 44), target=(8, 65.6, 39), time=6000, rain=1.0, extras="rain",
                         skip=("gbuffers_weather",)),
     "puddles_10":  dict(world="overworld", cam=(12, 68.5, 44), target=(2, 64, 30), time=6000, rain=1.0, wet=0.25),
