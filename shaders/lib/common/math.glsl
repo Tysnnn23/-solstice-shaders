@@ -29,6 +29,8 @@ vec3 safeNormalize(vec3 v) { float l = dot(v, v); return l > 1e-12 ? v * inverse
 
 vec3 transformPoint(mat4 m, vec3 p) { return mat3(m) * p + m[3].xyz; }
 vec3 projectAndDivide(mat4 m, vec3 p) { vec4 h = m * vec4(p, 1.0); return h.xyz / h.w; }
+// Orthographic projection (no perspective divide), e.g. the shadow projection.
+vec3 projectOrtho(mat4 m, vec3 p) { return vec3(m[0].x, m[1].y, m[2].z) * p + m[3].xyz; }
 
 // Ray / sphere intersection. Returns (near, far) distances, far < 0 when missed.
 vec2 raySphere(vec3 ro, vec3 rd, float radius) {

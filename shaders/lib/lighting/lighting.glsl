@@ -14,8 +14,8 @@ float skylightFalloff(float sky) {
 float blocklightFalloff(float lm) {
     float level = saturate(lm) * 15.0;
     float dist = max(14.5 - level, 0.0);
-    float inv = 1.0 / (1.0 + dist * dist * BLOCKLIGHT_FALLOFF * 0.18);
-    return inv * linearStep(0.0, 3.0, level);
+    float inv = 1.0 / (1.0 + dist * dist * BLOCKLIGHT_FALLOFF * 0.6);
+    return inv * linearStep(0.0, 2.0, level);
 }
 
 // Minimum ambient so caves are dark but never a black void (eye adaptation does the rest).

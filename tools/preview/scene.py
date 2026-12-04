@@ -318,7 +318,7 @@ def build_mesh(w):
         if kind == "cross" or kind == "emitter_partial":
             # Cross / small box rendered as two diagonal quads (cross) or a thin box (torches)
             bl, sl = light_at(i, j, k)
-            lm = ((bl * 16) + 8, (sl * 16) + 8)
+            lm = (bl * 16, sl * 16)
             tile = tiles[1]
             if kind == "cross":
                 quads = [[(0, 0, 0), (1, 0, 1), (1, 1, 1), (0, 1, 0)], [(1, 0, 0), (0, 0, 1), (0, 1, 1), (1, 1, 0)]]
@@ -366,7 +366,7 @@ def build_mesh(w):
             bl, sl = light_at(ni, nj, nk)
             if kind == "solid_emitter":
                 bl = max(bl, LIGHT_EMIT.get(name, 0))
-            lm = ((bl * 16) + 8, (sl * 16) + 8)
+            lm = (bl * 16, sl * 16)
             if n[1] == 0:
                 h = 2 if n[0] != 0 else 0
                 cuv = [(c[h] * 16, (1 - c[1]) * 16) for c in corners]

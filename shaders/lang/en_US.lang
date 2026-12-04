@@ -61,3 +61,35 @@ option.WHITE_BALANCE.comment=Scene white point in Kelvin. Higher = warmer image.
 option.SATURATION=Saturation
 option.CONTRAST=Contrast
 option.VIGNETTE=Vignette
+
+screen.SHADOWS=Shadows & occlusion
+option.SHADOWS=Shadows
+option.SHADOWS.comment=Real-time sun and moon shadows. Turning them off saves the most performance.
+option.shadowMapResolution=Shadow resolution
+option.shadowMapResolution.comment=Sharpness of shadows. Higher costs more video memory and GPU time.
+option.shadowDistance=Shadow distance
+option.shadowDistance.comment=How far (in blocks) shadows are drawn. Shorter makes them sharper and faster.
+option.SHADOW_FILTER=Shadow filter
+option.SHADOW_FILTER.comment=PCSS: sharp at contact, softer with distance, like real shadows. PCF: uniform softness, cheaper.
+value.SHADOW_FILTER.0=PCF
+value.SHADOW_FILTER.1=PCSS
+option.SHADOW_SAMPLES=Shadow quality
+option.SHADOW_SAMPLES.comment=Samples per pixel for soft shadows. More = smoother penumbrae.
+option.SHADOW_SOFTNESS=Shadow softness
+option.SHADOW_SOFTNESS.comment=Size of the sun used for penumbrae. 1.0 is a pleasant compromise.
+option.COLORED_SHADOWS=Colored shadows
+option.COLORED_SHADOWS.comment=Stained glass and water tint the light that passes through them.
+option.SSS_STRENGTH=Subsurface scattering
+option.SSS_STRENGTH.comment=Light shining through leaves, grass and snow when backlit.
+option.AO_MODE=Ambient occlusion
+option.AO_MODE.comment=Soft contact shadows in corners and under objects. GTAO is the most accurate.
+value.AO_MODE.0=Off
+value.AO_MODE.1=Fast
+value.AO_MODE.2=GTAO
+value.AO_MODE.3=GTAO high
+option.AO_STRENGTH=Occlusion strength
+option.AO_STRENGTH.comment=How dark ambient occlusion gets.
+option.AO_RADIUS=Occlusion radius
+option.AO_RADIUS.comment=Size (in blocks) of the area that casts ambient occlusion.
+option.PURKINJE=Night vision shift
+option.PURKINJE.comment=In very dark places colors fade and turn slightly blue, like the human eye at night.

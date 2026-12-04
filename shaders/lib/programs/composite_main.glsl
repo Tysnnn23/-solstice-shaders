@@ -68,14 +68,14 @@ void main() {
             color *= absorb;
             vec3 F = fresnelSchlick(NoV, vec3(0.02));
             vec3 r = reflect(-v, n);
-            color = mix(color, sampleSkyLut(r) * skylightFalloff(g.lightmap.y), F);
+            color = mix(color, sampleSkyView(r) * skylightFalloff(g.lightmap.y), F);
         } else if (g.id == MAT_STAINED_GLASS || g.id == MAT_GLASS || g.id == MAT_ICE || g.id == MAT_TINTED_GLASS) {
             // Colored transmission: the background is filtered by the glass color.
             float coverage = g.ao; // translucent programs store texture alpha here
             vec3 tint = g.id == MAT_TINTED_GLASS ? vec3(0.15) : mix(vec3(1.0), g.albedo, coverage);
             color *= tint;
             vec3 F = fresnelSchlick(NoV, vec3(0.04));
-            color = mix(color, sampleSkyLut(reflect(-v, n)) * skylightFalloff(g.lightmap.y), F);
+            color = mix(color, sampleSkyView(reflect(-v, n)) * skylightFalloff(g.lightmap.y), F);
         }
     }
     // Forward translucents (premultiplied alpha).

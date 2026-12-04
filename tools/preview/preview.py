@@ -181,25 +181,9 @@ class Renderer:
     # --- properties
     def read_props(self):
         text = (SHADERS / "shaders.properties").read_text()
-        out, skip = [], []
-        for line in text.splitlines():
-            st = line.strip()
-            if st.startswith("#ifdef ") or st.startswith("#ifndef "):
-                name = st.split()[1]
-                val = name in self.option_values
-                skip.append(not val if st.startswith("#ifdef") else val)
-                continue
-            if st.startswith("#else"):
-                skip[-1] = not skip[-1]
-                continue
-            if st.startswith("#endif"):
-                skip.pop()
-                continue
-            if any(skip):
-                continue
-            out.append(line)
-        tmp = Path("/tmp/solstice_props.properties")
-        tmp.write_text("\n".join(out))
+        tmp = Path("/tmp/claude-0/s/792645128367/scratchpad/solstice_props.properties")
+        tmp.parent.mkdir(parents=True, exist_ok=True)
+        tmp.write_text(V.preprocess_properties(text, self.option_values))
         return V.read_properties(tmp)
 
     def enabled(self, name):
@@ -336,6 +320,14 @@ class Renderer:
     # --- uniforms / samplers
     def bind_program(self, prog, gbuffer_pass=False):
         glUseProgram(prog.id)
+        if not hasattr(self, "hw_sampler"):
+            self.hw_sampler = glGenSamplers(1)
+            for p, v in [(GL_TEXTURE_MIN_FILTER, GL_LINEAR), (GL_TEXTURE_MAG_FILTER, GL_LINEAR),
+                         (GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE), (GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE),
+                         (GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE), (GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL)]:
+                glSamplerParameteri(self.hw_sampler, p, v)
+        for u in range(16):
+            glBindSampler(u, 0)
         unit = 0
         for name, (loc, typ) in prog.uniforms.items():
             if typ in SAMPLER_TYPES:
@@ -344,6 +336,8 @@ class Renderer:
                     continue
                 glActiveTexture(GL_TEXTURE0 + unit)
                 glBindTexture(target, tex)
+                if name.endswith("HW"):
+                    glBindSampler(unit, self.hw_sampler)
                 glUniform1i(loc, unit)
                 unit += 1
             elif typ in IMAGE_TYPES:
@@ -363,6 +357,7 @@ class Renderer:
             return self.tex[i][self.read[i]], GL_TEXTURE_2D
         table = {"depthtex0": self.depth, "depthtex1": self.depth1, "depthtex2": self.depth2,
                  "shadowtex0": self.shadowtex0, "shadowtex1": self.shadowtex1,
+                 "shadowtex0HW": self.shadowtex0, "shadowtex1HW": self.shadowtex1,
                  "shadowcolor0": self.shadowcolor[0], "shadowcolor1": self.shadowcolor[1],
                  "gtexture": self.atlas, "normals": self.default_normal, "specular": self.default_spec,
                  "noisetex": self.noisetex}
@@ -576,8 +571,12 @@ class Renderer:
             self.bind_program(prog)
             self.draw_mesh(self.vbo_o, len(self.opaque), None)
             self.copy_depth(self.shadowtex0, self.shadowtex1, (R, R))
-            self.fbo_bind([self.shadowcolor[0], self.shadowcolor[1]][:max(1, len(prog.targets))], self.shadowtex0)
-            self.bind_program(prog)
+            wprog = self.programs.get("shadow_water", prog)
+            self.fbo_bind([self.shadowcolor[0], self.shadowcolor[1]][:max(1, len(wprog.targets))], self.shadowtex0)
+            glViewport(0, 0, R, R)
+            glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL); glDepthMask(GL_TRUE)
+            self.set_matrices(self.smv_mv, self.sproj)
+            self.bind_program(wprog)
             self.draw_mesh(self.vbo_t, len(self.trans), None)
             glDisable(GL_DEPTH_TEST)
         for n in self.passes("shadowcomp"):
@@ -634,6 +633,7 @@ class Renderer:
 SCENES = {
     "noon":        dict(world="overworld", cam=(-8, 72, 40), target=(10, 64, 10), time=6000),
     "morning_forest": dict(world="overworld", cam=(-6, 76, -44), target=(-30, 70, -16), time=700),
+    "forest_close": dict(world="overworld", cam=(-22, 70, -12), target=(-30, 68, -24), time=1000),
     "sunset":      dict(world="overworld", cam=(-10, 70, 44), target=(-40, 68, 30), time=12300),
     "night":       dict(world="overworld", cam=(-8, 72, 40), target=(10, 64, 10), time=18000),
     "cave":        dict(world="overworld", cam=(25, 60.6, -3), target=(32, 59.5, -8), time=6000),

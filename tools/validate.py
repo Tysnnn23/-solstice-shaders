@@ -85,6 +85,66 @@ def parse_settings():
     return opts
 
 
+def eval_pp_expr(expr, values):
+    """Evaluate a C-preprocessor style condition against option values (dict name -> str/True)."""
+    e = re.sub(r"defined\s*\(?\s*([A-Za-z_]\w*)\s*\)?", lambda m: " 1 " if m.group(1) in values else " 0 ", expr)
+
+    def ident(m):
+        name = m.group(0)
+        if name in ("and", "or", "not"):
+            return name
+        v = values.get(name)
+        if v is None or v is False:
+            return "0"
+        if v is True:
+            return "1"
+        return str(v)
+    e = e.replace("&&", " and ").replace("||", " or ")
+    e = re.sub(r"!(?!=)", " not ", e)
+    e = re.sub(r"[A-Za-z_]\w*", ident, e)
+    try:
+        return bool(eval(e, {"__builtins__": {}}))
+    except Exception:
+        err(f"shaders.properties: cannot evaluate '#if {expr}'")
+        return False
+
+
+def preprocess_properties(text, values):
+    """Apply #if/#ifdef/#ifndef/#elif/#else/#endif of shaders.properties for given option values."""
+    out, stack = [], []  # stack of (active, branch_taken)
+    for line in text.splitlines():
+        st = line.strip()
+        parent = all(a for a, _ in stack)
+        if st.startswith(("#ifdef ", "#ifndef ", "#if ")):
+            kw, _, rest = st.partition(" ")
+            rest = rest.strip()
+            if kw == "#ifdef":
+                c = rest in values and values[rest] is not False
+            elif kw == "#ifndef":
+                c = not (rest in values and values[rest] is not False)
+            else:
+                c = eval_pp_expr(rest, values)
+            stack.append((c, c))
+            continue
+        if st.startswith("#elif "):
+            a, taken = stack[-1]
+            c = (not taken) and eval_pp_expr(st[6:], values)
+            stack[-1] = (c, taken or c)
+            continue
+        if st.startswith("#else"):
+            a, taken = stack[-1]
+            stack[-1] = (not taken, True)
+            continue
+        if st.startswith("#endif"):
+            stack.pop()
+            continue
+        if parent:
+            out.append(line)
+    if stack:
+        err("shaders.properties: unterminated #if")
+    return "\n".join(out)
+
+
 def read_properties(path):
     """Very small .properties reader with line continuations; keeps #ifdef lines out."""
     props = {}

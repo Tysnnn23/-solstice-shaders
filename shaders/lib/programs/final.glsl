@@ -26,10 +26,10 @@ void main() {
     float outdoor = luminance(skyConstant(SKYC_LIGHT)) + luminance(skyUp);
     // Indoors the eye adapts to nearby block light instead of the sky.
     float eyeBlock = saturate(float(eyeBrightnessSmooth.x) / 240.0);
-    float indoor = 0.02 + 0.6 * BLOCKLIGHT_INTENSITY * eyeBlock * eyeBlock;
+    float indoor = 0.02 + 0.5 * BLOCKLIGHT_INTENSITY * pow(eyeBlock, 3.0);
     float illum = max(mix(indoor, outdoor, eyeSky * eyeSky), indoor) + 1e-5;
     // Partial adaptation: dark scenes stay darker than bright ones.
-    exposure = clamp(0.9 * pow(illum, -0.8), 0.3, 40.0) * exp2(EXPOSURE_BIAS);
+    exposure = clamp(0.9 * pow(illum, -0.8), 0.3, 30.0) * exp2(EXPOSURE_BIAS);
 
     // Von Kries-like white balance in RGB: neutralize the chosen scene white.
     vec3 wb = blackbody(6500.0) / blackbody(float(WHITE_BALANCE));
@@ -49,6 +49,16 @@ layout(location = 0) out vec4 outColor;
 void main() {
     ivec2 px = ivec2(gl_FragCoord.xy);
     vec3 color = texelFetch(colortex0, px, 0).rgb;
+
+    // Purkinje shift: in very dim light the eye relies on rods, which see no color
+    // and peak in the blue-green. Applied on absolute scene luminance.
+    if (PURKINJE > 0.0) {
+        float lum = luminance(color);
+        float scotopic = dot(color, vec3(0.04, 0.55, 0.41));
+        float rods = PURKINJE / (1.0 + pow(lum / 0.006, 1.5));
+        const vec3 rodTint = vec3(0.62, 0.78, 1.0) / 0.762;
+        color = mix(color, scotopic * rodTint, rods);
+    }
 
     color *= exposure * whiteBalance;
     color = tonemap(color);

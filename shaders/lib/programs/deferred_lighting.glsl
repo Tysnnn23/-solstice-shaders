@@ -39,9 +39,15 @@ void main() {
 #ifdef FSH
 #include "/lib/lighting/brdf.glsl"
 #include "/lib/lighting/lighting.glsl"
+#if defined SHADOWS && !defined WORLD_NETHER
+#define USE_SHADOWS
+#include "/lib/lighting/shadow_space.glsl"
+#include "/lib/lighting/shadows.glsl"
+#endif
 
 uniform sampler2D colortex1;
 uniform sampler2D colortex2;
+uniform sampler2D colortex5;
 uniform sampler2D depthtex0;
 
 flat in vec3 sunDir;
@@ -60,7 +66,7 @@ vec3 renderSky(vec3 dir) {
 #elif defined WORLD_END
     return sampleSkyLut(dir) + starField(dir, vec3(0.0, 1.0, 0.0)) * 0.6;
 #endif
-    vec3 sky = sampleSkyLut(dir);
+    vec3 sky = sampleSkyView(dir);
     float horizonFade = smoothstep(-0.02, 0.02, dir.y);
     // Approximate view transmittance from the zenith one (plane-parallel air mass).
     vec3 viewT = pow(zenithTransmittance, vec3(1.0 / max(dir.y, 0.035))) * horizonFade;
@@ -70,29 +76,96 @@ vec3 renderSky(vec3 dir) {
     return sky;
 }
 
-vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld) {
+// Depth-aware upsample of the half-resolution AO (colortex5: r = AO, g = linear depth).
+float upsampleAo(vec2 fragCoord, float dist) {
+#if AO_MODE == 0
+    return 1.0;
+#else
+    vec2 p = fragCoord * 0.5 - 0.5;
+    ivec2 base = ivec2(floor(p));
+    vec2 f = fract(p);
+    ivec2 maxPx = ivec2(viewSize * 0.5) - 1;
+    float sum = 0.0, wsum = 0.0;
+    for (int i = 0; i < 4; ++i) {
+        ivec2 o = ivec2(i & 1, i >> 1);
+        vec2 s = texelFetch(colortex5, clamp(base + o, ivec2(0), maxPx), 0).rg;
+        float wb = (o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y);
+        float wd = exp(-abs(s.y - dist) / (0.02 * dist + 0.05) * 2.0);
+        float w = wb * wd + 1e-5;
+        sum += s.r * w;
+        wsum += w;
+    }
+    return sum / wsum;
+#endif
+}
+
+// Multi-bounce approximation (Jimenez et al. 2016): bright albedos lose less light.
+vec3 multiBounceAo(float ao, vec3 albedo) {
+    vec3 a = 2.0404 * albedo - 0.3324;
+    vec3 b = -4.7951 * albedo + 0.6417;
+    vec3 c = 2.7552 * albedo + 0.6903;
+    return max(vec3(ao), ((ao * a + b) * ao + c) * ao);
+}
+
+vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao) {
     vec3 v = -viewDirWorld;
     vec3 n = g.normal;
     float roughness = roughnessFromSmoothness(g.smoothness);
     bool metal = isMetal(g.f0);
     vec3 f0 = materialF0(g.f0, g.albedo);
     float NoV = max(dot(n, v), 1e-4);
-    float ao = mix(1.0, g.ao, VANILLA_AO);
+#if AO_MODE > 0
+    float vanillaAoWeight = VANILLA_AO * 0.6;
+#else
+    float vanillaAoWeight = VANILLA_AO;
+#endif
+    float aoScalar = mix(1.0, g.ao, vanillaAoWeight) * pow(ssao, AO_STRENGTH);
+    vec3 aoColor = multiBounceAo(aoScalar, g.albedo);
+    float ao = aoScalar;
 
     if (g.id == MAT_UNLIT) return g.albedo * 0.5;
 
-    // Direct light (sun or moon). Shadows arrive in phase 2.
+    // Direct light (sun or moon) with soft colored shadows.
     float NoL = dot(n, lightDir);
-    float shadow = 1.0;
+    float flatNoL = dot(g.flatNormal, lightDir);
+    vec3 shadow = vec3(1.0);
+    float thickness = 0.0;
+#ifdef USE_SHADOWS
+    if (maxOf(lightColor) > 1e-5 && (flatNoL > 0.0 || g.sss > 0.0)) {
+        float dither = ignTemporal(gl_FragCoord.xy, frameCounter);
+        ShadowSample sh = sampleShadows(playerPos, g.flatNormal, flatNoL, dither);
+        shadow = sh.light;
+        thickness = sh.thickness;
+    } else if (g.sss <= 0.0) {
+        shadow = vec3(0.0);
+    }
+#else
+    // No shadow map: approximate with the sky lightmap.
+    shadow = vec3(linearStep(0.6, 0.95, g.lightmap.y));
+#endif
+    // Light leaking guard: deep inside caves the sun never reaches.
+    shadow *= linearStep(0.0, 0.25, g.lightmap.y);
     vec3 direct = lightColor * shadow;
 
-    vec3 diffuse = direct * saturate(NoL);
+    // Self-shadowing of normal-mapped detail on surfaces facing away from the light.
+    float NoLc = saturate(NoL) * step(0.0, flatNoL);
+    vec3 diffuse = direct * NoLc;
+
+    // Subsurface scattering (leaves, grass, snow): light transmitted through thin
+    // matter, attenuated by the occluder thickness from the shadow map.
+    if (g.sss > 0.0) {
+        float transmit = exp(-thickness * 2.2 / g.sss);
+        vec3 transmitted = lightColor * transmit;
+        float VoL = dot(-v, lightDir);
+        float phase = hgPhase(VoL, 0.45) * 4.0 * PI;
+        diffuse += transmitted * g.sss * SSS_STRENGTH * 0.22 * mix(1.0, phase, 0.6) * linearStep(0.0, 0.25, g.lightmap.y);
+    }
     // Ambient sky light, occluded by the skylight lightmap and AO.
-    diffuse += skyIrradiance(n) * skylightFalloff(g.lightmap.y) * ao;
+    diffuse += skyIrradiance(n) * skylightFalloff(g.lightmap.y) * aoColor;
     // Block light (single warm color until phase 4).
-    vec3 blockLight = blackbody(float(BLOCKLIGHT_TEMP)) * BLOCKLIGHT_INTENSITY * blocklightFalloff(g.lightmap.x) * ao;
+    vec3 blockLight = blackbody(float(BLOCKLIGHT_TEMP)) * BLOCKLIGHT_INTENSITY * blocklightFalloff(g.lightmap.x) * aoColor;
     diffuse += blockLight;
-    diffuse += minimumLight() * ao;
+    diffuse += minimumLight() * aoColor;
 
     vec2 envBrdf = envBrdfApprox(NoV, roughness);
     vec3 specAlbedo = f0 * envBrdf.x + envBrdf.y;
@@ -104,7 +177,7 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld) {
     // Sky reflection (no SSR yet), occluded by the skylight.
     vec3 r = reflect(-v, n);
     r.y = abs(r.y) * 0.5 + r.y * 0.5; // avoid sampling the dark ground for grazing reflections
-    vec3 envSky = mix(sampleSkyLut(r), skyIrradiance(r), sqrt(roughness));
+    vec3 envSky = mix(sampleSkyView(r), skyIrradiance(r), sqrt(roughness));
     color += envSky * specAlbedo * skylightFalloff(g.lightmap.y) * ao;
     // Nearby block lights seen in glossy surfaces (keeps metals readable in caves).
     color += (blockLight + minimumLight() * ao) * specAlbedo;
@@ -127,7 +200,8 @@ void main() {
     if (g.id == 0 || depth >= 1.0) {
         color = renderSky(dir);
     } else {
-        color = shadeOpaque(g, playerPos, dir);
+        float ssao = isHand(depth) ? 1.0 : upsampleAo(gl_FragCoord.xy, linearDepth(depth));
+        color = shadeOpaque(g, playerPos, dir, ssao);
     }
     outColor = vec4(max(color, 0.0), 1.0);
 }

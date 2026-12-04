@@ -165,6 +165,14 @@ vec3 sampleSkyLut(vec3 dir) {
     vec2 texel = uv * vec2(SKY_LUT_W - 1, SKY_LUT_H - 1) + 0.5;
     return textureLod(SKY_LUT_SAMPLER, texel / viewSize, 0.0).rgb;
 }
+// Sky as seen by the player: below the horizon the physical planet ground would show
+// as a brown band past the render distance, so it is replaced by the horizon haze,
+// slowly darkening downwards.
+vec3 sampleSkyView(vec3 dir) {
+    if (dir.y >= 0.0) return sampleSkyLut(dir);
+    vec3 horizon = sampleSkyLut(normalize(vec3(dir.x, 0.0, dir.z) + vec3(0.0, 1e-3, 0.0)));
+    return horizon * mix(1.0, 0.45, sqrt(saturate(-dir.y * 1.6)));
+}
 vec3 skyConstant(int index) {
     return texelFetch(SKY_LUT_SAMPLER, ivec2(index, SKY_CONST_ROW), 0).rgb;
 }

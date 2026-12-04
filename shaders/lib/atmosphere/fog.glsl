@@ -38,7 +38,7 @@ vec3 applyAtmosphericFog(vec3 color, vec3 playerPos, bool isSky) {
 
 #ifdef BORDER_FOG
     float border = smoothstep(far * 0.72, far * 0.98, length(playerPos.xz));
-    color = mix(color, sampleSkyLut(normalize(vec3(dir.x, max(dir.y, -0.02), dir.z))), border);
+    color = mix(color, sampleSkyView(dir), border);
 #endif
     return color;
 }

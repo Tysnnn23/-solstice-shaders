@@ -15,6 +15,19 @@
 #define MIN_LIGHT 1.0 // [0.0 0.5 1.0 2.0 4.0]
 #define VANILLA_AO 0.85 // [0.0 0.25 0.5 0.75 0.85 1.0]
 
+// ---------------------------------------------------------------- Shadows & occlusion
+#define SHADOWS
+const int shadowMapResolution = 2048; // [1024 1536 2048 3072 4096]
+const float shadowDistance = 160.0; // [64.0 96.0 128.0 160.0 192.0 224.0 256.0]
+#define SHADOW_FILTER 1 // [0 1]
+#define SHADOW_SAMPLES 12 // [4 8 12 16 24 32]
+#define SHADOW_SOFTNESS 1.0 // [0.25 0.5 1.0 1.5 2.0 3.0]
+#define COLORED_SHADOWS
+#define SSS_STRENGTH 1.0 // [0.0 0.5 1.0 1.5 2.0]
+#define AO_MODE 2 // [0 1 2 3]
+#define AO_STRENGTH 1.0 // [0.5 0.75 1.0 1.25 1.5 2.0]
+#define AO_RADIUS 1.5 // [0.75 1.0 1.5 2.0 3.0]
+
 // ---------------------------------------------------------------- Materials
 #define LABPBR
 #define NORMAL_MAPPING
@@ -39,5 +52,6 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #define CONTRAST 1.0 // [0.8 0.9 1.0 1.1 1.2]
 #define WHITE_BALANCE 6500 // [5000 5500 6000 6500 7000 7500 8000]
 #define VIGNETTE 0.25 // [0.0 0.1 0.25 0.4 0.6]
+#define PURKINJE 0.6 // [0.0 0.3 0.6 0.8 1.0]
 
 #endif

@@ -18,7 +18,8 @@ WORLDS = {
 # name -> (shared source, variant macros, stages, glsl version, worlds or None = all)
 PROGRAMS = {
     # --- shadow (Overworld + End)
-    # "shadow":               ("shadow.glsl", [], "vf", "430", ["world0", "world1"]),
+    "shadow":                 ("shadow.glsl", [], "vf", "410", ["world0", "world1"]),
+    "shadow_water":           ("shadow.glsl", ["PROG_SHADOW_WATER"], "vf", "410", ["world0", "world1"]),
     # --- sky LUT and per-frame constants
     "prepare":                ("prepare_sky.glsl", [], "vf", "410", None),
     # --- opaque g-buffers
@@ -41,6 +42,7 @@ PROGRAMS = {
     "gbuffers_skybasic":      ("gbuffers_forward.glsl", ["PROG_SKY"], "vf", "410", None),
     "gbuffers_skytextured":   ("gbuffers_forward.glsl", ["PROG_SKY"], "vf", "410", None),
     # --- deferred
+    "deferred":               ("deferred_ao.glsl", [], "vf", "410", None),
     "deferred1":              ("deferred_lighting.glsl", [], "vf", "410", None),
     # --- composite
     "composite1":             ("composite_main.glsl", [], "vf", "410", None),

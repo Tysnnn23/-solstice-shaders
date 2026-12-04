@@ -61,3 +61,35 @@ option.WHITE_BALANCE.comment=Point blanc de la scène en Kelvin. Plus haut = ima
 option.SATURATION=Saturation
 option.CONTRAST=Contraste
 option.VIGNETTE=Vignettage
+
+screen.SHADOWS=Ombres et occlusion
+option.SHADOWS=Ombres
+option.SHADOWS.comment=Ombres du soleil et de la lune en temps réel. Les couper fait gagner le plus de FPS.
+option.shadowMapResolution=Résolution des ombres
+option.shadowMapResolution.comment=Netteté des ombres. Plus haut = plus de mémoire vidéo et de calcul.
+option.shadowDistance=Distance des ombres
+option.shadowDistance.comment=Distance (en blocs) jusqu'à laquelle les ombres sont dessinées. Plus court = plus net et plus rapide.
+option.SHADOW_FILTER=Filtrage des ombres
+option.SHADOW_FILTER.comment=PCSS : nettes au contact, plus floues avec la distance, comme en vrai. PCF : flou uniforme, moins cher.
+value.SHADOW_FILTER.0=PCF
+value.SHADOW_FILTER.1=PCSS
+option.SHADOW_SAMPLES=Qualité des ombres
+option.SHADOW_SAMPLES.comment=Échantillons par pixel pour les ombres douces. Plus = pénombres plus lisses.
+option.SHADOW_SOFTNESS=Douceur des ombres
+option.SHADOW_SOFTNESS.comment=Taille du soleil utilisée pour les pénombres. 1.0 est un bon compromis.
+option.COLORED_SHADOWS=Ombres colorées
+option.COLORED_SHADOWS.comment=Les vitraux et l'eau teintent la lumière qui les traverse.
+option.SSS_STRENGTH=Diffusion sous-surface
+option.SSS_STRENGTH.comment=Lumière qui traverse les feuilles, l'herbe et la neige à contre-jour.
+option.AO_MODE=Occlusion ambiante
+option.AO_MODE.comment=Ombres douces dans les coins et sous les objets. GTAO est la plus précise.
+value.AO_MODE.0=Désactivée
+value.AO_MODE.1=Rapide
+value.AO_MODE.2=GTAO
+value.AO_MODE.3=GTAO haute
+option.AO_STRENGTH=Force de l'occlusion
+option.AO_STRENGTH.comment=Intensité de l'assombrissement de l'occlusion ambiante.
+option.AO_RADIUS=Rayon de l'occlusion
+option.AO_RADIUS.comment=Taille (en blocs) de la zone qui projette l'occlusion ambiante.
+option.PURKINJE=Vision nocturne
+option.PURKINJE.comment=Dans le noir, les couleurs s'effacent et bleuissent légèrement, comme l'œil humain la nuit.

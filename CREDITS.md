@@ -36,4 +36,7 @@ Techniques publiques, réimplémentées pour Solstice :
 - **Séquence R2** — M. Roberts, *The Unreasonable Effectiveness of Quasirandom Sequences* (2018).
 - **Hash entier** — C. Wellons, *lowbias32* (2018).
 - **Encodage octaédrique des normales** — Cigolle et al., *A Survey of Efficient Representations for Independent Unit Vectors* (JCGT 2014).
+- **PCSS** — R. Fernando, *Percentage-Closer Soft Shadows* (NVIDIA, 2005) ; disque de Vogel pour l'échantillonnage.
+- **GTAO** — J. Jimenez, X. Wu, A. Pesce, A. Jarabo, *Practical Real-Time Strategies for Accurate Indirect Occlusion* (2016), y compris l'approximation multi-rebond.
+- **Effet Purkinje** — réponse des bâtonnets (vision scotopique), approximation empirique en sRGB linéaire.
 - **Harmoniques sphériques pour l'irradiance** — R. Ramamoorthi, P. Hanrahan, *An Efficient Representation for Irradiance Environment Maps* (2001).
