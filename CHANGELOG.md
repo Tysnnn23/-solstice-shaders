@@ -2,6 +2,30 @@
 
 Format : une section par version, la plus récente en haut.
 
+## [1.9.0] — Matières générées, ombres du terrain lointain, path tracing en mouvement, pluie sur l'eau
+Nouveautés (toutes dans le menu, désactivables) :
+- **Matières générées** (Matériaux, activé, force réglable) : sans pack de ressources PBR, le relief et la brillance des blocs sont tirés des textures du jeu.
+  - Chaque texel prend un petit biseau vers ses voisins plus sombres (joints, fissures, grain), donc la lumière rasante et les reflets accrochent la surface.
+  - Les texels clairs brillent un peu plus que les sombres.
+  - Terrain seulement, pas les plantes ni les blocs lumineux. L'effet s'efface avant que les texels deviennent plus petits qu'un pixel.
+  - Un bloc couvert par un pack LabPBR garde les données du pack.
+- **Ombres du terrain lointain** (Atmosphère, activé) : avec Distant Horizons ou Voxy, les reliefs lointains projettent leur ombre sur le terrain lointain (soleil bas derrière une montagne).
+  - Calcul en espace écran : seul le relief visible à l'image projette une ombre.
+- **Path tracing : stabilité en mouvement** (Lumières, activé) : une zone qui vient d'apparaître (caméra qui bouge, bord de l'écran, objet qui s'écarte) reprend la lumière des surfaces voisines sur le même plan, reçoit plus de rayons pour sa première image et un filtre plus large, au lieu de grésiller quelques images.
+- **Pluie** :
+  - **Quantité de pluie** réglable (Atmosphère, de 0,25 à 3) : elle agit sur les gouttes proches, la pluie au loin et le voile de pluie.
+  - **Les gouttes frappent l'eau** : chaque impact pousse des ronds qui déforment les reflets, jusqu'à 40 blocs. Aucun blanc n'est peint sur l'eau.
+  - Sur le sol mouillé, le voile blanc des éclaboussures est réduit de plus de moitié.
+  - Les réglages de pluie sont regroupés dans Atmosphère, ceux des flaques dans Eau, les éclairs dans Nuages.
+
+Corrections :
+- La texture de normales fournie par Iris sans pack de ressources est une normale plate (127, 127, 255), pas une texture vide : c'est ce cas que les matières générées détectent.
+
+Profils : ils ne sont plus décrits par rapport à une carte graphique précise ni par des chiffres de FPS non mesurés. Performance coupe les matières générées et les ombres du terrain lointain ; les autres les activent.
+Banc de test : saut de caméra (`pt_move_*`) pour le path tracing, relief lointain au soleil rasant (`lod_relief`, `voxy_relief`), pluie sur l'eau de près.
+Mesures au banc : après un saut de caméra en grotte, la part de l'image éloignée de la référence convergée passe de 2,5 % à 1,3 % ; les ombres du terrain lointain assombrissent 1,3 % de l'image de la scène de relief.
+Vérifié hors jeu uniquement : **rien n'a été vu en jeu**. Les textures du banc sont du bruit, pas celles du jeu : l'aspect des matières générées sur les vraies textures reste à juger en jeu.
+
 ## [1.8.0] — Terrain lointain (Distant Horizons, Voxy), pluie et orages, nouveaux effets
 Nouveautés (toutes dans le menu, désactivables) :
 - **Terrain lointain** (Atmosphère, activé) : compatible **Distant Horizons** et **Voxy**.

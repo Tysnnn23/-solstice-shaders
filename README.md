@@ -8,8 +8,10 @@ Inspiré de Photon, Complementary Unbound et Chocapic13, mais écrit de zéro (v
 - **Ombres douces** : PCSS (pénombre qui s'élargit avec la distance), ombres colorées à travers le verre, transmission dans les feuilles.
 - **Volumétrique** : godrays à travers les feuilles, brume matinale, brouillard plus dense sous la pluie.
 - **Lumières réalistes** : couleur réelle de chaque source (torche, lanterne, feu des âmes...), lumières colorées qui se mélangent, scintillement des flammes, lumière tenue en main, adaptation de l'œil.
-- **Eau** : vagues, réfraction, absorption, caustiques, reflets (SSR), vue sous l'eau, flaques et surfaces mouillées sous la pluie.
+- **Eau** : vagues, réfraction, absorption, caustiques, reflets (SSR), vue sous l'eau, flaques et surfaces mouillées sous la pluie, gouttes qui frappent l'eau.
 - **Nuages** : cumulus volumétriques, cirrus, ombres des nuages, couche grise sous la pluie, éclairs, ciel différent chaque jour.
+- **Matières** : relief et brillance tirés des textures du jeu (aucun pack de ressources requis), ou packs LabPBR (normal maps, relief POM).
+- **Terrain lointain** : compatible Distant Horizons et Voxy, avec éclairage, brume, eau et ombres du relief.
 - **Nether** : brume volumétrique teintée selon le biome, lueur de l'océan de lave, fumée, air chaud qui ondule.
 - **End** : ciel noir étoilé avec nébuleuse, brume violette en couches, lumière froide et diffuse, flashs de l'End.
 - **Post-process** : TAA, bloom physique, reflets d'objectif (optionnels), tonemap AgX ou ACES, étalonnage.
@@ -31,7 +33,7 @@ Inspiré de Photon, Complementary Unbound et Chocapic13, mais écrit de zéro (v
 | Reflets SSR | ciel seul | eau | eau + surfaces brillantes | toutes surfaces |
 | Bloom | léger | oui | oui | oui + reflets d'objectif |
 
-Les profils sont calibrés pour une RTX 5060 en 1080p, distance de rendu 16. Chaque effet reste réglable à la main dans les écrans du menu.
+Les profils ne visent pas une carte graphique précise : Performance pour les machines modestes, Moyen et Haute pour les cartes de milieu de gamme, Ultra (path tracing) pour le haut de gamme. Aucun chiffre de FPS n'est annoncé tant qu'il n'a pas été mesuré en jeu. Chaque effet reste réglable à la main dans les écrans du menu.
 
 ## Développement
 - `python3 tools/validate.py` : compile chaque programme pour chaque profil (glslang), vérifie le menu, les traductions et les buffers. `--gl` compile aussi avec le pilote OpenGL.

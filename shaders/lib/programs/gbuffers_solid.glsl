@@ -16,6 +16,14 @@
 #if defined POM && defined NORMAL_MAPPING && defined PROG_TERRAIN
 #define USE_POM
 #endif
+// Materials read from the game's own textures when no PBR resource pack covers the
+// block: terrain only.
+#if defined AUTO_MATERIALS && defined PROG_TERRAIN
+#define USE_AUTO_MAT
+#endif
+#if defined USE_POM || defined USE_AUTO_MAT
+#define USE_SPRITE_BOUNDS
+#endif
 // End portal effect: block entities in game (the terrain variant only serves the bench).
 #if defined PROG_BLOCK || defined PROG_TERRAIN
 #define END_PORTAL_FX
@@ -41,7 +49,7 @@ out vec4 vertexColor;
 out vec3 worldNormal;
 out vec4 worldTangent;
 flat out int materialId;
-#ifdef USE_POM
+#ifdef USE_SPRITE_BOUNDS
 out vec4 spriteBounds;  // xy = corner of the sprite in the atlas, zw = its size
 #endif
 #ifdef USE_SCENE_POS
@@ -81,7 +89,7 @@ void main() {
     vec3 viewTangent = normalize(gl_NormalMatrix * at_tangent.xyz);
     worldTangent = vec4(mat3(gbufferModelViewInverse) * viewTangent, at_tangent.w < 0.0 ? -1.0 : 1.0);
 
-#ifdef USE_POM
+#ifdef USE_SPRITE_BOUNDS
     vec2 mid = (gl_TextureMatrix[0] * vec4(mc_midTexCoord, 0.0, 1.0)).xy;
     vec2 halfSize = abs(texcoord - mid);
     spriteBounds = vec4(mid - halfSize, halfSize * 2.0);
@@ -150,9 +158,11 @@ vec3 endPortalColor(vec3 worldPos, vec3 viewDir, vec3 n) {
 }
 #endif
 
-#ifdef USE_POM
+#ifdef USE_SPRITE_BOUNDS
 in vec4 spriteBounds;
+#endif
 
+#ifdef USE_POM
 // Parallax occlusion mapping. LabPBR stores the height in the alpha of the normal
 // texture (1 = top of the surface, 0 = deepest). The view ray is marched down through
 // the height field inside the sprite, wrapping at its borders.
@@ -182,8 +192,10 @@ vec2 parallaxCoord(vec2 uv, vec3 viewTs, vec2 dx, vec2 dy, float strength) {
 
 void main() {
     vec2 coord = texcoord;
-#ifdef USE_POM
+#if defined USE_POM || defined USE_AUTO_MAT
     vec2 dx = dFdx(texcoord), dy = dFdy(texcoord);
+#endif
+#ifdef USE_POM
     {
         float dist = length(scenePos);
         float strength = 1.0 - smoothstep(0.6 * float(POM_DISTANCE), float(POM_DISTANCE), dist);
@@ -236,10 +248,14 @@ void main() {
     vec3 flatNormal = normalize(worldNormal);
     if (!gl_FrontFacing && id >= MAT_GRASS && id <= MAT_VINE) flatNormal = -flatNormal;
     vec3 normal = flatNormal;
+    bool hasNormalMap = false;
 
 #if defined NORMAL_MAPPING && !defined PROG_BASIC
-    vec3 nTex = SAMPLE_ATLAS(normals).rgb;
+    vec4 nTex = SAMPLE_ATLAS(normals);
     if (nTex.r + nTex.g > 0.01) {
+        // Without a resource pack, Iris fills this texture with a flat normal
+        // (127, 127, 255, 255): no information, the generated relief may take over.
+        hasNormalMap = abs(nTex.r - 0.498) + abs(nTex.g - 0.498) > 0.008 || nTex.b < 0.99 || nTex.a < 0.99;
         vec2 nxy = nTex.rg * 2.0 - 1.0;
         vec3 nTs = vec3(nxy, sqrt(max(1.0 - dot(nxy, nxy), 0.0)));
         vec3 t = normalize(worldTangent.xyz - flatNormal * dot(worldTangent.xyz, flatNormal));
@@ -256,7 +272,50 @@ void main() {
 #if defined PROG_BASIC
     Material mat = Material(0.0, 0.0, 0.0, 0.0, 0.0);
 #else
-    Material mat = readMaterial(SAMPLE_ATLAS(specular), id, albedo.rgb);
+    vec4 specTex = SAMPLE_ATLAS(specular);
+    Material mat = readMaterial(specTex, id, albedo.rgb);
+#endif
+#ifdef USE_AUTO_MAT
+    // No PBR data for this block: the brightness of the texture stands for a height.
+    // Each texel becomes a small pillow, its edges leaning towards the darker neighbor
+    // (a bevel half a texel wide), and the texels brighter than the ones around them
+    // shine a little more than the dark ones (cracks, joints, grain).
+    if (!isPlant(id) && !isEmitter(id) && id != MAT_LAVA) {
+        vec2 atlasSize = vec2(textureSize(gtexture, 0));
+        // Texels smaller than a pixel would only shimmer: the effect fades out before.
+        float texelPx = 1.0 / max(max(length(dx * atlasSize), length(dy * atlasSize)), 1e-4);
+        float fade = smoothstep(1.0, 3.0, texelPx);
+        // A texel with neither normal nor specular data is not covered by a PBR pack.
+        bool gloss = !hasLabPbr(specTex), bump = gloss && !hasNormalMap;
+        if (fade > 0.0 && (bump || gloss)) {
+            vec2 texel = 1.0 / atlasSize;
+            // The neighbors stay inside the sprite: its border texels have a flat edge.
+            vec2 lo = spriteBounds.xy + 0.5 * texel;
+            vec2 hi = spriteBounds.xy + spriteBounds.zw - 0.5 * texel;
+            // All five heights from the full-size texture, before the biome tint.
+            float texLuma = luminance(textureLod(gtexture, coord, 0.0).rgb);
+            float hL = luminance(textureLod(gtexture, clamp(coord - vec2(texel.x, 0.0), lo, hi), 0.0).rgb);
+            float hR = luminance(textureLod(gtexture, clamp(coord + vec2(texel.x, 0.0), lo, hi), 0.0).rgb);
+            float hD = luminance(textureLod(gtexture, clamp(coord - vec2(0.0, texel.y), lo, hi), 0.0).rgb);
+            float hU = luminance(textureLod(gtexture, clamp(coord + vec2(0.0, texel.y), lo, hi), 0.0).rgb);
+            float strength = AUTO_MATERIAL_STRENGTH * fade;
+            if (bump) {
+                // Slope of the height along +u and +v, strongest on the edge of the texel.
+                vec2 f = fract(coord * atlasSize) - 0.5;
+                vec2 slope = vec2(f.x < 0.0 ? texLuma - hL : hR - texLuma,
+                                  f.y < 0.0 ? texLuma - hD : hU - texLuma) * (2.0 * abs(f));
+                slope = clamp(slope * (3.0 * strength), -1.0, 1.0);
+                vec3 t = normalize(worldTangent.xyz - flatNormal * dot(worldTangent.xyz, flatNormal));
+                vec3 b = cross(t, flatNormal) * worldTangent.w;
+                vec3 bumped = flatNormal - t * slope.x - b * slope.y;
+                if (dot(bumped, bumped) > 0.01) normal = normalize(bumped);
+            }
+            if (gloss) {
+                float relief = texLuma - 0.25 * (hL + hR + hD + hU);
+                mat.smoothness = saturate(mat.smoothness * clamp(1.0 + relief * 4.0 * strength, 0.5, 1.6));
+            }
+        }
+    }
 #endif
 #ifdef END_PORTAL_FX
     if (id == MAT_END_PORTAL) {

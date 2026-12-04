@@ -253,36 +253,12 @@ void main() {
     // horizontally in a cave must not bring the daylight sky back.
     float skyAccess = smoothstep(0.0, 0.55, g.lightmap.y);
 
-    vec3 radiance = vec3(0.0);
-    // Pitch-dark places (no sky, no block light around): nothing to gather, skip the rays.
-    float localLight = skyAccess + maxOf(sampleFlood(vp + g.flatNormal * 2.0).rgb) * 4.0 + g.lightmap.x;
-    if (localLight > 0.01) {
-        vec3 n = g.normal;
-        if (dot(n, g.flatNormal) < 0.2) n = g.flatNormal;
-        vec3 origin = playerPos + g.flatNormal * 0.04;
-        vec2 blue = vec2(ign(gl_FragCoord.xy), ign(gl_FragCoord.xy + vec2(47.0, 13.0)));
-        for (int k = 0; k < PT_RAYS; ++k) {
-            vec2 xi = fract(r2((frameCounter * PT_RAYS + k) & 1023) + blue);
-            vec3 dir = cosineHemisphere(n, xi);
-            // Never below the geometric surface.
-            if (dot(dir, g.flatNormal) < 0.02) dir = normalize(reflect(dir, g.flatNormal) + g.flatNormal * 0.02);
-            radiance += traceRadiance(origin, dir, skyAccess, hash12(uvec2(lowPx) + uvec2(frameCounter * 7919 + k * 131, 0)));
-        }
-        radiance /= float(PT_RAYS);
-    }
-
+    // --- history: bilinear reprojection, each tap checked on its own ---
+    vec4 hist = vec4(0.0);  // rgb = irradiance, a = frames it holds
+    bool haveHist = false;
 #ifdef USE_RT_BLOCKLIGHT
-    vec2 blockVis = vec2(0.0);
-    if (g.lightmap.x > 0.02) {
-        vec3 nb = dot(g.normal, g.flatNormal) < 0.2 ? g.flatNormal : g.normal;
-        blockVis = blockLightVisibility(vp, g.flatNormal, nb, hashU(uint(lowPx.x) + hashU(uint(lowPx.y) + hashU(uint(frameCounter)))));
-    }
     vec2 blockHist = vec2(0.0);
 #endif
-
-    // --- temporal accumulation: bilinear history, each tap checked on its own ---
-    vec3 gi = radiance;
-    float count = 1.0;
     vec3 prevView = transformPoint(gbufferPreviousModelView, playerPos + cameraPosition - previousCameraPosition);
     vec4 prevClip = gbufferPreviousProjection * vec4(prevView, 1.0);
     if (prevClip.w > 0.0) {
@@ -300,29 +276,120 @@ void main() {
             vec4 histData = texelFetch(colortex11, p, 0);
             if (abs(histData.r - expected) > 0.04 * expected + 0.08) continue;
             if (dot(decodeNormal(histData.gb), g.flatNormal) < 0.85) continue;
-            vec4 hist = texelFetch(colortex10, p, 0);
-            if (hist.a < 1.0 || any(lessThan(hist.rgb, vec3(0.0)))) continue;
+            vec4 h = texelFetch(colortex10, p, 0);
+            if (h.a < 1.0 || any(lessThan(h.rgb, vec3(0.0)))) continue;
             float w = (o.x == 1 ? fr.x : 1.0 - fr.x) * (o.y == 1 ? fr.y : 1.0 - fr.y) + 1e-4;
-            histSum += hist * w;
+            histSum += h * w;
             wSum += w;
 #ifdef USE_RT_BLOCKLIGHT
             blockHist += texelFetch(colortex12, p, 0).rg * w;
 #endif
         }
         if (wSum > 0.05) {
-            vec4 hist = histSum / wSum;
+            hist = histSum / wSum;
             // Part of the footprint was rejected (an edge): trust the history a bit less.
-            count = min(hist.a * min(wSum * 1.2, 1.0) + 1.0, PT_HISTORY);
-            // Clamp lone very bright samples (sky through a small gap) against the history.
-            float histLum = luminance(hist.rgb);
-            float lum = luminance(radiance);
-            float cap = histLum * 6.0 + 0.05;
-            if (count > 4.0 && lum > cap) radiance *= cap / lum;
-            gi = mix(hist.rgb, radiance, 1.0 / count);
+            hist.a *= min(wSum * 1.2, 1.0);
+            haveHist = true;
 #ifdef USE_RT_BLOCKLIGHT
-            blockVis = mix(blockHist / wSum, blockVis, 1.0 / count);
+            blockHist /= wSum;
 #endif
         }
+#ifdef PT_MOTION_FILTER
+        else {
+            // Just uncovered (the camera moved, something stepped aside, the point was
+            // off screen): nothing to reuse under this texel. Borrow the light gathered
+            // a few texels away on the same surface: a far better start than one noisy
+            // ray, and little trusted, so the texel's own rays take over within a few
+            // frames.
+#ifdef USE_RT_BLOCKLIGHT
+            blockHist = vec2(0.0);
+#endif
+            ivec2 maxPx = ivec2(halfSize) - 1;
+            ivec2 center = clamp(base, ivec2(0), maxPx);
+            float offScreen = length(vec2(center - base));
+            vec3 nPrev = mat3(gbufferPreviousModelView) * g.flatNormal;
+            vec2 invProj = 1.0 / vec2(gbufferPreviousProjection[0][0], gbufferPreviousProjection[1][1]);
+            const ivec2 ring[12] = ivec2[12](
+                ivec2(-2, 0), ivec2(2, 0), ivec2(0, -2), ivec2(0, 2),
+                ivec2(-3, -3), ivec2(3, -3), ivec2(-3, 3), ivec2(3, 3),
+                ivec2(-6, 0), ivec2(6, 0), ivec2(0, -6), ivec2(0, 6));
+            histSum = vec4(0.0);
+            wSum = 0.0;
+            for (int i = 0; i < 12; ++i) {
+                ivec2 p = center + ring[i];
+                if (any(lessThan(p, ivec2(0))) || any(greaterThan(p, maxPx))) continue;
+                vec4 histData = texelFetch(colortex11, p, 0);
+                if (dot(decodeNormal(histData.gb), g.flatNormal) < 0.85) continue;
+                // Same plane as this point, where it was last frame.
+                vec2 ndc = (vec2(p) + 0.25) / halfSize * 2.0 - 1.0;
+                vec3 tapView = vec3(ndc * invProj * histData.r, -histData.r);
+                if (abs(dot(tapView - prevView, nPrev)) > 0.02 * histData.r + 0.1) continue;
+                vec4 h = texelFetch(colortex10, p, 0);
+                if (h.a < 2.0 || any(lessThan(h.rgb, vec3(0.0)))) continue;
+                float w = min(h.a, 12.0) / (1.0 + 0.1 * dot(vec2(ring[i]), vec2(ring[i])));
+                histSum += h * w;
+                wSum += w;
+#ifdef USE_RT_BLOCKLIGHT
+                blockHist += texelFetch(colortex12, p, 0).rg * w;
+#endif
+            }
+            if (wSum > 0.0) {
+                hist = histSum / wSum;
+                hist.a = clamp(hist.a * 0.4, 1.0, 5.0) / (1.0 + offScreen * 0.1);
+                haveHist = true;
+#ifdef USE_RT_BLOCKLIGHT
+                blockHist /= wSum;
+#endif
+            }
+        }
+#endif
+    }
+    float count = haveHist ? min(hist.a + 1.0, PT_HISTORY) : 1.0;
+
+    vec3 radiance = vec3(0.0);
+    // Pitch-dark places (no sky, no block light around): nothing to gather, skip the rays.
+    float localLight = skyAccess + maxOf(sampleFlood(vp + g.flatNormal * 2.0).rgb) * 4.0 + g.lightmap.x;
+    if (localLight > 0.01) {
+        vec3 n = g.normal;
+        if (dot(n, g.flatNormal) < 0.2) n = g.flatNormal;
+        vec3 origin = playerPos + g.flatNormal * 0.04;
+        vec2 blue = vec2(ign(gl_FragCoord.xy), ign(gl_FragCoord.xy + vec2(47.0, 13.0)));
+#ifdef PT_MOTION_FILTER
+        // A texel that starts from nothing gets more rays for its first frame.
+        int rays = haveHist ? PT_RAYS : PT_RAYS + 2;
+#else
+        const int rays = PT_RAYS;
+#endif
+        for (int k = 0; k < rays; ++k) {
+            vec2 xi = fract(r2((frameCounter * PT_RAYS + k + (k >= PT_RAYS ? 509 : 0)) & 1023) + blue);
+            vec3 dir = cosineHemisphere(n, xi);
+            // Never below the geometric surface.
+            if (dot(dir, g.flatNormal) < 0.02) dir = normalize(reflect(dir, g.flatNormal) + g.flatNormal * 0.02);
+            radiance += traceRadiance(origin, dir, skyAccess, hash12(uvec2(lowPx) + uvec2(frameCounter * 7919 + k * 131, 0)));
+        }
+        radiance /= float(rays);
+    }
+
+#ifdef USE_RT_BLOCKLIGHT
+    vec2 blockVis = vec2(0.0);
+    if (g.lightmap.x > 0.02) {
+        vec3 nb = dot(g.normal, g.flatNormal) < 0.2 ? g.flatNormal : g.normal;
+        blockVis = blockLightVisibility(vp, g.flatNormal, nb, hashU(uint(lowPx.x) + hashU(uint(lowPx.y) + hashU(uint(frameCounter)))));
+    }
+#endif
+
+    // --- temporal accumulation ---
+    vec3 gi = radiance;
+    if (haveHist) {
+        // Clamp lone very bright samples (sky through a small gap) against the history.
+        float histLum = luminance(hist.rgb);
+        float lum = luminance(radiance);
+        float cap = histLum * 6.0 + 0.05;
+        if (count > 4.0 && lum > cap) radiance *= cap / lum;
+        gi = mix(hist.rgb, radiance, 1.0 / count);
+#ifdef USE_RT_BLOCKLIGHT
+        blockVis = mix(blockHist, blockVis, 1.0 / count);
+#endif
     }
 #ifdef USE_RT_BLOCKLIGHT
     outBlockShadow = vec4(saturate(blockVis), 0.0, 1.0);

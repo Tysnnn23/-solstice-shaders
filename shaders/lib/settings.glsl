@@ -27,6 +27,7 @@
 #define PT_STEPS 32 // [16 24 32 48 64]
 #define PT_BOUNCE 1.0 // [0.5 0.75 1.0 1.25 1.5 2.0]
 #define PT_RAYS 1 // [1 2]
+#define PT_MOTION_FILTER
 // Ray-traced reflections (needs COLORED_LIGHTS): what screen-space reflections miss is
 // traced through the voxel volume, with the real block textures.
 //#define RT_REFLECTIONS
@@ -93,6 +94,8 @@ const float shadowDistance = 160.0; // [64.0 96.0 128.0 160.0 192.0 224.0 256.0]
 #define LABPBR
 #define NORMAL_MAPPING
 #define NORMAL_MAP_AO 1.0 // [0.0 0.5 1.0]
+#define AUTO_MATERIALS
+#define AUTO_MATERIAL_STRENGTH 1.0 // [0.5 0.75 1.0 1.5 2.0]
 #define POM
 #define POM_DEPTH 0.25 // [0.1 0.15 0.2 0.25 0.35 0.5]
 #define POM_STEPS 24 // [8 12 16 24 32 48 64]
@@ -132,6 +135,8 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #define BORDER_FOG
 // Far terrain of Distant Horizons or Voxy, when one of them is installed.
 #define LOD_TERRAIN
+// The far terrain shadows itself (ray marched in its depth buffer).
+#define LOD_SHADOWS
 //#define VANILLA_CLOUDS
 
 // ---------------------------------------------------------------- Clouds & weather
@@ -151,7 +156,7 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 // Curtains of rain in the distance.
 #define RAIN_DEPTH
 #define REALISTIC_RAIN
-#define RAIN_AMOUNT 1.0 // [0.5 0.75 1.0 1.5 2.0]
+#define RAIN_AMOUNT 1.0 // [0.25 0.5 0.75 1.0 1.5 2.0 3.0]
 #define RAIN_WIND 1.0 // [0.0 0.5 1.0 1.5 2.0]
 
 // ---------------------------------------------------------------- Nether & End
@@ -280,6 +285,10 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #endif
 #ifdef NORMAL_MAPPING
 #endif
+#ifdef AUTO_MATERIALS
+#endif
+#ifdef PT_MOTION_FILTER
+#endif
 #ifdef WAVING_PLANTS
 #endif
 #ifdef STARS
@@ -287,6 +296,8 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #ifdef BORDER_FOG
 #endif
 #ifdef LOD_TERRAIN
+#endif
+#ifdef LOD_SHADOWS
 #endif
 #ifdef VANILLA_CLOUDS
 #endif

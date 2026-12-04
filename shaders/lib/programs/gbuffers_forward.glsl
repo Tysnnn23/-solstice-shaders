@@ -147,9 +147,12 @@ float rainSlice(vec3 pos, vec2 lean, float viewDist) {
     float squall = 0.7 + 0.6 * valueNoise2(pos.xz * 0.06 + frameTimeCounter * vec2(0.5, 0.3));
     // Wind: shear the field along the sheet, the drops then fall at an angle.
     pos.xz += lean * pos.y;
-    // Two fields of drops laid over each other, on grids that never coincide.
-    for (int layer = 0; layer < 2; ++layer) {
-        float grid = layer == 0 ? 0.07 : 0.093;
+    // Fields of drops laid over each other, on grids that never coincide: two, and more
+    // of them when the rain amount is raised (a field can only hold so many drops).
+    const int layers = RAIN_AMOUNT > 2.0 ? 4 : (RAIN_AMOUNT > 1.0 ? 3 : 2);
+    const float amount = 0.62 * RAIN_AMOUNT * 2.0 / float(layers);
+    for (int layer = 0; layer < layers; ++layer) {
+        float grid = layer == 0 ? 0.07 : (layer == 1 ? 0.093 : (layer == 2 ? 0.081 : 0.105));
         vec2 p = pos.xz + float(layer) * vec2(0.37, 0.19);
         vec2 cell = floor(p / grid);
         ivec2 ci = ivec2(cell) & 4095;
@@ -160,7 +163,7 @@ float rainSlice(vec3 pos, vec2 lean, float viewDist) {
         float row = floor(fall);
         vec3 k = hash33(uvec3(ci.x + (int(row) & 1023) * 4096, ci.y, 71 + layer));
         // Thunderstorms pour harder, and rain comes in squalls: denser curtains sweep by.
-        if (k.z > 0.62 * RAIN_AMOUNT * (1.0 + 0.45 * thunderStrength) * squall) continue;
+        if (k.z > amount * (1.0 + 0.45 * thunderStrength) * squall) continue;
         // The streak left by the drop during the exposure: 0.3 to 0.8 block, soft at both ends.
         float len = (0.3 + 0.5 * k.x) / rowHeight;
         float y = (fract(fall) - (1.0 - len) * fract(k.y * 7.3)) / len;
@@ -299,7 +302,7 @@ void main() {
         vec3 water = vec3(0.8, 0.86, 0.94) * dropLight;
         vec3 snow = srgbToLinear(albedo.rgb) * (skyIrradiance(vec3(0.0, 1.0, 0.0)) * 1.6 * skylightFalloff(lmcoord.y) + lightColor * 0.15);
         // The texture alpha already thins the streaks towards their ends.
-        float opacity = albedo.a * mix(0.35, 0.3 * RAIN_AMOUNT, rainTexel);
+        float opacity = albedo.a * mix(0.35, min(0.3 * RAIN_AMOUNT, 0.6), rainTexel);
         outColor = vec4(mix(snow, water, rainTexel), opacity);
         return;
     }
@@ -395,6 +398,20 @@ void main() {
             vec3 wn = waterNormal(playerPos + cameraPosition, footprint, exposed, waterAlpha);
             // Tilt the face normal by the waves: flowing water keeps its slope.
             n = normalize(n + vec3(wn.x, 0.0, wn.z) * sign(flatN.y));
+    #ifdef RAIN_SPLASHES
+            // Rain drops slapping the water. Nothing is painted on the surface: each
+            // impact is a short, steep dimple with its rim, so the reflection of the sky
+            // breaks and glints there for an instant, then the rings of RAIN_RIPPLES
+            // carry on. Two sizes over each other: the heavy drops and the fine ones.
+            float falling = rainStrength * exposed;
+            if (falling > 0.02 && flatN.y > 0.5 && dist < 40.0) {
+                vec2 wxz = (playerPos + cameraPosition).xz;
+                vec3 big = rainImpacts(wxz / 2.0, frameTimeCounter, footprint / 2.0);
+                vec3 fine = rainImpacts(wxz / 1.2 + 17.3, frameTimeCounter * 1.15 + 3.0, footprint / 1.2);
+                vec2 push = (big.yz / 2.0 + fine.yz / 1.2) * falling * (1.0 - smoothstep(20.0, 40.0, dist));
+                n = normalize(n + vec3(-push.x, 0.0, -push.y) * 2.2);
+            }
+    #endif
         }
         // Churning water is rough: a wide, soft reflection instead of a mirror.
         waterAlpha = mix(waterAlpha, 0.3, flow);

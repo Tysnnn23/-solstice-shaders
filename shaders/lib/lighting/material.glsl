@@ -69,10 +69,19 @@ Material defaultMaterial(int id, vec3 albedo) {
     return m;
 }
 
+// True when the resource pack gives LabPBR data for this texel.
+bool hasLabPbr(vec4 specTex) {
+#ifdef LABPBR
+    return specTex.r + specTex.g + specTex.b > 1e-3 || (specTex.a > 1e-3 && specTex.a < 0.999);
+#else
+    return false;
+#endif
+}
+
 Material readMaterial(vec4 specTex, int id, vec3 albedo) {
     Material m = defaultMaterial(id, albedo);
 #ifdef LABPBR
-    if (specTex.r + specTex.g + specTex.b > 1e-3 || (specTex.a > 1e-3 && specTex.a < 0.999)) {
+    if (hasLabPbr(specTex)) {
         m.smoothness = specTex.r;
         m.f0 = specTex.g;
         float b = specTex.b * 255.0;

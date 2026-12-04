@@ -269,7 +269,14 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao) {
     shadow *= cloudShadow(worldPos, lightDir);
 #endif
     // Far terrain is beyond the shadow map: its sky light stands in for the shadows.
-    if (lodSurface) shadow *= linearStep(0.5, 0.95, g.lightmap.y);
+    if (lodSurface) {
+        shadow *= linearStep(0.5, 0.95, g.lightmap.y);
+#if defined USE_LOD && defined LOD_SHADOWS
+        if (flatNoL > 0.0 && maxOf(shadow) > 0.02 && maxOf(lightColor) > 1e-5) {
+            shadow *= lodShadow(playerPos, g.flatNormal, lightDir, ignTemporal(gl_FragCoord.xy, frameCounter));
+        }
+#endif
+    }
     // Light leaking guard: deep inside caves the sun never reaches.
     shadow *= linearStep(0.0, 0.25, g.lightmap.y);
     vec3 direct = lightColor * shadow;
@@ -370,8 +377,9 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao) {
     color += (blockLight + minimumLight() * ao) * specAlbedo;
 
 #ifdef RAIN_SPLASHES
-    // White water of the rain drops bursting on the ground: lit like a matte white.
-    color += vec3(0.6) * diffuse * rainSplash;
+    // Spray of the rain drops bursting on the ground: a faint matte haze, never a white
+    // mark (the wave they push in the water film does most of the work).
+    color += vec3(0.25) * diffuse * rainSplash;
 #endif
 
     // Emission.

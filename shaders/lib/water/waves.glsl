@@ -88,6 +88,48 @@ vec2 rainRipples(vec2 p, float t) {
     return slope * 2.2 * 0.06;
 }
 
+#ifdef RAIN_SPLASHES
+// Rain drops hitting the ground or the water. Every cell of a 0.4-block grid gets a drop from time
+// to time, at a new place each time. An impact lasts a fifth of a second: a crown of
+// water that opens, and the droplet thrown back up in its center.
+// Returns x = white water of the splash (0..1), yz = slope of the small wave it pushes.
+// `pixel` is the size of a pixel on the surface (blocks): the crown never gets thinner
+// than that, it fades instead of flickering.
+vec3 rainImpacts(vec2 p, float t, float pixel) {
+    const float cellSize = 0.4;
+    vec2 q = p / cellSize - 0.5;
+    vec2 base = floor(q);
+    vec3 result = vec3(0.0);
+    for (int i = 0; i < 4; ++i) {
+        vec2 c = base + vec2(i & 1, i >> 1);
+        ivec2 ci = ivec2(c) & 4095;
+        vec3 h = hash33(uvec3(ci, 91));
+        // Each cell has its own rhythm; `turn` numbers its successive drops.
+        float period = 0.45 + 0.5 * h.z;
+        float clock = t / period + h.x * 7.0;
+        float turn = floor(clock);
+        vec3 k = hash33(uvec3(ci.x + int(turn) * 131, ci.y + int(turn) * 57, 23));
+        if (k.z > 0.55 * RAIN_AMOUNT) continue;
+        float age = (clock - turn) * period / 0.2;   // 0..1 over the life of the splash
+        if (age >= 1.0) continue;
+        vec2 dv = (q - (c + 0.25 + 0.5 * k.xy)) * cellSize;  // blocks, from the impact
+        float d = length(dv);
+        float radius = 0.015 + 0.1 * sqrt(age);
+        float thin = 0.008 + 0.012 * age;
+        float width = max(thin, 0.6 * pixel);
+        float x = (d - radius) / width;
+        float fade = (1.0 - age) * (1.0 - age);
+        float ring = exp(-x * x) * fade * min(1.0, 2.0 * thin / width);
+        // Droplet bouncing back: a dot that swells then goes, in the first half.
+        float dot = max(0.018, 0.5 * pixel);
+        float bounce = exp(-d * d / (dot * dot)) * sin(saturate(age * 2.2) * PI) * min(1.0, 0.03 / dot);
+        result.x += ring * 0.8 + bounce;
+        result.yz += dv / max(d, 1e-4) * (-2.0 * x) * ring * 0.9;
+    }
+    return result;
+}
+#endif
+
 // Normal of the water top surface at a world position. `footprint` is the size of a
 // pixel on the surface (blocks); `alpha` returns the GGX roughness that stands for the
 // ripples too small to be resolved at that size.

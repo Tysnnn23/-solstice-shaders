@@ -536,6 +536,16 @@ void main() {
         cam = np.array(sc["cam"], float)
         target = np.array(sc["target"], float)
         view = look_dir(target - cam)
+        # "moveFrom": (cam, target, n): the first n frames are seen from that pose, then
+        # the camera jumps to cam/target (history reprojection, disocclusions).
+        prev_cam, prev_view = cam, view
+        mv = sc.get("moveFrom")
+        if mv:
+            cam0, view0 = np.array(mv[0], float), look_dir(np.array(mv[1], float) - np.array(mv[0], float))
+            if frame < mv[2]:
+                cam, view = cam0, view0
+            if frame <= mv[2]:
+                prev_cam, prev_view = cam0, view0
         far = sc.get("far", 160.0)
         proj = perspective(70.0, W / H, 0.05, far * 4)
         # Distant Horizons: same field of view, its own clip planes.
@@ -565,9 +575,9 @@ void main() {
         fog = sc.get("fogColor", (0.6, 0.7, 0.9))
         self.uvals = dict(
             gbufferModelView=view, gbufferModelViewInverse=np.linalg.inv(view), gbufferProjection=proj,
-            gbufferProjectionInverse=np.linalg.inv(proj), gbufferPreviousModelView=view, gbufferPreviousProjection=proj,
+            gbufferProjectionInverse=np.linalg.inv(proj), gbufferPreviousModelView=prev_view, gbufferPreviousProjection=proj,
             shadowModelView=smv, shadowModelViewInverse=np.linalg.inv(smv), shadowProjection=sproj,
-            shadowProjectionInverse=np.linalg.inv(sproj), cameraPosition=cam + coord, previousCameraPosition=cam + coord - np.array(sc.get("camVel", (0.0, 0.0, 0.0)), float),
+            shadowProjectionInverse=np.linalg.inv(sproj), cameraPosition=cam + coord, previousCameraPosition=prev_cam + coord - np.array(sc.get("camVel", (0.0, 0.0, 0.0)), float),
             sunPosition=v3 @ sun * 100, moonPosition=v3 @ -sun * 100, shadowLightPosition=v3 @ light * 100,
             upPosition=v3 @ np.array([0, 100, 0]), sunAngle=sun_angle, shadowAngle=shadow_angle,
             frameTimeCounter=frame / 60.0 + sc.get("t0", 10.0), frameTime=1 / 60.0, viewWidth=W, viewHeight=H,
@@ -871,6 +881,7 @@ SCENES = {
     "sky_evening": dict(world="overworld", cam=(-8, 74, 40), target=(-60, 90, 20), time=11800),
     "storm":       dict(world="overworld", cam=(-8, 74, 40), target=(30, 95, -20), time=6000, rain=1.0, thunder=1.0),
     "rain_lake":   dict(world="overworld", cam=(-10, 68, 36), target=(5, 61, 18), time=6000, rain=1.0),
+    "rain_water_close": dict(world="overworld", cam=(-2, 64.2, 27), target=(4, 62, 20), time=6000, rain=1.0),
     "lake_house":  dict(world="overworld", cam=(4, 66, 32), target=(14, 65, 22), time=4000),
     "sea_glint":   dict(world="sea", cam=(-30, 100, 10), target=(0, 62, 0), time=9500, lookGlint=True, far=256.0),
     "sea_far":     dict(world="sea", cam=(-30, 100, 10), target=(0, 62, 0), time=9500, lookGlint=True, far=256.0,
@@ -914,6 +925,11 @@ SCENES = {
     "glass_house": dict(world="overworld", cam=(6, 66.5, 29), target=(14, 65.5, 25.2), time=4000),
     "glass_evening": dict(world="overworld", cam=(20.5, 66.0, 29), target=(15, 65.5, 25.2), time=11500),
     "dof_near":    dict(world="overworld", cam=(6, 66.5, 29), target=(14, 65.5, 25.2), time=4000, focus=4.0),
+    # Path tracing right after a camera move: 23 frames from the first pose, one from the second.
+    "pt_move_cave": dict(world="overworld", cam=(26.2, 60.6, -2.2), target=(32, 59.3, -9), time=6000,
+                         moveFrom=((25, 60.6, -3), (32, 59.5, -8), 23)),
+    "pt_move_house": dict(world="overworld", cam=(5.2, 66.3, 30.5), target=(14, 65.3, 23.5), time=4000,
+                          moveFrom=((6, 66.5, 29), (14, 65.5, 25.2), 23)),
     "motion_pan":  dict(world="overworld", cam=(6, 66.5, 29), target=(14, 65.5, 25.2), time=4000, camVel=(0.0, 0.0, 0.35)),
     "bolt_0":      dict(world="overworld", cam=(12, 68.5, 44), target=(2, 69, 30), time=6000, rain=1.0, thunder=1.0, extras="rain",
                         bolt=(-16.0, -4.0, -22.0), t0=10.00400),
@@ -930,7 +946,9 @@ SCENES = {
     "lod_dawn":    dict(world="overworld", cam=(-330, 92, -60), target=(-470, 60, -120), time=450, far=72.0, lod=True),
     "lod_storm":   dict(world="overworld", cam=(6, 110, 29), target=(-300, 60, -160), time=6000, rain=1.0, thunder=1.0, far=72.0, lod=True),
     "lod_night":   dict(world="overworld", cam=(6, 110, 29), target=(-300, 90, -160), time=18000, far=72.0, lod=True),
+    "lod_relief":  dict(world="overworld", cam=(1500, 330, -650), target=(1500, 180, -1400), time=11300, far=72.0, lod=True),
     # The same far terrain through Voxy (voxy.json and its two patches).
+    "voxy_relief": dict(world="overworld", cam=(1500, 330, -650), target=(1500, 180, -1400), time=11300, far=72.0, lod="voxy"),
     "voxy_valley": dict(world="overworld", cam=(6, 110, 29), target=(-300, 60, -160), time=4000, far=72.0, lod="voxy"),
     "voxy_lake":   dict(world="overworld", cam=(-330, 92, -60), target=(-470, 60, -120), time=3000, far=72.0, lod="voxy"),
     "voxy_sunset": dict(world="overworld", cam=(6, 110, 29), target=(-300, 80, 60), time=11800, far=72.0, lod="voxy"),

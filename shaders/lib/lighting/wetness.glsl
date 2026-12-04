@@ -111,44 +111,6 @@ void applyWetness(Wetness w, float porosity, inout vec3 albedo, inout float smoo
     albedo *= mix(1.0, 0.85, w.puddle);
 }
 
-#ifdef RAIN_SPLASHES
-// Rain drops hitting the ground. Every cell of a 0.4-block grid gets a drop from time
-// to time, at a new place each time. An impact lasts a fifth of a second: a crown of
-// water that opens, and the droplet thrown back up in its center.
-// Returns x = white water of the splash (0..1), yz = slope of the small wave it pushes.
-vec3 rainImpacts(vec2 p, float t) {
-    const float cellSize = 0.4;
-    vec2 q = p / cellSize - 0.5;
-    vec2 base = floor(q);
-    vec3 result = vec3(0.0);
-    for (int i = 0; i < 4; ++i) {
-        vec2 c = base + vec2(i & 1, i >> 1);
-        ivec2 ci = ivec2(c) & 4095;
-        vec3 h = hash33(uvec3(ci, 91));
-        // Each cell has its own rhythm; `turn` numbers its successive drops.
-        float period = 0.45 + 0.5 * h.z;
-        float clock = t / period + h.x * 7.0;
-        float turn = floor(clock);
-        vec3 k = hash33(uvec3(ci.x + int(turn) * 131, ci.y + int(turn) * 57, 23));
-        if (k.z > 0.55 * RAIN_AMOUNT) continue;
-        float age = (clock - turn) * period / 0.2;   // 0..1 over the life of the splash
-        if (age >= 1.0) continue;
-        vec2 dv = (q - (c + 0.25 + 0.5 * k.xy)) * cellSize;  // blocks, from the impact
-        float d = length(dv);
-        float radius = 0.015 + 0.1 * sqrt(age);
-        float width = 0.008 + 0.012 * age;
-        float x = (d - radius) / width;
-        float fade = (1.0 - age) * (1.0 - age);
-        float ring = exp(-x * x) * fade;
-        // Droplet bouncing back: a dot that swells then goes, in the first half.
-        float bounce = exp(-d * d / (0.018 * 0.018)) * sin(saturate(age * 2.2) * PI);
-        result.x += ring * 0.8 + bounce;
-        result.yz += dv / max(d, 1e-4) * (-2.0 * x) * ring * 0.9;
-    }
-    return result;
-}
-#endif
-
 // Puddles are flat (water fills the bumps of the normal map) and ripple under rain.
 // `splash` returns the white water thrown up by the drops (to be lit by the caller).
 vec3 wetSurfaceNormal(Wetness w, vec3 n, vec3 flatNormal, vec3 worldPos, out float splash) {
@@ -160,7 +122,8 @@ vec3 wetSurfaceNormal(Wetness w, vec3 n, vec3 flatNormal, vec3 worldPos, out flo
         // Too small to see (and to sample) from far away.
         float dist = distance(worldPos, cameraPosition);
         if (dist < 26.0) {
-            vec3 hit = rainImpacts(worldPos.xz, frameTimeCounter) * falling * (1.0 - smoothstep(13.0, 26.0, dist));
+            float pixel = dist * 2.0 / (gbufferProjection[1][1] * viewHeight);
+            vec3 hit = rainImpacts(worldPos.xz, frameTimeCounter, pixel) * falling * (1.0 - smoothstep(13.0, 26.0, dist));
             splash = hit.x;
             impactSlope = hit.yz;
         }

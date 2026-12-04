@@ -4,8 +4,8 @@ Shader pack réaliste pour Minecraft Java **26.2**, chargé par **Iris 1.11+** (
 Inspiré de Photon, Complementary Unbound et Chocapic13, mais écrit par nous.
 
 ## Cible matérielle
-- GPU de référence : NVIDIA RTX 5060. Les presets sont calibrés pour elle (voir skill `gpu-budget`).
-- Le pack doit rester jouable sur des GPU plus modestes avec le preset Performance.
+- Le pack est destiné à être publié : aucun réglage n'est calé sur une carte graphique précise.
+- Les quatre presets couvrent une gamme de machines, du GPU modeste (Performance) au haut de gamme (Ultra, path tracing). Voir skill `gpu-budget`.
 
 ## Skills à utiliser
 - `iris-pipeline` : structure du pack, passes, buffers, dimensions, options. **À lire avant de créer ou déplacer un fichier .fsh/.vsh.**

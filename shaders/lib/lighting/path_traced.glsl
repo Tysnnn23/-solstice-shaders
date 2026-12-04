@@ -16,17 +16,24 @@ vec4 samplePathTraced(vec2 fragCoord, float dist, vec3 flatNormal) {
     ivec2 maxPx = ivec2(viewSize * 0.5) - 1;
     float centerCount = texelFetch(colortex10, clamp(base, ivec2(0), maxPx), 0).a;
     int stride = centerCount < 6.0 ? 2 : 1;
+#ifdef PT_MOTION_FILTER
+    // Hardly any history (just uncovered): a 5x5 footprint instead of 3x3. Only those
+    // pixels pay for it.
+    int radius = centerCount < 3.0 ? 2 : 1;
+#else
+    const int radius = 1;
+#endif
     vec3 sum = vec3(0.0);
     float weight = 0.0, wsum = 0.0;
-    for (int y = -1; y <= 1; ++y) {
-        for (int x = -1; x <= 1; ++x) {
+    for (int y = -radius; y <= radius; ++y) {
+        for (int x = -radius; x <= radius; ++x) {
             ivec2 q = clamp(base + ivec2(x, y) * stride, ivec2(0), maxPx);
             vec4 gi = texelFetch(colortex10, q, 0);
             vec4 d = texelFetch(colortex11, q, 0);
             if (gi.a < 1.0) continue;
             float wd = exp(-abs(d.r - dist) / (0.03 * dist + 0.05) * 2.0);
             float wn = pow(saturate(dot(decodeNormal(d.gb), flatNormal)), 8.0);
-            float wk = (x == 0 && y == 0) ? 1.0 : 0.65;
+            float wk = (x == 0 && y == 0) ? 1.0 : (radius > 1 ? exp(-0.2 * float(x * x + y * y)) : 0.65);
             // Converged texels count more than fresh ones.
             float w = wd * wn * wk * (0.25 + min(gi.a, 12.0) / 12.0);
             sum += gi.rgb * w;

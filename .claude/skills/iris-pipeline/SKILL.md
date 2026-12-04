@@ -53,6 +53,8 @@ Ciel noir étoilé spécifique, lumière directionnelle froide et diffuse, brume
 - Iris passe les sources au préprocesseur avant de lire `RENDERTARGETS` : un programme à variantes peut en porter un par branche `#ifdef`.
 
 ## Terrain lointain (Distant Horizons, Voxy)
+- Sans pack de ressources, Iris remplit `normals` d'une normale plate (127, 127, 255, 255) et `specular` de zéros (`PBRType.java`) : « pas de données PBR » = spéculaire nul **et** normale plate, pas une normale nulle.
+- Terrain lointain : pas de carte d'ombres ; ses ombres viennent d'une marche en espace écran (`lodShadow`, `lib/common/lod.glsl`, option `LOD_SHADOWS`).
 - Distant Horizons : programmes `dh_terrain`, `dh_water`, `dh_generic` (source `lib/programs/dh_terrain.glsl`), pas de `dh_shadow`.
 - Voxy : `voxy.json`, `voxy_opaque.glsl`, `voxy_translucent.glsl` dans chaque dossier de dimension, générés par `tools/gen_programs.py` (source `lib/voxy/surface.glsl`). Pas de `#version`, pas de déclaration d'uniform, pas de commentaire dans le JSON.
 - Les deux écrivent le même g-buffer que le terrain du jeu ; les passes lisent leur profondeur via `lib/common/lod.glsl`. Voxy dessine ses LOD translucides avant les passes différées, Distant Horizons après.

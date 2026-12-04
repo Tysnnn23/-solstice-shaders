@@ -369,7 +369,8 @@ vec4 farRain(vec3 dir, float sceneDist) {
         float worldY = dir.y * t + cameraPosition.y;
         if (worldY > float(CLOUD_ALTITUDE)) continue;
         // Position along the curtain, in blocks; the columns close up around the circle.
-        const float grid = 0.16;
+        // Closer columns once the amount asks for more drops than a column can hold.
+        const float grid = RAIN_AMOUNT > 2.0 ? 0.11 : 0.16;
         float columns = floor(TAU * radius / grid);
         float x = (angle / TAU + 0.5) * columns + lean * mod(worldY, 64.0) / grid;
         float column = floor(x);
