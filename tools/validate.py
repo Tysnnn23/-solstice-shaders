@@ -338,6 +338,30 @@ def check_buffers():
         err(f"buffers.glsl: {b} is used but not documented in the buffer table")
 
 
+# --------------------------------------------------------------------------- reserved names
+# Identifiers Iris injects into Sodium terrain shaders (SodiumTransformer). Declaring any
+# of them ourselves is a redefinition error in game that an offline compile cannot see.
+IRIS_INJECTED = {
+    "signNotZero", "decodeOct24", "onb_from_normal", "decode_diamond",
+    "decode_diamond_tangent_with_sign", "_vert_position", "_vert_tex_diffuse_coord",
+    "_vert_tex_diffuse_coord_bias", "_vert_tex_light_coord", "_vert_color", "irs_Normal",
+    "irs_Tangent", "_draw_id", "mc_chunkFade", "u_CurrentTime", "u_RegionID",
+    "POSITION_BITS", "POSITION_MAX_COORD", "TANGENT_W_BIT", "POSITION_MAX_VALUE",
+    "TEXTURE_BITS", "TEXTURE_MAX_COORD", "TEXTURE_MAX_VALUE", "VERTEX_SCALE",
+    "VERTEX_OFFSET", "MATERIAL_USE_MIP_OFFSET",
+}
+
+
+def check_reserved_names():
+    pat = re.compile(r"\b(" + "|".join(sorted(IRIS_INJECTED)) + r")\b")
+    for p in SHADERS.rglob("*"):
+        if p.suffix in (".glsl", ".vsh", ".fsh", ".gsh", ".csh"):
+            for i, line in enumerate(p.read_text().splitlines(), 1):
+                m = pat.search(line.split("//")[0])
+                if m:
+                    err(f"{p.relative_to(SHADERS)}:{i}: '{m.group(1)}' is injected by Iris into Sodium shaders, rename it")
+
+
 # --------------------------------------------------------------------------- main
 def main():
     ap = argparse.ArgumentParser()
@@ -352,6 +376,7 @@ def main():
     opts = parse_settings()
     props = check_menu_and_lang(opts)
     check_buffers()
+    check_reserved_names()
 
     settings_text = (SHADERS / "lib/settings.glsl").read_text()
     variants = {"default": settings_text}

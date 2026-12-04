@@ -14,12 +14,12 @@ vec2 unpack2x8(float p) {
     return vec2(float(u & 255u), float(u >> 8u)) / 255.0;
 }
 
-vec2 signNotZero(vec2 v) { return vec2(v.x >= 0.0 ? 1.0 : -1.0, v.y >= 0.0 ? 1.0 : -1.0); }
+vec2 octSignNotZero(vec2 v) { return vec2(v.x >= 0.0 ? 1.0 : -1.0, v.y >= 0.0 ? 1.0 : -1.0); }
 
 // Octahedral normal encoding (unit vector -> [0,1]^2).
 vec2 encodeNormal(vec3 n) {
     n /= abs(n.x) + abs(n.y) + abs(n.z);
-    vec2 e = n.z >= 0.0 ? n.xy : (1.0 - abs(n.yx)) * signNotZero(n.xy);
+    vec2 e = n.z >= 0.0 ? n.xy : (1.0 - abs(n.yx)) * octSignNotZero(n.xy);
     return e * 0.5 + 0.5;
 }
 vec3 decodeNormal(vec2 e) {

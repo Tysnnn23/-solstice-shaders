@@ -2,6 +2,10 @@
 
 Format : une section par version, la plus récente en haut.
 
+## [1.0.1] — Correctif
+- Correction de l'erreur au chargement « function "signNotZero" is already defined » (sodium_terrain_solid) : Iris ajoute lui-même une fonction de ce nom dans les shaders de terrain Sodium. La nôtre s'appelle désormais `octSignNotZero`.
+- `tools/validate.py` refuse maintenant tout nom qu'Iris injecte dans les shaders Sodium (ce que la compilation hors jeu ne voyait pas).
+
 ## [1.0.0] — Phase 8 : finitions
 - Bloom physique : la scène floutée à 7 échelles (atlas de tuiles construit depuis les mipmaps, filtre tente, moyenne de Karis contre le scintillement), recombinée en B-spline bicubique ; mélange qui conserve l'énergie, plus marqué sous la pluie et sous l'eau.
 - Reflets d'objectif optionnels (profil Ultra) : fantômes colorés et halo quand le soleil est visible, suivent la couleur et la force réelles du soleil.
