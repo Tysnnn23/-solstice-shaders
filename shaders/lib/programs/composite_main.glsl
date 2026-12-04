@@ -304,6 +304,33 @@ vec3 shadeWater(GBuffer g, ivec2 px, vec2 uv, float depth0, vec3 viewPos0, vec3 
         }
 #endif
     }
+#if defined WATER_SSS && !defined WORLD_NETHER
+    if (!fromBelow && flow < 0.9) {
+        // Sunlight crossing the thin top of the waves: looking towards a low sun, the
+        // slopes of the crests that face the eye glow with the color of the water.
+        vec2 toSun = normalize(lightDir.xz + vec2(1e-4));
+        vec2 look = normalize(dir.xz + vec2(1e-4));
+        float against = pow(saturate(dot(look, toSun)), 3.0);
+        float facing = saturate(dot((n - g.flatNormal).xz, -look) * 10.0);
+        float low = 1.0 - smoothstep(0.15, 0.7, lightDir.y);
+        vec3 glow = waterScattering() / waterExtinction() * tint * waterTransmittance(0.8);
+        body += sun * glow * (against * facing * (0.25 + 0.75 * low) * 2.5);
+    }
+#endif
+#if defined WATER_SHORE_FOAM && !defined WORLD_NETHER
+    if (!fromBelow && flow < 0.9 && abs(g.flatNormal.y) > 0.5) {
+        // Thin water against a shore or a wall: a lace of foam lapping in and out.
+        float thick = depth1 >= 1.0 ? 64.0 : distance(viewPos0, screenToView(uv, depth1));
+        vec3 wp = playerPos0 + cameraPosition;
+        float t = frameTimeCounter;
+        float lace = valueNoise2(wp.xz * 2.6 + vec2(t * 0.15, -t * 0.11)) * 0.6
+                   + valueNoise2(wp.xz * 6.1 - vec2(t * 0.23, t * 0.05)) * 0.4;
+        float lap = 0.5 + 0.5 * sin(thick * 14.0 - t * 1.6 + lace * 5.0);
+        float edge = 1.0 - smoothstep(0.05, 0.6 + 0.25 * lap, thick);
+        float shore = edge * smoothstep(0.35, 0.65, lace + 0.25 * lap);
+        foam = max(foam, shore * 0.7);
+    }
+#endif
     vec3 color = mix(body, refl, F);
     // Sun / moon glint.
     if (!fromBelow) color += sun * specularGGX(n, v, lightDir, roughnessFromSmoothness(g.smoothness), vec3(0.02));
@@ -311,6 +338,44 @@ vec3 shadeWater(GBuffer g, ivec2 px, vec2 uv, float depth0, vec3 viewPos0, vec3 
     if (foam > 0.0) color = mix(color, vec3(0.85) * (ambient + sun * 0.6), foam);
     return color;
 }
+
+#ifdef GLASS_REFLECTIONS
+// Reflection on glass and ice, applied on top of the glass body. A pane has two faces:
+// light is reflected by the front one, and again by the back one (2R / (1 + R) in all).
+// The scene is found in screen space, then through the voxel volume (RT_REFLECTIONS),
+// else the sky; the sun and moon leave a sharp glint. Returns the radiance to mix in
+// with weight F.
+vec3 glassReflection(GBuffer g, vec3 viewPos0, vec3 playerPos0, vec3 dir, float dither, out vec3 F) {
+    vec3 n = g.normal;
+    if (dot(n, dir) > 0.0) n = -n;
+    vec3 v = -dir;
+    float NoV = max(dot(n, v), 1e-4);
+    bool ice = g.id == MAT_ICE;
+    vec3 f0 = vec3(ice ? 0.018 : 0.04);
+    vec3 R = fresnelSchlick(NoV, f0);
+    F = ice ? R : 2.0 * R / (1.0 + R);
+    vec3 r = reflect(dir, n);
+    float skyLight = g.lightmap.y;
+    vec3 refl = reflectedSky(r) * skylightFalloff(skyLight);
+    float ssrA = 0.0;
+#if SSR_MODE >= 1
+    vec3 hit;
+    vec4 ssr = traceScreenSpace(viewPos0, mat3(gbufferModelView) * r, dither, depthtex1, colortex0, hit);
+    ssrA = ssr.a;
+    if (ssr.a > 0.0) refl = mix(refl, fogReflection(ssr.rgb, hit, playerPos0, r), ssr.a);
+#endif
+#ifdef USE_RT_REFLECTIONS
+    if (ssrA < 0.99) {
+        float seg;
+        vec4 rt = rtReflection(playerPos0 + n * 0.02, r, length(viewPos0), smoothstep(0.0, 0.55, skyLight), 0.0, seg);
+        if (rt.a > 0.0) refl = mix(refl, applyAtmosphericFog(rt.rgb, r * seg, false, 0.0), rt.a * (1.0 - ssrA));
+    }
+#endif
+    // Sun / moon glint: radiance of the mirror image, divided by F (mixed with weight F).
+    vec3 glint = lightColor * sunVisibility(playerPos0, skyLight) * specularGGX(n, v, lightDir, 0.03, f0);
+    return refl + glint * (ice ? 1.0 : 2.0) / max(F, vec3(1e-3));
+}
+#endif
 
 // Screen-space reflections of smooth opaque surfaces (their sky reflection share was
 // left out by deferred lighting, see ssrCoverage).
@@ -382,6 +447,9 @@ void main() {
     vec3 color = texelFetch(colortex0, px, 0).rgb;
     vec4 forward = texelFetch(colortex6, px, 0);
 
+    // Glass reflection, laid over the glass body after the forward blend.
+    vec3 glassRefl = vec3(0.0);
+    vec3 glassF = vec3(0.0);
     if (depth0 < depth1) {
         GBuffer g = decodeGBuffer(texelFetch(colortex1, px, 0), texelFetch(colortex2, px, 0));
         vec3 n = g.normal;
@@ -394,14 +462,19 @@ void main() {
             float coverage = g.ao; // translucent programs store texture alpha here
             vec3 tint = g.id == MAT_TINTED_GLASS ? vec3(0.15) : mix(vec3(1.0), g.albedo, coverage);
             color *= tint;
+#ifdef GLASS_REFLECTIONS
+            glassRefl = glassReflection(g, viewPos0, playerPos0, dir, dither, glassF);
+#else
             vec3 F = fresnelSchlick(NoV, vec3(0.04));
             color = mix(color, sampleSkyView(reflect(-v, n)) * skylightFalloff(g.lightmap.y), F);
+#endif
         }
     } else if (depth0 < 1.0 && !isHand(depth0)) {
         color = opaqueReflections(color, px, viewPos0, playerPos0, dir, dither);
     }
     // Forward translucents (premultiplied alpha).
     color = color * (1.0 - forward.a) + forward.rgb;
+    color = mix(color, glassRefl, glassF);
 
     float dist = depth0 >= 1.0 ? far : length(viewPos0);
 

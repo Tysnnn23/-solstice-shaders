@@ -64,9 +64,19 @@ uniform sampler2D colortex10;
 uniform sampler2D colortex11;
 uniform sampler2D depthtex0;
 
+#if defined RT_BLOCKLIGHT && defined USE_FLOOD
+#define USE_RT_BLOCKLIGHT
+uniform sampler2D colortex12;
+uniform usampler3D lightBinSampler;
+/* RENDERTARGETS: 10,11,12 */
+layout(location = 0) out vec4 outGi;
+layout(location = 1) out vec4 outData;
+layout(location = 2) out vec4 outBlockShadow;
+#else
 /* RENDERTARGETS: 10,11 */
 layout(location = 0) out vec4 outGi;
 layout(location = 1) out vec4 outData;
+#endif
 
 #if defined USE_VOXEL_RT && defined PATH_TRACING
 const float PT_HISTORY = 24.0;
@@ -146,12 +156,78 @@ vec3 traceRadiance(vec3 originPlayer, vec3 dir, float skyAccess, float leafNoise
 }
 #endif
 
+#if defined USE_RT_BLOCKLIGHT && defined USE_VOXEL_RT && defined PATH_TRACING
+// Ray-traced block light: is the light of the nearby blocks blocked on its way here?
+// Up to 8 lights are drawn among those listed in the 27 bins around the point
+// (lib/lighting/voxel.glsl), one is kept with a probability proportional to the light
+// it would bring (resampled importance sampling), and one shadow ray is cast to it
+// through the voxels. Averaged over frames, that gives the share of the block light that
+// really arrives: hard shadows of pillars and walls in front of a torch, soft ones from
+// a wide lamp. Returns vec2(visible, 1), or vec2(0) when no light is in reach.
+vec2 blockLightVisibility(vec3 vp, vec3 flatNormal, vec3 normal, uint seed) {
+    ivec3 cell = ivec3(floor(vp)) / LIGHT_CELL;
+    int counts[27];
+    int total = 0;
+    for (int i = 0; i < 27; ++i) {
+        ivec3 c = cell + ivec3(i % 3, (i / 3) % 3, i / 9) - 1;
+        int n = 0;
+        if (all(greaterThanEqual(c, ivec3(0))) && all(lessThan(c, LIGHT_CELLS))) {
+            n = min(int(texelFetch(lightBinSampler, ivec3(c.x * LIGHT_BIN_STRIDE, c.y, c.z), 0).r), LIGHT_BIN_CAP);
+        }
+        counts[i] = n;
+        total += n;
+    }
+    if (total == 0) return vec2(0.0);
+    int candidates = min(total, 8);
+    float wSum = 0.0;
+    vec3 chosen = vec3(0.0);
+    ivec3 chosenCell = ivec3(0);
+    for (int k = 0; k < candidates; ++k) {
+        // Every light once when there are few of them, else random ones.
+        int idx = total <= 8 ? k : int(hash11(seed + uint(k) * 7919u) * float(total)) % total;
+        int bin = 0;
+        for (int i = 0; i < 27; ++i) {
+            if (idx < counts[i]) { bin = i; break; }
+            idx -= counts[i];
+        }
+        ivec3 c = cell + ivec3(bin % 3, (bin / 3) % 3, bin / 9) - 1;
+        uint lightData = texelFetch(lightBinSampler, ivec3(c.x * LIGHT_BIN_STRIDE + 1 + idx, c.y, c.z), 0).r;
+        ivec3 lc = lightPosition(lightData);
+        vec3 toLight = vec3(lc) + 0.5 - vp;
+        float d = length(toLight);
+        float level = float(lightLevel(lightData)) - d;
+        if (level <= 0.0) continue;
+        float facing = saturate(dot(normal, toLight / max(d, 1e-3)) * 0.8 + 0.2) * step(-0.3, dot(flatNormal, toLight));
+        float w = blocklightFalloff(level / 15.0) * facing;
+        if (w <= 0.0) continue;
+        wSum += w;
+        if (hash11(seed * 31u + uint(k) * 104729u + 17u) * wSum < w) { chosen = vec3(lc) + 0.5; chosenCell = lc; }
+    }
+    if (wSum <= 0.0) return vec2(0.0);
+    // Shadow ray towards a random point of the light block (a little softness).
+    vec3 jitter = (hash33(uvec3(seed, seed * 3u + 1u, 77u)) - 0.5) * 0.5;
+    vec3 target = chosen + jitter;
+    vec3 origin = vp + flatNormal * 0.06;
+    vec3 dir = normalize(target - origin);
+    ivec3 o = ivec3(floor(origin));
+    ivec3 delta = abs(chosenCell - o);
+    int steps = delta.x + delta.y + delta.z - 1;
+    if (steps <= 0) return vec2(1.0, 1.0);
+    VoxelHit h = traceVoxels(origin, dir, min(steps, 48), 1, hash11(seed + 911u));
+    bool blocked = h.hit && h.cell != chosenCell;
+    return vec2(blocked ? 0.0 : 1.0, 1.0);
+}
+#endif
+
 void main() {
     ivec2 lowPx = ivec2(gl_FragCoord.xy);
     ivec2 px = lowPx * 2;
     ivec2 fullSize = ivec2(viewSize);
     outGi = vec4(0.0);
     outData = vec4(1e4, 0.5, 0.5, 0.0);
+#ifdef USE_RT_BLOCKLIGHT
+    outBlockShadow = vec4(0.0);
+#endif
     if (px.x >= fullSize.x || px.y >= fullSize.y) return;
     float depth = texelFetch(depthtex0, px, 0).r;
     if (depth >= 1.0 || isHand(depth)) return;
@@ -195,6 +271,15 @@ void main() {
         radiance /= float(PT_RAYS);
     }
 
+#ifdef USE_RT_BLOCKLIGHT
+    vec2 blockVis = vec2(0.0);
+    if (g.lightmap.x > 0.02) {
+        vec3 nb = dot(g.normal, g.flatNormal) < 0.2 ? g.flatNormal : g.normal;
+        blockVis = blockLightVisibility(vp, g.flatNormal, nb, hashU(uint(lowPx.x) + hashU(uint(lowPx.y) + hashU(uint(frameCounter)))));
+    }
+    vec2 blockHist = vec2(0.0);
+#endif
+
     // --- temporal accumulation: bilinear history, each tap checked on its own ---
     vec3 gi = radiance;
     float count = 1.0;
@@ -220,6 +305,9 @@ void main() {
             float w = (o.x == 1 ? fr.x : 1.0 - fr.x) * (o.y == 1 ? fr.y : 1.0 - fr.y) + 1e-4;
             histSum += hist * w;
             wSum += w;
+#ifdef USE_RT_BLOCKLIGHT
+            blockHist += texelFetch(colortex12, p, 0).rg * w;
+#endif
         }
         if (wSum > 0.05) {
             vec4 hist = histSum / wSum;
@@ -231,8 +319,14 @@ void main() {
             float cap = histLum * 6.0 + 0.05;
             if (count > 4.0 && lum > cap) radiance *= cap / lum;
             gi = mix(hist.rgb, radiance, 1.0 / count);
+#ifdef USE_RT_BLOCKLIGHT
+            blockVis = mix(blockHist / wSum, blockVis, 1.0 / count);
+#endif
         }
     }
+#ifdef USE_RT_BLOCKLIGHT
+    outBlockShadow = vec4(saturate(blockVis), 0.0, 1.0);
+#endif
     if (any(isnan(gi)) || any(isinf(gi))) { gi = vec3(0.0); count = 0.0; }
     outGi = vec4(min(gi, vec3(1e3)), count);
 #endif

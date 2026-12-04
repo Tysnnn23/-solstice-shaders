@@ -183,6 +183,9 @@ def overworld():
     w.set(cx, cy + 5, cz + 5, "glowstone")
     w.set(cx + 2, cy, cz - 5, "iron_block")
     w.set(cx - 2, cy, cz + 5, "amethyst_cluster")
+    # a pillar between the lights: block-light shadows (RT_BLOCKLIGHT test)
+    for y in range(cy, cy + 3):
+        w.set(cx + 2, y, cz - 2, "stone")
     # second, unlit room with a pool (cave water test), only a dim amethyst cluster in a corner
     px0, py0, pz0 = 28, 50, -6
     for x in range(px0 - 6, px0 + 7):

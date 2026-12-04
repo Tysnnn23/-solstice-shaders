@@ -54,6 +54,21 @@ uniform sampler2D gtexture;
 #ifdef RT_REFLECTIONS
 layout(r32ui) uniform writeonly uimage3D voxelTex;
 #endif
+#ifdef RT_BLOCKLIGHT
+layout(r32ui) uniform uimage3D lightBins;
+layout(r32ui) uniform uimage3D lightFlags;
+
+// Lists an emitting block in the bin of its cell, once (see voxel.glsl).
+void registerLight(ivec3 v, int level) {
+    uint bit = 1u << uint(v.x & 31);
+    uint old = imageAtomicOr(lightFlags, ivec3(v.x >> 5, v.y, v.z), bit);
+    if ((old & bit) != 0u) return;
+    ivec3 cell = v / LIGHT_CELL;
+    ivec3 countTexel = ivec3(cell.x * LIGHT_BIN_STRIDE, cell.y, cell.z);
+    uint slot = imageAtomicAdd(lightBins, countTexel, 1u);
+    if (slot < uint(LIGHT_BIN_CAP)) imageStore(lightBins, countTexel + ivec3(1 + int(slot), 0, 0), uvec4(packLight(v, level)));
+}
+#endif
 
 void voxelize(vec3 playerPos, int id) {
     vec3 offset = at_midBlock.xyz / 64.0;
@@ -64,6 +79,9 @@ void voxelize(vec3 playerPos, int id) {
     // A vertex sitting on a corner of the unit cube means a full block.
     bool fullCube = all(greaterThan(abs(offset), vec3(0.49)));
     bool solid = fullCube && !(id >= MAT_GRASS && id <= MAT_TINTED_GLASS) && id != MAT_PARTIAL;
+#ifdef RT_BLOCKLIGHT
+    if (emission > 0) registerLight(v, emission);
+#endif
 #ifdef VOXEL_COLORS
     // Leaves: an occluder for the ray tracers, invisible to the floodfill.
     if (!solid && emission == 0 && id != MAT_LEAVES) return;

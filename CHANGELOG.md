@@ -2,6 +2,28 @@
 
 Format : une section par version, la plus récente en haut.
 
+## [1.7.0] — Lumière des blocs en ray tracing, reflets sur le verre, eau plus réaliste
+Nouveautés (toutes dans le menu, désactivables) :
+- **Lumière des blocs en ray tracing** (Éclairage, activée en Ultra, nécessite le path tracing) : torches, lanternes et lampes projettent de vraies ombres.
+  - La passe d'ombre recense chaque bloc lumineux dans des cases de 16×16×16 blocs.
+  - Chaque surface tire jusqu'à 8 lumières proches et en garde une au hasard, proportionnellement à la lumière qu'elle apporterait (rééchantillonnage d'importance). Elle lance ensuite un rayon d'ombre vers elle à travers les blocs.
+  - Moyenné sur les images, ça donne les ombres des piliers et des murs face à une torche, plus douces quand plusieurs lumières se croisent.
+  - Les rebonds restent assurés par le path tracing, donc l'ombre n'est jamais noire.
+- **Reflets sur le verre et la glace** (Eau et reflets, activés par défaut) :
+  - Les vitres reflètent le décor : en espace écran, puis en ray tracing si les reflets RT sont actifs, sinon le ciel.
+  - Une vitre a deux faces, donc elle réfléchit environ deux fois plus qu'une surface simple, de plus en plus en lumière rasante. La glace n'en a qu'une.
+  - Le soleil et la lune y laissent un éclat net.
+  - Le reflet se pose désormais par-dessus la vitre, comme en vrai.
+- **Eau plus réaliste** (menu Eau et reflets) :
+  - **Type d'eau** : Claire (tropicale), Lac (par défaut), Océan, Trouble. Les coefficients d'absorption et de diffusion suivent ceux mesurés sur des eaux naturelles : le rouge disparaît en quelques mètres, le bleu va loin, et l'eau trouble absorbe le bleu (matière organique). Le Lac par défaut absorbe un peu plus le rouge qu'avant.
+  - **Vagues de tempête** : les vagues grossissent de 50 % sous la pluie et jusqu'à +140 % en plein orage (les caustiques suivent).
+  - **Lumière à travers les vagues** : face à un soleil bas, le haut des vagues s'illumine de la couleur de l'eau.
+  - **Écume sur les rives** : une fine dentelle d'écume animée longe les berges et les murs.
+
+Banc de test : un pilier dans la grotte de test, et nouvelles scènes `glass_house`, `glass_evening` et `sea_sunset`. 59 scènes sans valeur invalide en profils par défaut, Performance et Ultra.
+Corrigé avant publication : un nom de variable réservé (`packed`), refusé par certains pilotes mais accepté par notre validateur ; le banc de test l'a attrapé.
+Vérifié hors jeu uniquement : **rien n'a été vu en jeu**, FPS à mesurer (surtout l'Ultra).
+
 ## [1.6.0] — Reflets en ray tracing, path tracing amélioré
 Nouveautés (dans le menu Éclairage, désactivables) :
 - **Reflets en ray tracing** (activé en Haute et Ultra) : là où les reflets en espace écran ne voient rien (objet hors de l'écran, caché, derrière le joueur), le rayon réfléchi traverse les blocs autour du joueur. Le bloc touché apparaît **avec sa vraie texture** (lue directement dans l'atlas des blocs, teinte du biome comprise), éclairé par le soleil avec son ombre, le ciel et les lumières des blocs. Les lampes, la lave, etc. brillent dans le reflet. Ça vaut pour l'eau vue d'en haut, la réflexion totale vue de sous l'eau (fond du lac) et les surfaces brillantes ou mouillées. L'espace écran garde l'image exacte partout où il l'a. Réglage : portée des reflets (24 à 96 blocs). Nécessite les lumières colorées.

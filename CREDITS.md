@@ -63,5 +63,7 @@ Techniques publiques, réimplémentées pour Solstice :
 - **Reflets d'objectif** — fantômes le long de l'axe soleil–centre de l'image (principe classique des flares d'objectif), réimplémentation simple.
 - **Parcours de grille de voxels (path tracing)** — J. Amanatides, A. Woo, *A Fast Voxel Traversal Algorithm for Ray Tracing* (Eurographics 1987).
 - **Échantillonnage en cosinus de l'hémisphère, accumulation temporelle reprojetée** — techniques classiques de l'éclairage global en temps réel, réimplémentées.
+- **Rééchantillonnage d'importance pour choisir la lumière** — J. Talbot, D. Cline, P. Egbert, *Importance Resampling for Global Illumination* (EGSR 2005) ; idée popularisée par ReSTIR (B. Bitterli et al., SIGGRAPH 2020). Version simple (sans réutilisation spatiale), réimplémentée.
+- **Absorption de l'eau** — ordres de grandeur d'après R. M. Pope, E. S. Fry, *Absorption spectrum (380–700 nm) of pure water* (Applied Optics 1997) et les types d'eaux de N. G. Jerlov ; coefficients ajustés à la main.
 - **Rebonds multiples par réutilisation de l'image précédente, reflets hybrides écran + voxels texturés depuis l'atlas** — idées répandues dans les packs voxel/RT (dont Photon et Complementary pour l'esprit) ; implémentation propre à Solstice, aucun code repris.
 - **Gouttes sur l'objectif** (sortie de l'eau) — technique procédurale propre à Solstice (gouttes en grille, lentille inversée) ; idée générale répandue dans les jeux, aucun code repris.

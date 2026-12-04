@@ -37,6 +37,33 @@ vec4 samplePathTraced(vec2 fragCoord, float dist, vec3 flatNormal) {
     if (wsum < 1e-4) return vec4(0.0);
     return vec4(sum / wsum, weight / wsum);
 }
+
+#if defined RT_BLOCKLIGHT
+#define USE_RT_BLOCKLIGHT_SHADOW
+uniform sampler2D colortex12;
+
+// Share of the block light that reaches this pixel (ray-traced, deferred_pt.glsl):
+// 1 = fully lit, filtered like the indirect light.
+float sampleBlockLightShadow(vec2 fragCoord, float dist, vec3 flatNormal) {
+    ivec2 base = ivec2(fragCoord * 0.5);
+    ivec2 maxPx = ivec2(viewSize * 0.5) - 1;
+    vec2 sum = vec2(0.0);
+    for (int y = -1; y <= 1; ++y) {
+        for (int x = -1; x <= 1; ++x) {
+            ivec2 q = clamp(base + ivec2(x, y), ivec2(0), maxPx);
+            vec4 d = texelFetch(colortex11, q, 0);
+            float wd = exp(-abs(d.r - dist) / (0.03 * dist + 0.05) * 2.0);
+            float wn = pow(saturate(dot(decodeNormal(d.gb), flatNormal)), 8.0);
+            float wk = (x == 0 && y == 0) ? 1.0 : 0.6;
+            sum += texelFetch(colortex12, q, 0).rg * (wd * wn * wk * d.a);
+        }
+    }
+    // No light listed around (or outside the volume): leave the block light as it is.
+    if (sum.y < 0.02) return 1.0;
+    // A little light still gets around (bounces are in the path-traced indirect light).
+    return mix(1.0, sum.x / sum.y, saturate(sum.y * 4.0) * 0.92);
+}
+#endif
 #endif
 
 #endif

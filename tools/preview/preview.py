@@ -765,6 +765,9 @@ SCENES = {
     "rain_night":  dict(world="overworld", cam=(12, 68.5, 44), target=(2, 66, 30), time=18000, rain=1.0, extras="rain"),
     "snow_fall":   dict(world="overworld", cam=(12, 68.5, 44), target=(2, 66, 30), time=6000, rain=1.0, extras="rain", sheet="snow"),
     "rt_lake_down": dict(world="overworld", cam=(2, 63.4, 26), target=(9, 61.5, 18), time=4000),
+    "glass_house": dict(world="overworld", cam=(6, 66.5, 29), target=(14, 65.5, 25.2), time=4000),
+    "glass_evening": dict(world="overworld", cam=(20.5, 66.0, 29), target=(15, 65.5, 25.2), time=11500),
+    "sea_sunset":  dict(world="sea", cam=(-60, 64.5, 20), target=(-160, 62, 26), time=11900, far=256.0),
     "end_void":    dict(world="end", cam=(30, 66, 30), target=(75, 40, 75), time=6000, fogColor=(0.06, 0.04, 0.08)),
 }
 WORLD_DIRS = {"overworld": "world0", "sea": "world0", "nether": "world-1", "end": "world1"}

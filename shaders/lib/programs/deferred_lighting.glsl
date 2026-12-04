@@ -293,6 +293,12 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao) {
     // Block light: vanilla intensity, floodfill color and direction, flame flicker,
     // plus the light held in hand.
     vec3 blockLight = blockLighting(g.lightmap.x, playerPos, g.flatNormal, n);
+#ifdef USE_RT_BLOCKLIGHT_SHADOW
+    // Ray-traced shadows of the block light (RT_BLOCKLIGHT).
+    if (g.id != MAT_HAND && maxOf(blockLight) > 1e-5) {
+        blockLight *= sampleBlockLightShadow(gl_FragCoord.xy, -playerToView(playerPos).z, g.flatNormal);
+    }
+#endif
 #ifdef HAND_LIGHT
     vec3 held = handLighting(playerPos, n);
   #ifdef HAND_LIGHT_SHADOWS

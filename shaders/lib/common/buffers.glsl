@@ -31,6 +31,8 @@
                                                indirect irradiance, a = number of frames accumulated.
  colortex11 RGBA16F         half   yes         Path tracing data: r = linear depth, gb = flat normal (octahedral),
                                                a = weight of the traced result (0 outside the voxel volume).
+ colortex12 RG16F           half   yes         Ray-traced block light (RT_BLOCKLIGHT): r = visible share accumulated,
+                                               g = share of frames with a light in reach.
 
  The half-resolution passes use `scale.<pass> = 0.5` and recompute their uv from
  gl_FragCoord, so they stay correct even if the scale directive were ignored.
@@ -50,6 +52,7 @@ const int colortex8Format = R11F_G11F_B10F;
 const int colortex9Format = RGBA16F;
 const int colortex10Format = RGBA16F;
 const int colortex11Format = RGBA16F;
+const int colortex12Format = RG16F;
 
 const bool colortex0Clear = false;
 const bool colortex1Clear = true;
@@ -67,6 +70,7 @@ const bool colortex9Clear = true;
 const vec4 colortex9ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 const bool colortex10Clear = false;
 const bool colortex11Clear = false;
+const bool colortex12Clear = false;
 */
 
 // Sky LUT layout inside colortex4 (texels).

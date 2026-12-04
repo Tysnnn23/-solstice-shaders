@@ -8,6 +8,15 @@ const float WAVE_AMPLITUDE = 0.22;
 
 float waveTime() { return frameTimeCounter * WATER_WAVE_SPEED; }
 
+// Wind raises the sea: higher waves under rain, much higher in a thunderstorm.
+float waveWeather() {
+#ifdef WATER_STORM_WAVES
+    return 1.0 + 0.5 * rainStrength + 0.9 * thunderStrength;
+#else
+    return 1.0;
+#endif
+}
+
 // Variance of the slope of one octave of unit amplitude and unit frequency (profile below).
 const float WAVE_SLOPE_VAR = 0.108;
 
@@ -90,7 +99,7 @@ vec3 waterNormal(vec3 worldPos, float footprint, float exposedToRain, out float 
 #ifdef WATER_WAVES
     float lostVar;
     vec3 w = waterWaves(worldPos.xz, waveTime(), WATER_OCTAVES, 2.0 * footprint, waveWarp(worldPos.xz), lostVar);
-    float amp = WAVE_AMPLITUDE * WATER_WAVE_HEIGHT;
+    float amp = WAVE_AMPLITUDE * WATER_WAVE_HEIGHT * waveWeather();
     slope = w.yz * amp;
     variance += lostVar * amp * amp;
 #endif
@@ -133,7 +142,7 @@ float waterCaustics(vec3 surfacePos, float depth) {
     float hzz = (gz.y - g0.y) / e;
     float hxz = 0.5 * ((gx.y - g0.y) + (gz.x - g0.x)) / e;
     // Focal strength: grows with depth, then saturates (deeper, the pattern only blurs).
-    float k = 5.5 * depth / (1.0 + depth) * WATER_WAVE_HEIGHT;
+    float k = 5.5 * depth / (1.0 + depth) * WATER_WAVE_HEIGHT * waveWeather();
     float det = (1.0 - k * hxx) * (1.0 - k * hzz) - k * k * hxz * hxz;
     float c = min(0.8 / max(abs(det), 0.14), 5.0);
     // Deep receivers see a blurred, averaged pattern.

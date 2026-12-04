@@ -59,6 +59,22 @@ ivec3 voxelFaceSlot(ivec3 v, vec3 normal) {
     return ivec3(v.x * 4 + slot, v.y, v.z);
 }
 
+// Light sources for the ray-traced block light (RT_BLOCKLIGHT): the shadow pass lists
+// every emitting block in `lightBins`, one bin per 16x16x16 cell of the volume:
+// texel x = cell.x * 32 holds the count, the next 31 texels the lights (position in
+// the volume + light level). `lightFlags` (one bit per block) keeps a block from being
+// listed once per face. Both are cleared every frame.
+#define LIGHT_CELL 16
+#define LIGHT_BIN_STRIDE 32
+#define LIGHT_BIN_CAP 31
+#define LIGHT_CELLS (VOXEL_SIZE / LIGHT_CELL)
+
+uint packLight(ivec3 v, int level) {
+    return uint(v.x) | (uint(v.y) << 8u) | (uint(v.z) << 15u) | (uint(clamp(level, 0, 15)) << 23u);
+}
+ivec3 lightPosition(uint p) { return ivec3(p & 255u, (p >> 8u) & 127u, (p >> 15u) & 255u); }
+int lightLevel(uint p) { return int((p >> 23u) & 15u); }
+
 uint encodeVoxelFace(vec2 midTexel, float spritePx, bool tinted) {
     uvec2 m = uvec2(clamp(round(midTexel * 0.5), vec2(0.0), vec2(8191.0)));
     uint sz = uint(clamp(round(log2(max(spritePx, 1.0))), 0.0, 15.0));

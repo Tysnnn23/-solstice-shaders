@@ -31,6 +31,9 @@
 // traced through the voxel volume, with the real block textures.
 //#define RT_REFLECTIONS
 #define RT_STEPS 48 // [24 32 48 64 96]
+// Ray-traced shadows of the block light (needs PATH_TRACING): every surface casts a ray
+// towards the torches and lamps around it.
+//#define RT_BLOCKLIGHT
 
 // ---------------------------------------------------------------- Shadows & occlusion
 #define SHADOWS
@@ -63,10 +66,16 @@ const float shadowDistance = 160.0; // [64.0 96.0 128.0 160.0 192.0 224.0 256.0]
 #define WATER_REFRACTION 1.0 // [0.0 0.5 1.0 1.5 2.0]
 #define WATER_CLARITY 1.0 // [0.5 0.75 1.0 1.5 2.0 3.0]
 #define WATER_BIOME_TINT 0.3 // [0.0 0.15 0.3 0.5 0.75 1.0]
+#define WATER_TYPE 1 // [0 1 2 3]
+#define WATER_STORM_WAVES
+#define WATER_SSS
+#define WATER_SHORE_FOAM
 #define WATER_CAUSTICS
 #define CAUSTICS_STRENGTH 1.0 // [0.5 0.75 1.0 1.5 2.0]
 #define CLOUD_REFLECTIONS
 #define SSR_MODE 2 // [0 1 2 3]
+// Glass and ice reflect the scene (screen space, then RT_REFLECTIONS) and the sun.
+#define GLASS_REFLECTIONS
 #define SSR_STEPS 20 // [12 16 20 24 32 48]
 #define RAIN_PUDDLES
 #define PUDDLE_AMOUNT 1.0 // [0.5 1.0 1.5 2.0]
@@ -164,6 +173,16 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #ifdef PATH_TRACING
 #endif
 #ifdef RT_REFLECTIONS
+#endif
+#ifdef GLASS_REFLECTIONS
+#endif
+#ifdef RT_BLOCKLIGHT
+#endif
+#ifdef WATER_STORM_WAVES
+#endif
+#ifdef WATER_SSS
+#endif
+#ifdef WATER_SHORE_FOAM
 #endif
 #ifdef WIND_GUSTS
 #endif
