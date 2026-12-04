@@ -59,6 +59,10 @@ void main() {
         light = sum * (FLOOD_GAIN / 6.0);
     }
 
+    // Persistent volume: an invalid value would spread and never decay.
+    if (any(isnan(light)) || any(isinf(light))) light = vec4(0.0);
+    light = clamp(light, vec4(0.0), vec4(64.0));
+
     if (even) imageStore(floodB, v, light);
     else      imageStore(floodA, v, light);
 }

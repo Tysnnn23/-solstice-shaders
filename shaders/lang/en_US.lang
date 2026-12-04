@@ -201,3 +201,5 @@ option.BLOOM_STRENGTH=Bloom strength
 option.LENS_FLARE=Lens flare
 option.LENS_FLARE.comment=Colored lens ghosts when looking towards the sun.
 option.LENS_FLARE_STRENGTH=Lens flare strength
+option.DEBUG_VIEW=Diagnostic view
+option.DEBUG_VIEW.comment=Shows 16 tiles of the internal rendering stages. Used to track a bug: turn it on, take a screenshot, then turn it off.

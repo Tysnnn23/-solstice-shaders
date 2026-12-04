@@ -114,5 +114,7 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #define WHITE_BALANCE 6500 // [5000 5500 6000 6500 7000 7500 8000]
 #define VIGNETTE 0.25 // [0.0 0.1 0.25 0.4 0.6]
 #define PURKINJE 0.6 // [0.0 0.3 0.6 0.8 1.0]
+// Diagnostic mosaic of the intermediate buffers (see lib/post/debug_view.glsl).
+//#define DEBUG_VIEW
 
 #endif

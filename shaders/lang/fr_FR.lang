@@ -201,3 +201,5 @@ option.BLOOM_STRENGTH=Force du bloom
 option.LENS_FLARE=Reflets d'objectif
 option.LENS_FLARE.comment=Reflets colorés quand on regarde vers le soleil.
 option.LENS_FLARE_STRENGTH=Force des reflets
+option.DEBUG_VIEW=Vue de diagnostic
+option.DEBUG_VIEW.comment=Affiche 16 vignettes des étapes internes du rendu. Sert à trouver un bug : active-la, fais une capture d'écran, puis désactive-la.

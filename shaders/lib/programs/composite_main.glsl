@@ -320,6 +320,10 @@ void main() {
 #endif
         color = applyAtmosphericFog(color, playerPos0, depth0 >= 1.0, vlStart);
     }
+#ifndef DEBUG_VIEW
+    if (any(isnan(color)) || any(isinf(color))) color = vec3(0.0);
+    color = min(color, vec3(1e4));
+#endif
     outColor = vec4(max(color, 0.0), 1.0);
 }
 #endif

@@ -233,6 +233,10 @@ void main() {
         float ssao = isHand(depth) ? 1.0 : upsampleAo(gl_FragCoord.xy, linearDepth(depth));
         color = shadeOpaque(g, playerPos, dir, ssao);
     }
+#ifndef DEBUG_VIEW
+    if (any(isnan(color)) || any(isinf(color))) color = vec3(0.0);
+    color = min(color, vec3(1e4));
+#endif
     outColor = vec4(max(color, 0.0), 1.0);
 }
 #endif

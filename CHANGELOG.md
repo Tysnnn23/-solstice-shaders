@@ -2,6 +2,11 @@
 
 Format : une section par version, la plus récente en haut.
 
+## [1.0.2] — Diagnostic
+- Nouvelle option **Vue de diagnostic** (menu Post-traitement, désactivée par défaut) : 20 vignettes montrant les étapes internes du rendu (couleurs des blocs, lumière, profondeur, ombres, brouillard, nuages, bloom, exposition...). Sert à localiser un défaut d'affichage à partir d'une seule capture.
+- Garde-fous : une valeur invalide (NaN/infini) dans l'image ne peut plus fausser l'exposition automatique ni le bloom, ni rester dans le volume des lumières colorées.
+- Cause de l'écran vert et surexposé signalé en jeu : **pas encore identifiée** (non reproductible sur le banc de test).
+
 ## [1.0.1] — Correctif
 - Correction de l'erreur au chargement « function "signNotZero" is already defined » (sodium_terrain_solid) : Iris ajoute lui-même une fonction de ce nom dans les shaders de terrain Sodium. La nôtre s'appelle désormais `octSignNotZero`.
 - `tools/validate.py` refuse maintenant tout nom qu'Iris injecte dans les shaders Sodium (ce que la compilation hors jeu ne voyait pas).

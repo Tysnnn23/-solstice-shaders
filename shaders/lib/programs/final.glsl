@@ -143,7 +143,15 @@ flat in vec3 whiteBalance;
 
 layout(location = 0) out vec4 outColor;
 
+#ifdef DEBUG_VIEW
+#include "/lib/post/debug_view.glsl"
+#endif
+
 void main() {
+#ifdef DEBUG_VIEW
+    outColor = vec4(debugMosaic(gl_FragCoord.xy / viewSize), 1.0);
+    return;
+#endif
     ivec2 px = ivec2(gl_FragCoord.xy);
 #ifdef USE_HEAT_HAZE
     vec2 haze = heatHazeOffset(gl_FragCoord.xy);

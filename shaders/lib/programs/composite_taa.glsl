@@ -47,17 +47,21 @@ void main() {
         for (int x = 0; x < 7; ++x) {
             vec2 uv = (vec2(x, y) + 0.5) / vec2(7.0, 5.0);
             float lum = luminance(textureLod(colortex0, uv, lod).rgb);
+            // One NaN/Inf pixel poisons a whole coarse mip texel: skip such samples.
+            if (!(lum >= 0.0 && lum < 1e5)) continue;
             vec2 c = uv - 0.5;
             float w = exp(-dot(c, c) * 4.0);
             sumLog += log2(max(lum, 1e-6)) * w;
             sumW += w;
         }
     }
-    float avgLum = exp2(sumLog / sumW);
+    float avgLum = exp2(sumLog / max(sumW, 1e-6));
     // Partial adaptation: night stays darker than day, caves darker than outdoors.
     float target = 0.18 / (pow(avgLum, 0.8) * pow(0.25, 0.2));
     target = clamp(target, 0.08, 45.0);
-    if (!valid || isnan(target)) {
+    // No usable sample at all (or a driver that lets NaN through clamp): manual estimate.
+    if (sumW < 1e-4 || !(target >= 0.08 && target <= 45.0)) target = manualExposure();
+    if (!valid) {
         exposure = target;
     } else {
         // Brightening (exposure going down) is fast, dark adaptation is slower.
