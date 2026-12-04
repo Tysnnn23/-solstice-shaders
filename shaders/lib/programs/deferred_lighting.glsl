@@ -203,7 +203,8 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao) {
     // Rain: darker, glossier materials and puddles (composite repeats this for reflections).
     Wetness wet = surfaceWetness(worldPos, g.flatNormal, g.lightmap.y, g.id);
     applyWetness(wet, g.porosity, g.albedo, g.smoothness);
-    g.normal = wetSurfaceNormal(wet, g.normal, g.flatNormal, worldPos);
+    float rainSplash;
+    g.normal = wetSurfaceNormal(wet, g.normal, g.flatNormal, worldPos, rainSplash);
 
     vec3 v = -viewDirWorld;
     vec3 n = g.normal;
@@ -313,6 +314,11 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao) {
     color += envSky * specAlbedo * skylightFalloff(g.lightmap.y) * ao * (1.0 - ssrShare);
     // Nearby block lights seen in glossy surfaces (keeps metals readable in caves).
     color += (blockLight + minimumLight() * ao) * specAlbedo;
+
+#ifdef RAIN_SPLASHES
+    // White water of the rain drops bursting on the ground: lit like a matte white.
+    color += vec3(0.6) * diffuse * rainSplash;
+#endif
 
     // Emission.
     color += g.albedo * g.emission * emissionScale;

@@ -62,6 +62,8 @@ const float shadowDistance = 160.0; // [64.0 96.0 128.0 160.0 192.0 224.0 256.0]
 #define RAIN_PUDDLES
 #define PUDDLE_AMOUNT 1.0 // [0.5 1.0 1.5 2.0]
 #define RAIN_RIPPLES
+#define RAIN_SPLASHES
+#define MINI_PUDDLES
 
 // ---------------------------------------------------------------- Materials
 #define LABPBR
@@ -110,6 +112,8 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #define NETHER_EMBERS
 #define HEAT_HAZE
 #define HEAT_HAZE_STRENGTH 1.0 // [0.5 1.0 1.5 2.0 3.0]
+#define DRAGON_DEATH_FX
+#define DRAGON_RAY_STRENGTH 1.0 // [0.25 0.5 0.75 1.0 1.5 2.0 3.0]
 #define END_FOG_DENSITY 1.0 // [0.25 0.5 0.75 1.0 1.5 2.0 3.0]
 #define END_NEBULA 1.0 // [0.0 0.5 1.0 1.5 2.0]
 #define END_FLASH
@@ -178,6 +182,12 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #ifdef RAIN_PUDDLES
 #endif
 #ifdef RAIN_RIPPLES
+#endif
+#ifdef RAIN_SPLASHES
+#endif
+#ifdef MINI_PUDDLES
+#endif
+#ifdef DRAGON_DEATH_FX
 #endif
 #ifdef LABPBR
 #endif

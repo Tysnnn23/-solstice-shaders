@@ -32,10 +32,6 @@ out vec3 playerPos;
 flat out int materialId;
 flat out vec3 lightDir;
 flat out vec3 lightColor;
-#if defined PROG_WEATHER && defined REALISTIC_RAIN
-uniform sampler2D gtexture;
-flat out float rainSheet;
-#endif
 
 void main() {
 #ifdef PROG_SKY
@@ -67,21 +63,6 @@ void main() {
 
     lightDir = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
     lightColor = skyConstant(SKYC_LIGHT);
-
-#if defined PROG_WEATHER && defined REALISTIC_RAIN
-    // Rain and snow go through the same program. Tell them apart by the texture: the
-    // rain sheet is blue, snow is white (also true for most resource packs).
-    vec3 avg = vec3(0.0);
-    float cover = 0.0;
-    for (int i = 0; i < 12; ++i) {
-        vec2 h = vec2(fract(float(i) * 0.7548777 + 0.31), fract(float(i) * 0.5698403 + 0.17));
-        vec4 s = textureLod(gtexture, h, 0.0);
-        avg += s.rgb * s.a;
-        cover += s.a;
-    }
-    avg /= max(cover, 1e-3);
-    rainSheet = cover > 0.05 && avg.b - avg.r > 0.1 ? 1.0 : 0.0;
-#endif
 
     gl_Position = gl_ProjectionMatrix * vec4(viewPos, 1.0);
     gl_Position.xy += taaClipOffset(frameCounter, viewSize) * gl_Position.w;
@@ -123,41 +104,6 @@ layout(location = 2) out vec4 outGbufferB;
 layout(location = 0) out vec4 outColor;
 #endif
 
-#if defined PROG_WEATHER && defined REALISTIC_RAIN
-flat in float rainSheet;
-
-// Procedural rain: thin drops stretched by their fall, instead of the vanilla sheet.
-// The vanilla quads give u = one block across and v = four blocks, scrolling with the
-// fall (each column of rain has its own speed). Two layers of cells, one drop at most
-// per cell. Returns the coverage of the pixel by drops.
-float rainStreaks(vec2 uv) {
-    float a = 0.0;
-    for (int layer = 0; layer < 2; ++layer) {
-        float cols = layer == 0 ? 7.0 : 12.0;
-        float rows = layer == 0 ? 2.6 : 3.7;
-        vec2 p = vec2(uv.x * cols, uv.y * rows);
-        float col = floor(p.x);
-        // Every column of cells is shifted: drops never line up in rows.
-        p.y += fract(col * 0.6180340 + float(layer) * 0.37) * 5.0;
-        float row = floor(p.y);
-        vec3 h = hash33(uvec3(ivec3(int(col) & 1023, int(row) & 1023, 31 + layer)));
-        if (h.z > 0.28 * RAIN_AMOUNT) continue;
-        vec2 f = vec2(fract(p.x), fract(p.y));
-        // Width: a few millimetres. Below one pixel the drop keeps one pixel and fades.
-        float halfWidth = (0.006 + 0.006 * h.y) * cols;
-        float pixel = max(fwidth(p.x), 1e-5);
-        float x = abs(f.x - (0.15 + 0.7 * h.x));
-        float line = (1.0 - smoothstep(halfWidth, halfWidth + pixel, x)) * min(1.0, 2.0 * halfWidth / pixel + 0.25);
-        // Length: 0.5 to 1.1 block, soft at both ends, brighter at the head.
-        float len = 0.35 + 0.4 * h.y;
-        float y = (f.y - 0.05 - (0.9 - len) * fract(h.x * 7.3)) / len;
-        float body = smoothstep(0.0, 0.25, y) * (1.0 - smoothstep(0.75, 1.0, y));
-        a += line * body * (0.55 + 0.45 * h.x);
-    }
-    return saturate(a);
-}
-#endif
-
 vec3 ambientAndBlock(vec3 n, vec2 lm) {
     vec3 light = skyIrradiance(n) * skylightFalloff(lm.y) + minimumLight();
     light += blockLighting(lm.x, playerPos, n, n);
@@ -187,6 +133,25 @@ void main() {
     outColor = vec4(c * (skyIrradiance(vec3(0.0, 1.0, 0.0)) * 1.5 + lightColor * 0.4), albedo.a * 0.85);
 
   #elif defined PROG_LIGHTNING
+    #ifdef DRAGON_DEATH_FX
+    // The rays of the dying dragon come through this program too. Vanilla draws them
+    // white at the heart of the dragon and magenta, fully transparent, at their tips
+    // (a bolt of lightning is a flat blue-grey): green is 1 at the heart and 0 at the
+    // tip, alpha is that times the fade-out of the last seconds.
+    if (vertexColor.r > 0.9 && vertexColor.b > 0.9) {
+        float along = vertexColor.g;
+        float fade = vertexColor.a / max(along, 1e-3);
+        // Shafts of light: white-hot core, violet body, fading smoothly to nothing,
+        // with waves of light running outwards. Up to sixty of them overlap, so each
+        // one stays dim next to the light of the place (the ambient sets the scale).
+        float pulse = 0.78 + 0.22 * sin(along * 15.0 + frameTimeCounter * 8.0);
+        float shaft = pow(along, 1.7) * pulse;
+        vec3 tint = mix(vec3(0.42, 0.12, 1.0), vec3(1.0, 0.82, 1.0), smoothstep(0.35, 0.95, along));
+        float unit = max(luminance(lightColor + skyIrradiance(vec3(0.0, 1.0, 0.0))), 1e-3);
+        outColor = vec4(tint * shaft * saturate(fade) * unit * 0.55 * DRAGON_RAY_STRENGTH, 0.0);
+        return;
+    }
+    #endif
     // The bolt is untextured: vertex color only, very bright, additive.
     outColor = vec4(vertexColor.rgb * vec3(0.8, 0.9, 1.25) * 60.0 * vertexColor.a, 0.0);
     return;
@@ -209,27 +174,47 @@ void main() {
     outColor = vec4(vec3(0.0), (1.0 - luminance(albedo.rgb)) * albedo.a * 0.6);
 
   #elif defined PROG_WEATHER
+    if (albedo.a < 0.01) discard;
     #ifdef REALISTIC_RAIN
-    if (rainSheet > 0.5) {
-        float drops = rainStreaks(texcoord) * vertexColor.a;
-        if (drops < 0.004) discard;
-        // A drop is a small lens: it shows the light of the sky around it, plus a
-        // glitter towards the sun or the moon and the lamps nearby.
+    // Rain in the manner of the classic packs (Chocapic13, BSL...): the vanilla sheet
+    // keeps its shape, but the saturated blue gives way to clear water, thin and
+    // translucent, that takes the light of the sky, of the lamps nearby, and glitters
+    // towards the sun or the moon. Rain and snow share this program: the rain texture
+    // is blue, snow is white (also true for most resource packs), told apart per texel.
+    float rainTexel = smoothstep(0.04, 0.2, albedo.b - albedo.r);
+    if (rainTexel > 0.0) {
         vec3 viewDir = normalize(playerPos);
         float forwardGlow = pow(saturate(dot(viewDir, lightDir)), 6.0);
-        vec3 light = ambientAndBlock(vec3(0.0, 1.0, 0.0), lmcoord) * 1.4
-                   + lightColor * (0.12 + 0.9 * forwardGlow) * skylightFalloff(lmcoord.y);
-        outColor = vec4(vec3(0.82, 0.88, 0.95) * light, drops * 0.5);
+        // A drop shows the sky upside down: as bright as the sky itself, never a dark line.
+        vec3 dropLight = ambientAndBlock(vec3(0.0, 1.0, 0.0), lmcoord) * 2.8
+                       + lightColor * (0.1 + 0.8 * forwardGlow) * skylightFalloff(lmcoord.y);
+        vec3 water = vec3(0.8, 0.86, 0.94) * dropLight;
+        vec3 snow = srgbToLinear(albedo.rgb) * (skyIrradiance(vec3(0.0, 1.0, 0.0)) * 1.6 * skylightFalloff(lmcoord.y) + lightColor * 0.15);
+        // The texture alpha already thins the streaks towards their ends.
+        float opacity = albedo.a * mix(0.35, 0.3 * RAIN_AMOUNT, rainTexel);
+        outColor = vec4(mix(snow, water, rainTexel), opacity);
         return;
     }
     #endif
-    if (albedo.a < 0.01) discard;
     vec3 c = srgbToLinear(albedo.rgb);
     vec3 light = skyIrradiance(vec3(0.0, 1.0, 0.0)) * 1.6 * skylightFalloff(lmcoord.y) + lightColor * 0.15;
     outColor = vec4(c * light, albedo.a * 0.35);
 
   #elif defined PROG_PARTICLES
     if (albedo.a < 0.1) discard;
+    #ifdef RAIN_SPLASHES
+    // Vanilla splash sprites (rain bouncing off the ground, fishing, boats...) are flat
+    // blue pixels. Shade them as what they are: droplets of clear water that take the
+    // light of the sky and glitter towards the sun, the moon and the lamps.
+    if (albedo.b > 0.72 && albedo.b < 0.88 && albedo.r < 0.32 && albedo.g > 0.17 && albedo.g < 0.47) {
+        vec3 toEye = normalize(playerPos);
+        float glitter = pow(saturate(dot(toEye, lightDir)), 6.0);
+        vec3 dropLight = ambientAndBlock(vec3(0.0, 1.0, 0.0), lmcoord) * 1.6
+                       + lightColor * (0.2 + 1.2 * glitter) * skylightFalloff(lmcoord.y);
+        outColor = vec4(vec3(0.84, 0.9, 0.96) * dropLight, 0.72);
+        return;
+    }
+    #endif
     vec3 c = srgbToLinear(albedo.rgb);
     vec3 light = lightColor * 0.6 + ambientAndBlock(vec3(0.0, 1.0, 0.0), lmcoord);
     outColor = vec4(c * light, albedo.a);

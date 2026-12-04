@@ -84,6 +84,7 @@
 // Entities (entity.properties)
 #define MAT_LIGHTNING      90
 #define MAT_GLOWING_ENTITY 91  // glow squid, magma cube, blaze...
+#define MAT_DRAGON         92  // ender dragon (death animation)
 
 bool isPlant(int id)     { return id >= MAT_GRASS && id <= MAT_PLANT_SOLID; }
 bool isWaving(int id)    { return id >= MAT_GRASS && id <= MAT_LILYPAD; }

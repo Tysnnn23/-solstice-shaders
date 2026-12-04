@@ -2,6 +2,19 @@
 
 Format : une section par version, la plus récente en haut.
 
+## [1.3.0] — Mort du dragon, pluie
+Corrections (retours du joueur) :
+- **Pluie bleue de Minecraft toujours visible** : la « pluie réaliste » de la 1.1.0 ne s'activait presque jamais. Le pack reconnaissait la pluie en regardant 12 points de sa texture, or celle-ci n'est couverte qu'à 2 % : il ne trouvait rien et laissait la pluie d'origine. Les gouttes générées par le shader sont **abandonnées** (jugées laides) : la pluie reprend le rendu classique de Chocapic13 et BSL — la nappe de Minecraft, mais en eau claire, fine et translucide, éclairée par le ciel et les lampes, qui scintille vers le soleil ou la lune. Reconnue texel par texel, donc plus de détection qui échoue. L'option « Densité de la pluie » devient « Opacité de la pluie ».
+- **Mort de l'Ender Dragon moche** : depuis Minecraft 26, le dragon mourant est dessiné avec un effet de dissolution dont Iris ne transmet pas le masque aux packs ; le corps restait donc entier puis disparaissait d'un coup, et les rayons passaient par le programme de la foudre (60 fois trop lumineux, une boule blanche). Voir « Mort du dragon » ci-dessous.
+
+Nouveautés (toutes dans le menu, désactivables) :
+- **Mort du dragon** : le corps se consume peu à peu par plaques, avec un liseré incandescent (blanc au bord des trous, violet autour) et une peau qui noircit ; son ombre se dissout avec lui. Les rayons deviennent des faisceaux violets à cœur blanc, doux, parcourus d'ondes de lumière (force réglable). Avec les lumières colorées, le dragon mourant éclaire l'île en violet.
+- **Éclaboussures de pluie** (Haute et Ultra) : les gouttes éclatent sur le sol mouillé — couronne d'eau qui s'ouvre, gouttelette qui rebondit, petite onde dans les flaques — et les particules bleues d'éclaboussure de Minecraft deviennent des gouttelettes d'eau claire.
+- **Mini-flaques** (Haute et Ultra) : de petites flaques se forment dans les creux du sol dès le début de la pluie, s'étendent, puis les grandes flaques se remplissent autour ; elles se résorbent quand la pluie cesse.
+
+Banc de test : il sait maintenant dessiner une entité, la pluie et des particules (dragon factice, nappes de pluie, éclaboussures). 50 scènes sans valeur invalide.
+Vérifié hors jeu uniquement. La dissolution et les rayons sont réglés sur un dragon factice (des boîtes), d'après le code de Minecraft 26.2 et d'Iris : **pas vus sur le vrai dragon**. Le bras blanc du joueur n'est pas résolu (cause non trouvée).
+
 ## [1.2.0] — Créatures, portails, ciel, lumières dynamiques
 Corrections (retours du joueur) :
 - **Piglins invisibles** (et bras du joueur blanc, texte des pancartes et des noms) : Minecraft dessine ces modèles dans la passe « translucide », après l'éclairage du pack ; ils retombaient sur un programme qui n'écrit que des données et n'étaient donc jamais éclairés. Nouveaux programmes `gbuffers_entities_translucent`, `gbuffers_block_translucent` et `gbuffers_hand_water` qui les éclairent directement (soleil avec ombre, ciel, lumières des blocs, lumière en main).

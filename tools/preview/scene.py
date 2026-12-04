@@ -464,3 +464,151 @@ def build_mesh(w):
                             *n, ent, 0, 0, 0, *tan, tan_w, (tile % 16 + 0.5) / 16, (tile // 16 + 0.5) / 16,
                             (0.5 - c[0]) * 64, (0.5 - c[1]) * 64, (0.5 - c[2]) * 64, emit])
     return np.array(opaque_v, np.float32).reshape(-1, STRIDE), np.array(trans_v, np.float32).reshape(-1, STRIDE), (skyl, blk)
+
+
+# ----------------------------------------------------------------------------- extras
+# Draw calls that are not terrain: entities, weather, particles, the rays of the dying
+# dragon. Each builder returns a list of dicts:
+#   prog     program name (gbuffers_entities, gbuffers_weather...)
+#   verts    float32 array (n, STRIDE), quads
+#   stage    "opaque" (before the deferred passes) or "forward" (after)
+#   uniforms values overriding the frame uniforms for this draw (entityId...)
+#   texture  optional (h, w, 4) uint8 array bound as gtexture instead of the atlas
+#   depth    False = no depth write
+def _vert(pos, uv, lm, color, normal=(0, 1, 0)):
+    return [*pos, uv[0], uv[1], lm[0], lm[1], *color, *normal, 0, 0, 0, 0, 1, 0, 0, 1, 0.5, 0.5, 0, 0, 0, 0]
+
+
+def _box(lo, hi, color, lm=(0, 240), uv_scale=1.0, uv_off=(0.0, 0.0)):
+    out = []
+    lo, hi = np.array(lo, float), np.array(hi, float)
+    for (n, corners, tan) in FACES:
+        for c in corners:
+            p = lo + (hi - lo) * np.array(c)
+            # Any spread of texture coordinates will do: the skin is not what is tested.
+            a = [i for i in range(3) if n[i] == 0]
+            uv = (uv_off[0] + p[a[0]] * uv_scale / 16.0, uv_off[1] + p[a[1]] * uv_scale / 16.0)
+            out.append(_vert(p, uv, lm, color, n))
+    return out
+
+
+def dragon_death(sc):
+    """Stand-in for the dying Ender Dragon: a body and two wings drawn as an entity with
+    the vanilla death alpha (1 - progress), and the vanilla fan of rays."""
+    progress = sc.get("death", 0.5)
+    cx, cy, cz = sc.get("dragon", (0.0, 78.0, 0.0))
+    color = (1, 1, 1, 1.0 - progress)
+    v = []
+    v += _box((cx - 2, cy - 2, cz - 6), (cx + 2, cy + 2, cz + 6), color)
+    v += _box((cx - 11, cy + 1.2, cz - 3), (cx - 2, cy + 1.6, cz + 4), color)
+    v += _box((cx + 2, cy + 1.2, cz - 3), (cx + 11, cy + 1.6, cz + 4), color)
+    v += _box((cx - 1, cy - 1, cz + 6), (cx + 1, cy + 1, cz + 10), color)
+    body = dict(prog="gbuffers_entities", verts=np.array(v, np.float32), stage="opaque", uniforms=dict(entityId=92))
+    # Rays (EnderDragonRenderer.renderRays): white core fading out in the last fifth of
+    # the death, magenta tips with zero alpha.
+    f1 = min(max((progress - 0.8) / 0.2, 0.0), 1.0)
+    core = (1, 1, 1, 1.0 - f1)
+    tip = (1, 0, 1, 0)
+    rng = np.random.default_rng(432)
+    count = int((progress + progress * progress) / 2.0 * 60.0)
+    rays = []
+    h3 = np.sqrt(3.0) / 2.0
+    o = np.array([cx, cy, cz])
+    for _ in range(count):
+        ang = rng.random(6) * 2 * np.pi
+        rot = _rot(0, ang[0]) @ _rot(1, ang[1]) @ _rot(2, ang[2]) @ _rot(0, ang[3]) @ _rot(1, ang[4]) @ _rot(2, ang[5] + progress * np.pi / 2)
+        length = rng.random() * 20.0 + 5.0 + f1 * 10.0
+        width = rng.random() * 2.0 + 1.0 + f1 * 2.0
+        p1 = o + rot @ np.array([-h3 * width, length, -0.5 * width])
+        p2 = o + rot @ np.array([h3 * width, length, -0.5 * width])
+        p3 = o + rot @ np.array([0.0, length, width])
+        for (a, b) in ((p1, p2), (p2, p3), (p3, p1)):
+            rays += [_vert(o, (0, 0), (240, 240), core), _vert(a, (0, 0), (240, 240), tip),
+                     _vert(b, (0, 0), (240, 240), tip), _vert(b, (0, 0), (240, 240), tip)]
+    fan = dict(prog="gbuffers_lightning", verts=np.array(rays, np.float32).reshape(-1, STRIDE), stage="forward", depth=False)
+    return [body, fan]
+
+
+def _rot(axis, a):
+    c, s = np.cos(a), np.sin(a)
+    m = np.eye(3)
+    i, j = [(1, 2), (0, 2), (0, 1)][axis]
+    m[i, i], m[i, j], m[j, i], m[j, j] = c, -s, s, c
+    return m
+
+
+def rain_texture():
+    """Same statistics as the vanilla rain sheet: 64 x 256, 2 % covered by blue streaks."""
+    import os
+    real = os.environ.get("SOLSTICE_RAIN_TEX")  # local check against a real texture
+    if real:
+        from PIL import Image
+        return np.asarray(Image.open(real).convert("RGBA")).copy()
+    rng = np.random.default_rng(7)
+    t = np.zeros((256, 64, 4), np.uint8)
+    for _ in range(40):
+        x, y, n = rng.integers(0, 64), rng.integers(0, 256), rng.integers(4, 12)
+        for k in range(n):
+            t[(y + k) % 256, x] = (72, 104, 194, int(255 * (k + 1) / n))
+    return t
+
+
+def splash_texture():
+    t = np.zeros((8, 8, 4), np.uint8)
+    for (x, y) in ((3, 3), (4, 3), (3, 4), (5, 5)):
+        t[y, x] = (30, 76, 204, 255)
+    return t
+
+
+def rain(sc):
+    """Vanilla weather columns around the camera, and splash particles on the ground."""
+    cam = np.array(sc["cam"], float)
+    rng = np.random.default_rng(3)
+    radius = 6
+    out = []
+    t = sc.get("t0", 10.0) * 20.0
+    for dx in range(-radius, radius + 1):
+        for dz in range(-radius, radius + 1):
+            x, z = np.floor(cam[0]) + dx + 0.5, np.floor(cam[2]) + dz + 0.5
+            d = np.hypot(x - cam[0], z - cam[2])
+            if d > radius or d < 0.3:
+                continue
+            # A quad one block wide, turned to the camera.
+            sx, sz = -(z - cam[2]) / d * 0.5, (x - cam[0]) / d * 0.5
+            top, bottom = np.floor(cam[1]) + radius, max(np.floor(cam[1]) - radius, sc.get("ground", 60.0))
+            voff = (-(t + rng.integers(0, 256)) / 32.0 * (3.0 + rng.random())) % 32.0
+            v0, v1 = bottom * 0.25 + voff, top * 0.25 + voff
+            alpha = ((1.0 - (d / radius) ** 2) * 0.5 + 0.5) * sc.get("rain", 1.0)
+            col = (1, 1, 1, alpha)
+            lm = (0, 240)
+            out += [_vert((x - sx, top, z - sz), (0, v0), lm, col), _vert((x + sx, top, z + sz), (1, v0), lm, col),
+                    _vert((x + sx, bottom, z + sz), (1, v1), lm, col), _vert((x - sx, bottom, z - sz), (0, v1), lm, col)]
+    sheets = dict(prog="gbuffers_weather", verts=np.array(out, np.float32).reshape(-1, STRIDE), stage="forward",
+                  texture=sc.get("sheet", "rain"))
+    # Splash particles: small sprites facing the camera, just above the ground in view.
+    fwd = np.array(sc["target"], float) - cam
+    fwd /= np.linalg.norm(fwd)
+    right = np.cross(fwd, (0, 1, 0)); right /= np.linalg.norm(right)
+    up = np.cross(right, fwd)
+    parts = []
+    for _ in range(60):
+        p = cam + fwd * rng.uniform(2.5, 9.0) + right * rng.uniform(-4, 4)
+        p[1] = sc.get("splashY", 65.0) + rng.uniform(0.05, 0.35)
+        s = 0.1
+        for (a, b, u, v) in ((-1, -1, 0, 1), (1, -1, 1, 1), (1, 1, 1, 0), (-1, 1, 0, 0)):
+            parts.append(_vert(p + right * a * s + up * b * s, (u, v), (0, 240), (1, 1, 1, 1)))
+    splashes = dict(prog="gbuffers_textured", verts=np.array(parts, np.float32).reshape(-1, STRIDE), stage="forward",
+                    texture="splash")
+    return [e for e in (sheets, splashes) if e["prog"] not in sc.get("skip", ())]
+
+
+EXTRAS = {"dragon_death": dragon_death, "rain": rain}
+def snow_texture():
+    rng = np.random.default_rng(9)
+    t = np.zeros((256, 64, 4), np.uint8)
+    for _ in range(160):
+        t[rng.integers(0, 256), rng.integers(0, 64)] = (255, 255, 255, 255)
+    return t
+
+
+TEXTURES = {"rain": rain_texture, "splash": splash_texture, "snow": snow_texture}

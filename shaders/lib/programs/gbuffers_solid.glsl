@@ -21,6 +21,11 @@
 #define END_PORTAL_FX
 #define USE_SCENE_POS
 #endif
+// Death of the Ender Dragon: the body burns away (see lib/misc/dragon_death.glsl).
+#if defined DRAGON_DEATH_FX && defined PROG_ENTITIES
+#define DRAGON_DISSOLVE
+#include "/lib/misc/dragon_death.glsl"
+#endif
 
 #ifdef VSH
 in vec4 mc_Entity;
@@ -204,6 +209,15 @@ void main() {
     albedo.rgb *= vertexColor.rgb;
 #else
     float vanillaAo = 1.0;
+  #ifdef DRAGON_DISSOLVE
+    // Dying dragon: the vertex alpha is the progress of the death, not an opacity.
+    float dissolveEdge = -1.0;
+    if (materialId == MAT_DRAGON && vertexColor.a < 0.999) {
+        dissolveEdge = dragonDissolveEdge(texcoord, vertexColor.a);
+        if (dissolveEdge < 0.0) discard;
+        albedo.rgb *= vertexColor.rgb;
+    } else
+  #endif
     albedo *= vertexColor;
 #endif
 #if defined PROG_BASIC
@@ -216,6 +230,9 @@ void main() {
 #endif
 
     int id = materialId;
+#if defined PROG_ENTITIES
+    if (id == MAT_DRAGON) id = MAT_ENTITY;
+#endif
     vec3 flatNormal = normalize(worldNormal);
     if (!gl_FrontFacing && id >= MAT_GRASS && id <= MAT_VINE) flatNormal = -flatNormal;
     vec3 normal = flatNormal;
@@ -250,6 +267,21 @@ void main() {
         mat = Material(0.0, 0.04, saturate(0.25 + 0.75 * min(peak, 1.0)), 0.0, 0.0);
         normal = flatNormal;
         vanillaAo = 1.0;
+    }
+#endif
+
+#ifdef DRAGON_DISSOLVE
+    if (dissolveEdge >= 0.0) {
+        // The skin chars as the death goes on; the texels about to go glow, white-hot
+        // on the very edge of the holes and violet a little further in.
+        float progress = 1.0 - vertexColor.a;
+        float rim = 1.0 - smoothstep(0.0, 0.05, dissolveEdge);
+        float ember = (1.0 - smoothstep(0.0, 0.2, dissolveEdge)) * (0.1 + 0.2 * progress);
+        float heat = saturate(rim + ember);
+        vec3 hot = mix(vec3(0.55, 0.16, 1.0), vec3(1.0, 0.88, 1.0), rim * rim);
+        albedo.rgb = mix(albedo.rgb * mix(1.0, 0.45, smoothstep(0.0, 0.6, progress)), hot, heat);
+        mat.emission = max(mat.emission, heat);
+        mat.smoothness *= 1.0 - heat;
     }
 #endif
 

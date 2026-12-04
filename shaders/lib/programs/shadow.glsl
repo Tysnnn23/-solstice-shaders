@@ -29,10 +29,23 @@
 #include "/lib/lighting/voxel.glsl"
 #endif
 
+// Death of the Ender Dragon: the shadow dissolves with the body.
+#if defined DRAGON_DEATH_FX && defined PROG_SHADOW_ENTITIES
+#define DRAGON_DISSOLVE
+#include "/lib/common/noise.glsl"
+#include "/lib/misc/dragon_death.glsl"
+#endif
+
 #ifdef VSH
 in vec4 mc_Entity;
 in vec2 mc_midTexCoord;
 in vec4 at_midBlock;
+#if defined DRAGON_DISSOLVE && !defined VOXELIZE_ENTITY
+uniform int entityId;
+#endif
+#ifdef DRAGON_DISSOLVE
+flat out float dragonAlpha;  // 1 = not a dying dragon
+#endif
 #ifdef VOXELIZE
 layout(r32ui) uniform writeonly uimage3D voxelMap;
 
@@ -68,6 +81,10 @@ int carriedLightLevel(int id) {
 void voxelizeEntity(vec3 playerPos) {
     int id = currentRenderedItemId;
     if (id < MAT_EMITTER_FIRST || id > MAT_EMITTER_LAST) id = entityId;
+#ifdef DRAGON_DEATH_FX
+    // A dying dragon floods the island with violet light.
+    if (entityId == MAT_DRAGON && gl_Color.a < 0.999) id = MAT_NETHER_PORTAL_LIGHT;
+#endif
     if (id < MAT_EMITTER_FIRST || id > MAT_EMITTER_LAST) return;
     // First person: the player's own light is the hand light.
     if (dot(playerPos.xz, playerPos.xz) < 0.8 && playerPos.y > -2.2 && playerPos.y < 0.6) return;
@@ -87,6 +104,9 @@ void main() {
     texcoord = (gl_TextureMatrix[0] * gl_MultiTexCoord0).xy;
     tint = gl_Color.rgb;
     materialId = int(mc_Entity.x + 0.5);
+#ifdef DRAGON_DISSOLVE
+    dragonAlpha = entityId == MAT_DRAGON ? gl_Color.a : 1.0;
+#endif
 
     vec3 shadowViewPos = (gl_ModelViewMatrix * gl_Vertex).xyz;
 #ifdef VOXELIZE
@@ -119,6 +139,9 @@ uniform sampler2D gtexture;
 in vec2 texcoord;
 in vec3 tint;
 flat in int materialId;
+#ifdef DRAGON_DISSOLVE
+flat in float dragonAlpha;
+#endif
 
 /* RENDERTARGETS: 0 */
 layout(location = 0) out vec4 outShadowColor;
@@ -141,6 +164,9 @@ void main() {
     outShadowColor = vec4(transmit, 1.0);
 #else
     if (albedo.a < 0.1) discard;
+  #ifdef DRAGON_DISSOLVE
+    if (dragonAlpha < 0.999 && dragonDissolveEdge(texcoord, dragonAlpha) < 0.0) discard;
+  #endif
     outShadowColor = vec4(1.0);
 #endif
 }

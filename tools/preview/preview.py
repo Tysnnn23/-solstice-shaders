@@ -507,19 +507,41 @@ class Renderer:
         glActiveTexture(GL_TEXTURE0); glMatrixMode(GL_TEXTURE); glLoadIdentity()
         glMatrixMode(GL_MODELVIEW)
 
-    def gbuffer_pass(self, name, vbo, count):
+    def draw_extras(self, sc, stage):
+        """Entities, weather, particles... of the scene (see scene.EXTRAS)."""
+        if "extras" not in sc:
+            return
+        if not hasattr(self, "extra_tex"):
+            self.extra_tex = {}
+        for e in S.EXTRAS[sc["extras"]](sc):
+            if e["stage"] != stage or len(e["verts"]) == 0:
+                continue
+            saved, saved_atlas = dict(self.uvals), self.atlas
+            self.uvals.update(e.get("uniforms", {}))
+            tname = e.get("texture")
+            if tname:
+                if tname not in self.extra_tex:
+                    img = S.TEXTURES[tname]()
+                    self.extra_tex[tname] = make_tex(img.shape[1], img.shape[0], "RGBA8", filt=GL_NEAREST, data=img.tobytes())
+                self.atlas = self.extra_tex[tname]
+            vbo = self.upload(e["verts"])
+            self.gbuffer_pass(e["prog"], vbo, len(e["verts"]), depth_write=e.get("depth", True))
+            glDeleteBuffers(1, [vbo])
+            self.uvals, self.atlas = saved, saved_atlas
+
+    def gbuffer_pass(self, name, vbo, count, depth_write=True):
         if name not in self.programs:
             return
         prog = self.programs[name]
         atts = [self.tex[i][self.read[i]] for i in prog.targets]
         self.fbo_bind(atts, self.depth)
         glViewport(0, 0, self.W, self.H)
-        glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL); glDepthMask(GL_TRUE)
+        glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL); glDepthMask(GL_TRUE if depth_write else GL_FALSE)
         self.apply_blend(name, len(atts))
         self.set_matrices(self.view_mv, self.proj)
         self.bind_program(prog, True)
         self.draw_mesh(vbo, count, None)
-        glDisable(GL_DEPTH_TEST)
+        glDisable(GL_DEPTH_TEST); glDepthMask(GL_TRUE)
         for i in range(8):
             glDisablei(GL_BLEND, i)
 
@@ -624,6 +646,7 @@ class Renderer:
         glViewport(0, 0, self.W, self.H)
         glClearDepth(1.0); glClear(GL_DEPTH_BUFFER_BIT)
         self.gbuffer_pass("gbuffers_terrain", self.vbo_o, len(self.opaque))
+        self.draw_extras(sc, "opaque")
         for n in self.passes("deferred"):
             self.fullscreen_pass(n)
         self.copy_depth(self.depth, self.depth1, (self.W, self.H))
@@ -638,6 +661,7 @@ class Renderer:
             glBufferData(GL_ARRAY_BUFFER, q.nbytes, q, GL_DYNAMIC_DRAW)
             cam = np.array(sc["cam"], np.float32)
             self.gbuffer_pass("gbuffers_water", self.vbo_t, len(q))
+        self.draw_extras(sc, "forward")
         for n in self.passes("composite"):
             self.fullscreen_pass(n)
         self.fullscreen_pass("final")
@@ -714,6 +738,26 @@ SCENES = {
     "nether_lava": dict(world="nether", cam=(-12, 36, 30), target=(5, 30, 15), time=6000, fogColor=(0.33, 0.04, 0.03)),
     "end_flash":   dict(world="end", cam=(-30, 70, -30), target=(0, 80, 0), time=6000, fogColor=(0.06, 0.04, 0.08),
                         endFlash=1.0, flashDir=(0.45, 0.55, 0.6)),
+    "dragon_death": dict(world="end", cam=(-22, 70, -22), target=(0, 77, 0), time=6000, fogColor=(0.06, 0.04, 0.08),
+                         extras="dragon_death", death=0.45),
+    "dragon_death_late": dict(world="end", cam=(-22, 70, -22), target=(0, 77, 0), time=6000, fogColor=(0.06, 0.04, 0.08),
+                         extras="dragon_death", death=0.85),
+    "dragon_death_far": dict(world="end", cam=(-55, 76, -40), target=(0, 76, 0), time=6000, fogColor=(0.06, 0.04, 0.08),
+                         extras="dragon_death", death=0.7),
+    "dragon_close_10": dict(world="end", cam=(-13, 82, -7), target=(0, 78, 1), time=6000, fogColor=(0.06, 0.04, 0.08),
+                         extras="dragon_death", death=0.1),
+    "dragon_close_40": dict(world="end", cam=(-13, 82, -7), target=(0, 78, 1), time=6000, fogColor=(0.06, 0.04, 0.08),
+                         extras="dragon_death", death=0.4),
+    "dragon_close_75": dict(world="end", cam=(-13, 82, -7), target=(0, 78, 1), time=6000, fogColor=(0.06, 0.04, 0.08),
+                         extras="dragon_death", death=0.75),
+    "rain_drops":  dict(world="overworld", cam=(12, 68.5, 44), target=(2, 66, 30), time=6000, rain=1.0, extras="rain"),
+    "splash_only": dict(world="overworld", cam=(12, 66.6, 44), target=(8, 65.6, 39), time=6000, rain=1.0, extras="rain",
+                        skip=("gbuffers_weather",)),
+    "puddles_10":  dict(world="overworld", cam=(12, 68.5, 44), target=(2, 64, 30), time=6000, rain=1.0, wet=0.25),
+    "puddles_50":  dict(world="overworld", cam=(12, 68.5, 44), target=(2, 64, 30), time=6000, rain=1.0, wet=0.55),
+    "rain_start":  dict(world="overworld", cam=(12, 68.5, 44), target=(2, 64, 30), time=6000, rain=1.0, wet=0.3, extras="rain"),
+    "rain_night":  dict(world="overworld", cam=(12, 68.5, 44), target=(2, 66, 30), time=18000, rain=1.0, extras="rain"),
+    "snow_fall":   dict(world="overworld", cam=(12, 68.5, 44), target=(2, 66, 30), time=6000, rain=1.0, extras="rain", sheet="snow"),
     "end_void":    dict(world="end", cam=(30, 66, 30), target=(75, 40, 75), time=6000, fogColor=(0.06, 0.04, 0.08)),
 }
 WORLD_DIRS = {"overworld": "world0", "sea": "world0", "nether": "world-1", "end": "world1"}
