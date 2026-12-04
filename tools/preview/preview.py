@@ -513,7 +513,7 @@ class Renderer:
             return
         if not hasattr(self, "extra_tex"):
             self.extra_tex = {}
-        for e in S.EXTRAS[sc["extras"]](sc):
+        for e in S.EXTRAS[sc["extras"]](dict(sc, _world=self.world)):
             if e["stage"] != stage or len(e["verts"]) == 0:
                 continue
             saved, saved_atlas = dict(self.uvals), self.atlas

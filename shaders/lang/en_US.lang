@@ -220,9 +220,9 @@ option.POM_STEPS.comment=Number of march steps. Higher = more accurate relief, m
 option.POM_DISTANCE=Parallax distance
 option.POM_DISTANCE.comment=Distance (blocks) beyond which the relief is no longer computed.
 option.REALISTIC_RAIN=Realistic rain
-option.REALISTIC_RAIN.comment=Minecraft's blue rain becomes a fine rain of clear, translucent water lit by the sky and nearby lamps (in the spirit of Chocapic13 and BSL). Snow is unchanged.
-option.RAIN_AMOUNT=Rain opacity
-option.RAIN_AMOUNT.comment=Higher values make the drops more visible.
+option.REALISTIC_RAIN.comment=Minecraft's blue rain is replaced by fine translucent drops placed in the world (they slide past as you move), lit by the sky and nearby lamps. Snow is unchanged.
+option.RAIN_AMOUNT=Rain density
+option.RAIN_AMOUNT.comment=Number of visible drops.
 option.HAND_LIGHT_SHADOWS=Held light shadows
 option.HAND_LIGHT_SHADOWS.comment=The torch in your hand casts thin shadows behind objects, like a real light source.
 option.ENTITY_LIGHTS=Entity lights

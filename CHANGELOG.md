@@ -2,6 +2,13 @@
 
 Format : une section par version, la plus récente en haut.
 
+## [1.4.0] — Pluie refaite, braises du Nether
+Corrections (retours du joueur) :
+- **Braises du Nether qui partent dans tous les sens** quand on avance ou qu'on saute : elles étaient calculées sur trois « coquilles » centrées sur le joueur, donc chaque pas en faisait apparaître d'autres. Elles sont maintenant placées dans le monde (un réseau fixe qui ne fait que monter doucement) : elles restent à leur place quand on marche, tourne ou saute, et défilent normalement.
+- **Pluie moche** (la nappe de Minecraft blanchie de la 1.3.0 faisait un code-barres de traits verticaux) : la pluie est refaite goutte par goutte. Les nappes de Minecraft ne servent plus qu'à savoir où il pleut (donc toujours rien sous un toit) ; chacune coupe une tranche dans un champ de gouttes fixé dans le monde. Résultat : des traits fins d'un centimètre, de longueurs et de vitesses différentes, jamais alignés, qui glissent les uns devant les autres quand on bouge, aussi clairs que le ciel derrière eux, et flous donc effacés juste devant les yeux. « Densité de la pluie » règle de nouveau le nombre de gouttes. Si un pack de ressources change la texture de pluie au point qu'elle n'est plus reconnue, on retombe sur la nappe blanchie de la 1.3.0.
+
+Vérifié hors jeu uniquement (compilation, banc de test sans valeur invalide). La pluie du banc imite les nappes de Minecraft 26.2 d'après son code : **pas vue en jeu**.
+
 ## [1.3.0] — Mort du dragon, pluie
 Corrections (retours du joueur) :
 - **Pluie bleue de Minecraft toujours visible** : la « pluie réaliste » de la 1.1.0 ne s'activait presque jamais. Le pack reconnaissait la pluie en regardant 12 points de sa texture, or celle-ci n'est couverte qu'à 2 % : il ne trouvait rien et laissait la pluie d'origine. Les gouttes générées par le shader sont **abandonnées** (jugées laides) : la pluie reprend le rendu classique de Chocapic13 et BSL — la nappe de Minecraft, mais en eau claire, fine et translucide, éclairée par le ciel et les lampes, qui scintille vers le soleil ou la lune. Reconnue texel par texel, donc plus de détection qui échoue. L'option « Densité de la pluie » devient « Opacité de la pluie ».

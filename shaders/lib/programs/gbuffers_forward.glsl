@@ -32,6 +32,10 @@ out vec3 playerPos;
 flat out int materialId;
 flat out vec3 lightDir;
 flat out vec3 lightColor;
+#if defined PROG_WEATHER && defined REALISTIC_RAIN
+uniform sampler2D gtexture;
+flat out float rainSheet;
+#endif
 
 void main() {
 #ifdef PROG_SKY
@@ -63,6 +67,24 @@ void main() {
 
     lightDir = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
     lightColor = skyConstant(SKYC_LIGHT);
+
+#if defined PROG_WEATHER && defined REALISTIC_RAIN
+    // Rain and snow go through the same program. Tell them apart by the texture: the
+    // rain sheet is blue, snow is white (also true for most resource packs). Only 2 % of
+    // the vanilla rain texture is covered, hence the dense grid of samples (a few hundred
+    // vertices are drawn here, the cost is nil).
+    ivec2 sheetSize = textureSize(gtexture, 0);
+    vec3 avg = vec3(0.0);
+    float cover = 0.0;
+    for (int i = 0; i < 256; ++i) {
+        vec2 cell = (vec2(i & 15, i >> 4) + r2(i)) / 16.0;
+        vec4 s = texelFetch(gtexture, min(ivec2(cell * vec2(sheetSize)), sheetSize - 1), 0);
+        avg += s.rgb * s.a;
+        cover += s.a;
+    }
+    avg /= max(cover, 1e-3);
+    rainSheet = cover > 0.3 && avg.b - avg.r > 0.1 ? 1.0 : 0.0;
+#endif
 
     gl_Position = gl_ProjectionMatrix * vec4(viewPos, 1.0);
     gl_Position.xy += taaClipOffset(frameCounter, viewSize) * gl_Position.w;
@@ -102,6 +124,41 @@ layout(location = 2) out vec4 outGbufferB;
 #else
 /* RENDERTARGETS: 6 */
 layout(location = 0) out vec4 outColor;
+#endif
+
+#if defined PROG_WEATHER && defined REALISTIC_RAIN
+flat in float rainSheet;
+
+// Rain drawn drop by drop. The vanilla sheets (one upright quad per block column) only
+// tell where it rains: each one cuts a slice through a field of falling drops that is
+// fixed in the world. The air is divided into narrow columns; in each, drops follow one
+// another at their own speed, and a drop shows where the sheet passes through it. Drops
+// therefore have their place in space: they slide past each other when the player moves
+// and never line up like the streaks of a texture. Returns the coverage of the pixel.
+float rainSlice(vec3 pos, float viewDist) {
+    const float grid = 0.07;
+    vec2 cell = floor(pos.xz / grid);
+    ivec2 ci = ivec2(cell) & 4095;
+    vec3 h = hash33(uvec3(ci, 53));
+    // Fall: 8 to 11 blocks per second. A column is cut into rows, one drop at most in each.
+    const float rowHeight = 2.2;
+    float fall = (pos.y + frameTimeCounter * (8.0 + 3.0 * h.z)) / rowHeight + h.x * 9.0;
+    float row = floor(fall);
+    vec3 k = hash33(uvec3(ci.x + (int(row) & 1023) * 4096, ci.y, 71));
+    if (k.z > 0.7 * RAIN_AMOUNT) return 0.0;
+    // The streak left by the drop during the exposure: 0.3 to 0.8 block, soft at both ends.
+    float len = (0.3 + 0.5 * k.x) / rowHeight;
+    float y = (fract(fall) - (1.0 - len) * fract(k.y * 7.3)) / len;
+    if (y <= 0.0 || y >= 1.0) return 0.0;
+    float body = smoothstep(0.0, 0.12, y) * (1.0 - smoothstep(0.35, 1.0, y));
+    // About a centimetre across. Thinner than a pixel, it keeps one pixel and fades.
+    float radius = 0.004 + 0.004 * h.y;
+    float pixel = viewDist * 2.0 / (gbufferProjection[1][1] * viewHeight);
+    float w = max(radius, 0.6 * pixel);
+    float d = distance(pos.xz, (cell + 0.15 + 0.7 * k.xy) * grid);
+    float line = (1.0 - smoothstep(0.3 * w, w, d)) * min(1.0, radius / (0.6 * pixel));
+    return line * body * (0.55 + 0.45 * k.x);
+}
 #endif
 
 vec3 ambientAndBlock(vec3 n, vec2 lm) {
@@ -174,6 +231,25 @@ void main() {
     outColor = vec4(vec3(0.0), (1.0 - luminance(albedo.rgb)) * albedo.a * 0.6);
 
   #elif defined PROG_WEATHER
+    #ifdef REALISTIC_RAIN
+    if (rainSheet > 0.5) {
+        float viewDist = length(playerPos);
+        // mod(): the drop columns are a few centimetres wide, keep the numbers small.
+        float drops = rainSlice(playerPos + mod(cameraPosition, 256.0), viewDist);
+        // Right in front of the eyes a drop is a blur: let it go.
+        drops *= vertexColor.a * smoothstep(1.0, 3.0, viewDist);
+        if (drops < 0.004) discard;
+        // A drop is a small lens that shows the sky upside down: as bright as the sky,
+        // with a glitter towards the sun or the moon and the light of the lamps nearby.
+        vec3 viewDir = playerPos / viewDist;
+        float forwardGlow = pow(saturate(dot(viewDir, lightDir)), 6.0);
+        vec3 skyBehind = sampleSkyView(normalize(vec3(viewDir.x, abs(viewDir.y) + 0.4, viewDir.z)));
+        vec3 dropLight = ambientAndBlock(vec3(0.0, 1.0, 0.0), lmcoord) * 2.0
+                       + (skyBehind * 2.2 + lightColor * (0.1 + 0.8 * forwardGlow)) * skylightFalloff(lmcoord.y);
+        outColor = vec4(vec3(0.82, 0.87, 0.94) * dropLight, drops * 0.6);
+        return;
+    }
+    #endif
     if (albedo.a < 0.01) discard;
     #ifdef REALISTIC_RAIN
     // Rain in the manner of the classic packs (Chocapic13, BSL...): the vanilla sheet

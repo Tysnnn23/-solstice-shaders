@@ -14,10 +14,10 @@ Ces packs ont servi d'inspiration visuelle et d'exemples de techniques. **Aucun 
 - **Complementary Shaders / Unbound** — EminGT — <https://www.complementary.dev/>
   Inspiration pour l'ambiance des lumières et des dimensions. Inspiration uniquement.
 - **Chocapic13's Shaders** — Chocapic13 — <https://www.curseforge.com/minecraft/customization/chocapic13-shaders>
-  Inspiration pour les volumétriques et le rendu de la pluie (nappe d'origine blanchie et
-  translucide). Inspiration uniquement.
+  Inspiration pour les volumétriques et le rendu de secours de la pluie (nappe d'origine
+  blanchie et translucide). Inspiration uniquement.
 - **BSL Shaders** — CaptTatsu — <https://capttatsu.com/bslshaders/>
-  Inspiration pour le rendu de la pluie. Inspiration uniquement, aucun code repris.
+  Inspiration pour le rendu de secours de la pluie. Inspiration uniquement, aucun code repris.
 
 ## Code tiers
 Aucun code tiers n'est inclus dans le pack pour l'instant.

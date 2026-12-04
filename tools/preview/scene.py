@@ -564,18 +564,28 @@ def rain(sc):
     """Vanilla weather columns around the camera, and splash particles on the ground."""
     cam = np.array(sc["cam"], float)
     rng = np.random.default_rng(3)
-    radius = 6
+    radius = sc.get("rainRadius", 10)
     out = []
     t = sc.get("t0", 10.0) * 20.0
+    w = sc.get("_world")
+    cb = np.floor(cam)
     for dx in range(-radius, radius + 1):
         for dz in range(-radius, radius + 1):
-            x, z = np.floor(cam[0]) + dx + 0.5, np.floor(cam[2]) + dz + 0.5
-            d = np.hypot(x - cam[0], z - cam[2])
-            if d > radius or d < 0.3:
+            d = np.hypot(dx, dz)
+            if d > radius or d == 0:
                 continue
-            # A quad one block wide, turned to the camera.
-            sx, sz = -(z - cam[2]) / d * 0.5, (x - cam[0]) / d * 0.5
-            top, bottom = np.floor(cam[1]) + radius, max(np.floor(cam[1]) - radius, sc.get("ground", 60.0))
+            x, z = cb[0] + dx + 0.5, cb[2] + dz + 0.5
+            # A quad one block wide, turned to the block the camera is in (vanilla table).
+            sx, sz = -dz / d * 0.5, dx / d * 0.5
+            ground = sc.get("ground", 60.0)
+            if w is not None:
+                i, k = int(cb[0] + dx - w.origin[0]), int(cb[2] + dz - w.origin[2])
+                if 0 <= i < w.sx and 0 <= k < w.sz:
+                    col = np.nonzero(w.b[i, :, k])[0]
+                    ground = (col.max() + 1 + w.origin[1]) if len(col) else ground
+            top, bottom = cb[1] + radius, max(cb[1] - radius, ground)
+            if top <= bottom:
+                continue
             voff = (-(t + rng.integers(0, 256)) / 32.0 * (3.0 + rng.random())) % 32.0
             v0, v1 = bottom * 0.25 + voff, top * 0.25 + voff
             alpha = ((1.0 - (d / radius) ** 2) * 0.5 + 0.5) * sc.get("rain", 1.0)

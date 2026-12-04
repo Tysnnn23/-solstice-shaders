@@ -351,27 +351,43 @@ void main() {
   #endif
 #endif
 #if defined NETHER_EMBERS && defined WORLD_NETHER
-    // Embers: glowing specks rising in the hot air. Three shells around the camera,
-    // each cut into cells holding one ember that drifts up and sways.
+    // Embers: glowing specks rising in the hot air. They live in a lattice fixed in the
+    // world (it only drifts upwards), one ember at most per cell; the view ray walks the
+    // cells it crosses and adds the embers it passes close to. Being anchored in the
+    // world, they stay put when the player walks, turns or jumps.
     if (isEyeInWater == 0) {
         vec3 embers = vec3(0.0);
         float t = frameTimeCounter;
-        for (int i = 0; i < 3; ++i) {
-            float shell = 2.5 + 3.5 * float(i);
-            if (shell > dist) break;
-            vec3 p = cameraPosition + dir * shell;
-            p.y -= t * (0.35 + 0.12 * float(i));
-            p.xz += 0.25 * vec2(sin(t * 0.7 + p.y * 1.3), cos(t * 0.6 + p.y * 1.1));
-            vec3 q = p / 0.5;
-            vec3 cell = floor(q);
-            vec3 h = hash33(uvec3(ivec3(cell) + 8192));
-            if (h.z > 0.22) continue;
-            vec3 dlt = fract(q) - (0.2 + 0.6 * h);
-            // Size of a few pixels whatever the shell.
-            float r = 0.0032 * shell / 0.5;
-            float glow = exp(-dot(dlt, dlt) / (r * r));
-            float blink = 0.6 + 0.4 * sin(t * (2.0 + 4.0 * h.x) + h.y * TAU);
-            embers += blackbody(mix(1500.0, 2300.0, h.x)) * (glow * blink);
+        const float cellSize = 1.25;
+        vec3 o = (cameraPosition - vec3(0.0, t * 0.4, 0.0)) / cellSize;
+        float maxT = min(dist, 16.0) / cellSize;
+        vec3 cell = floor(o);
+        vec3 stepSign = vec3(dir.x < 0.0 ? -1.0 : 1.0, dir.y < 0.0 ? -1.0 : 1.0, dir.z < 0.0 ? -1.0 : 1.0);
+        vec3 tDelta = 1.0 / max(abs(dir), vec3(1e-5));
+        vec3 tMax = (cell + max(stepSign, 0.0) - o) * stepSign * tDelta;
+        for (int i = 0; i < 18; ++i) {
+            vec3 h = hash33(uvec3(ivec3(cell) & 2047));
+            if (h.z < 0.2) {
+                vec3 sway = 0.1 * vec3(sin(t * 0.7 + h.x * 40.0), 0.0, cos(t * 0.6 + h.y * 40.0));
+                vec3 toEmber = cell + 0.25 + 0.5 * vec3(h.y, h.x, fract(h.x * 13.7)) + sway - o;
+                float along = dot(toEmber, dir);
+                if (along > 0.5 / cellSize && along < maxT) {
+                    // A few pixels wide whatever the distance, never smaller than a real ember.
+                    float r = max(0.012 / cellSize, 0.0024 * along);
+                    float d2 = max(dot(toEmber, toEmber) - along * along, 0.0);
+                    float glow = exp(-d2 / (r * r));
+                    float blink = 0.6 + 0.4 * sin(t * (2.0 + 4.0 * h.x) + h.y * TAU);
+                    float fade = smoothstep(0.4, 1.2, along) * (1.0 - smoothstep(10.0 / cellSize, 16.0 / cellSize, along));
+                    embers += blackbody(mix(1500.0, 2300.0, h.x)) * (glow * blink * fade);
+                }
+            }
+            // Next cell along the ray.
+            float tNext = min(tMax.x, min(tMax.y, tMax.z));
+            if (tNext > maxT) break;
+            vec3 mask = vec3(tMax.x <= tNext ? 1.0 : 0.0, tMax.y <= tNext && tMax.x > tNext ? 1.0 : 0.0,
+                             tMax.z <= tNext && tMax.x > tNext && tMax.y > tNext ? 1.0 : 0.0);
+            cell += stepSign * mask;
+            tMax += tDelta * mask;
         }
         color += embers * 0.35;
     }
