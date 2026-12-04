@@ -16,6 +16,7 @@ uniform sampler2D colortex4;
 #include "/lib/atmosphere/volumetrics.glsl"
 #include "/lib/lighting/shadow_space.glsl"
 #include "/lib/lighting/shadows.glsl"
+#include "/lib/clouds/clouds.glsl"
 
 #ifdef VSH
 flat out vec3 lightDir;
@@ -78,6 +79,7 @@ void main() {
     vec3 inscatter = vec3(0.0);
     float transmittance = 1.0;
     float tPrev = 0.0;
+    float cloudVis = 1.0;
     for (int i = 0; i < VL_STEPS; ++i) {
         // Quadratic step distribution: dense near the camera where rays are sharpest.
         float x = (float(i) + jitter) / float(VL_STEPS);
@@ -94,6 +96,11 @@ void main() {
         vec3 coord = distortShadowClip(sc) * 0.5 + 0.5;
         float visible = 1.0;
         if (max(abs(sc.x), abs(sc.y)) < 1.0) visible = compareOpaque(vec3(coord.xy, coord.z - 1e-4));
+#ifdef WORLD_OVERWORLD
+        // Cloud shadows carve shafts in the haze (only every other step: they are smooth).
+        if (visible > 0.0 && (i & 1) == 0) cloudVis = cloudShadow(p + cameraPosition, lightDir);
+        visible *= cloudVis;
+#endif
 
         float stepT = exp(-sigma * dt);
         vec3 radiance = sunScatter * visible + ambientRadiance;

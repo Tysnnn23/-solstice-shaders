@@ -262,6 +262,24 @@ class Renderer:
                 glTexParameteri(GL_TEXTURE_3D, p, GL_CLAMP_TO_EDGE)
             self.images[k[len("image."):]] = dict(tex=t, sampler=sampler, internal=gl_int, clear=clear == "true",
                                                  dims=dims, fmt=gl_fmt, type=gl_type)
+        # raw custom textures (texture.<stage>.<name> = path TEXTURE_3D RGBA8 w h d RGBA UNSIGNED_BYTE)
+        self.custom_tex = {}
+        for k, v in self.props.items():
+            parts = v.split()
+            if not k.startswith("texture.") or len(parts) != 8 or parts[1].upper() != "TEXTURE_3D":
+                continue
+            name = k.split(".", 2)[2]
+            w, h, d = (int(x) for x in parts[3:6])
+            data = (SHADERS / parts[0]).read_bytes()
+            tex = glGenTextures(1)
+            glBindTexture(GL_TEXTURE_3D, tex)
+            glPixelStorei(GL_UNPACK_ALIGNMENT, 1)
+            glTexImage3D(GL_TEXTURE_3D, 0, GL_RGBA8, w, h, d, 0, GL_RGBA, GL_UNSIGNED_BYTE, data)
+            glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
+            glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+            for pr in (GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T, GL_TEXTURE_WRAP_R):
+                glTexParameteri(GL_TEXTURE_3D, pr, GL_REPEAT)
+            self.custom_tex[name] = tex
         # atlas & defaults
         atlas = (S.make_atlas() * 255).astype(np.uint8)
         self.atlas = glGenTextures(1)
@@ -366,6 +384,8 @@ class Renderer:
         for img in self.images.values():
             if img["sampler"] == name:
                 return img["tex"], GL_TEXTURE_3D
+        if name in self.custom_tex:
+            return self.custom_tex[name], GL_TEXTURE_3D
         return None, None
 
     def set_uniform(self, loc, typ, v):
@@ -650,6 +670,9 @@ SCENES = {
     "underwater":  dict(world="overworld", cam=(-7, 60.5, 27), target=(5, 61.8, 16), time=6000, eyeInWater=1,
                         fogColor=(0.05, 0.25, 0.45)),
     "rain_ground": dict(world="overworld", cam=(12, 68.5, 44), target=(2, 64, 30), time=6000, rain=1.0),
+    "sky_day":     dict(world="overworld", cam=(-8, 74, 40), target=(30, 110, -20), time=4000),
+    "sky_evening": dict(world="overworld", cam=(-8, 74, 40), target=(-60, 90, 20), time=11800),
+    "storm":       dict(world="overworld", cam=(-8, 74, 40), target=(30, 95, -20), time=6000, rain=1.0, thunder=1.0),
     "rain_lake":   dict(world="overworld", cam=(-10, 68, 36), target=(5, 61, 18), time=6000, rain=1.0),
     "lake_house":  dict(world="overworld", cam=(4, 66, 32), target=(14, 65, 22), time=4000),
     "nether":      dict(world="nether", cam=(-20, 44, -20), target=(10, 34, 10), time=6000, fogColor=(0.33, 0.04, 0.03)),

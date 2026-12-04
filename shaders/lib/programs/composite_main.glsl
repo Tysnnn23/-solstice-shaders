@@ -57,29 +57,31 @@ flat in vec3 lightColor;
 /* RENDERTARGETS: 0 */
 layout(location = 0) out vec4 outColor;
 
+#include "/lib/common/upsample.glsl"
+#include "/lib/clouds/clouds.glsl"
+#if defined WORLD_OVERWORLD
+#define USE_CLOUDS
+uniform sampler2D colortex7;
+#if CLOUD_QUALITY == 1
+const float CLOUD_PASS_SCALE = 0.25;
+#else
+const float CLOUD_PASS_SCALE = 0.5;
+#endif
+#endif
+
+// Sky seen in a reflection: atmosphere + flat clouds (cheap stand-in for the volumetric ones).
+vec3 reflectedSky(vec3 r) {
+    vec3 sky = sampleSkyView(r);
+#ifdef USE_CLOUDS
+    vec3 ambient = skyIrradiance(vec3(0.0, 1.0, 0.0));
+    vec4 c = flatClouds(r, lightDir, lightColor, ambient);
+    vec4 ci = cirrusLayer(r, lightDir, lightColor, ambient);
+    sky = (sky * ci.a + ci.rgb) * c.a + c.rgb;
+#endif
+    return sky;
+}
 #if defined VOLUMETRIC_LIGHT && !defined WORLD_NETHER
 #define USE_VL
-// Depth-aware upsample of the half-resolution volumetric light.
-vec4 upsampleVolumetrics(vec2 fragCoord, float dist) {
-    vec2 p = fragCoord * 0.5 - 0.5;
-    ivec2 base = ivec2(floor(p));
-    vec2 f = fract(p);
-    ivec2 maxPx = ivec2(viewSize * 0.5) - 1;
-    vec4 sum = vec4(0.0);
-    float wsum = 0.0;
-    for (int i = 0; i < 4; ++i) {
-        ivec2 o = ivec2(i & 1, i >> 1);
-        ivec2 lp = clamp(base + o, ivec2(0), maxPx);
-        float d = texelFetch(depthtex0, lp * 2, 0).r;
-        float ld = d >= 1.0 ? 1e4 : linearDepth(d);
-        float wb = (o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y);
-        float wd = exp(-abs(ld - dist) / (0.05 * dist + 0.1));
-        float w = wb * wd + 1e-4 * wb;
-        sum += texelFetch(colortex5, lp, 0) * w;
-        wsum += w;
-    }
-    return sum / max(wsum, 1e-6);
-}
 #endif
 
 #if !defined VOLUMETRIC_LIGHT && defined SCREEN_GODRAYS && !defined WORLD_NETHER
@@ -163,7 +165,7 @@ vec3 shadeWater(GBuffer g, ivec2 px, vec2 uv, float depth0, vec3 viewPos0, vec3 
         F = fresnelSchlick(NoV, vec3(0.02));
         vec3 r = reflect(-v, n);
         r.y = abs(r.y);  // steep waves must not reflect the water itself
-        refl = sampleSkyView(r) * skylightFalloff(g.lightmap.y);
+        refl = reflectedSky(r) * skylightFalloff(g.lightmap.y);
 #if SSR_MODE >= 1
         vec3 hit;
         vec4 ssr = traceScreenSpace(viewPos0, mat3(gbufferModelView) * r, dither, depthtex1, colortex0, hit);
@@ -210,7 +212,7 @@ vec3 opaqueReflections(vec3 color, ivec2 px, vec3 viewPos, vec3 playerPos, vec3 
     r = normalize(r + (jitter.x * normalize(cross(r, vec3(0.0, 1.0, 0.1))) + jitter.y * normalize(cross(r, vec3(1.0, 0.0, 0.0)))) * roughness * 1.5);
     if (dot(r, g.flatNormal) < 0.0) r = reflect(r, g.flatNormal);
 
-    vec3 refl = mix(sampleSkyView(r), skyIrradiance(r), sqrt(roughness)) * skylightFalloff(g.lightmap.y) * g.ao;
+    vec3 refl = mix(reflectedSky(r), skyIrradiance(r), sqrt(roughness)) * skylightFalloff(g.lightmap.y) * g.ao;
     vec3 hit;
     vec4 ssr = traceScreenSpace(viewPos, mat3(gbufferModelView) * r, dither, depthtex1, colortex0, hit);
     if (ssr.a > 0.0) refl = mix(refl, fogReflection(ssr.rgb, hit, playerPos, r), ssr.a);
@@ -267,6 +269,25 @@ void main() {
     color = color * (1.0 - forward.a) + forward.rgb;
 
     float dist = depth0 >= 1.0 ? far : length(viewPos0);
+
+#ifdef USE_CLOUDS
+    // Clouds in front of the sky / distant terrain.
+  #ifdef VOLUMETRIC_CLOUDS
+    vec4 clouds = upsampleBilateral(colortex7, gl_FragCoord.xy, depth0 >= 1.0 ? 1e4 : linearDepth(depth0), CLOUD_PASS_SCALE);
+  #else
+    vec4 clouds = vec4(0.0, 0.0, 0.0, 1.0);
+    if (depth0 >= 1.0) {
+        vec3 ambient = skyIrradiance(vec3(0.0, 1.0, 0.0));
+        vec4 ci = cirrusLayer(dir, lightDir, lightColor, ambient);
+        vec4 cu = flatClouds(dir, lightDir, lightColor, ambient);
+        clouds = vec4(ci.rgb * cu.a + cu.rgb, ci.a * cu.a);
+    }
+  #endif
+    color = color * clouds.a + clouds.rgb;
+  #ifdef LIGHTNING_FLASH
+    if (depth0 >= 1.0) color += LIGHTNING_COLOR * lightningFlash(vec3(0.0)) * 0.004 * saturate(dir.y * 4.0 + 0.3);
+  #endif
+#endif
     if (isEyeInWater == 1) {
         color = underwaterFog(color, dist, dir);
     } else if (isEyeInWater == 2) {
@@ -279,7 +300,7 @@ void main() {
     } else {
 #ifdef USE_VL
         float vlStart = shadowDistance * 0.95;
-        vec4 vl = upsampleVolumetrics(gl_FragCoord.xy, depth0 >= 1.0 ? 1e4 : linearDepth(depth0));
+        vec4 vl = upsampleBilateral(colortex5, gl_FragCoord.xy, depth0 >= 1.0 ? 1e4 : linearDepth(depth0), 0.5);
         color = color * vl.a + vl.rgb;
 #else
         float vlStart = 0.0;

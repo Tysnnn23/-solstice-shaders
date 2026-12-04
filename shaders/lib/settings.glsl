@@ -73,6 +73,19 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #define BORDER_FOG
 //#define VANILLA_CLOUDS
 
+// ---------------------------------------------------------------- Clouds & weather
+#define VOLUMETRIC_CLOUDS
+#define CLOUD_QUALITY 2 // [1 2 3]
+#define CLOUD_COVERAGE 0.45 // [0.2 0.3 0.4 0.45 0.5 0.6 0.7 0.8]
+#define CLOUD_DAILY_CHANGE 1.0 // [0.0 0.5 1.0]
+#define CLOUD_ALTITUDE 320 // [192 256 320 400 512]
+#define CLOUD_THICKNESS 220 // [120 160 220 300]
+#define CLOUD_SPEED 1.0 // [0.0 0.5 1.0 2.0 4.0]
+#define CIRRUS
+#define CIRRUS_AMOUNT 0.5 // [0.0 0.25 0.5 0.75 1.0]
+#define CLOUD_SHADOWS
+#define LIGHTNING_FLASH
+
 // ---------------------------------------------------------------- Post-process
 #define TAA
 #define TAA_SHARPNESS 0.4 // [0.0 0.2 0.4 0.6 0.8 1.0]

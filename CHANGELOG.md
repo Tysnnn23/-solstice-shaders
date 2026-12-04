@@ -2,6 +2,16 @@
 
 Format : une section par version, la plus récente en haut.
 
+## [0.6.0] — Phase 6 : ciel vivant
+- Nuages volumétriques (cumulus) : carte météo 2D + bruit 3D Perlin-Worley (texture 64³ générée par `tools/gen_noise.py`), bords érodés en « chou-fleur », base plate et sommets arrondis.
+- Lumière des nuages : intégration qui conserve l'énergie, diffusion multiple par octaves (nuages blancs au soleil, gris dessous), liseré argenté à contre-jour, effet « powder » sur les bords, lumière du ciel selon l'altitude dans le nuage, fondu dans l'atmosphère au loin.
+- Ciel qui change : couverture différente chaque jour, vent, couche continue gris foncé sous la pluie (nimbostratus).
+- Cirrus en altitude, par bandes fibreuses ; nuages plats en profil Performance et dans les reflets de l'eau.
+- Ombres des nuages sur le décor et dans les rayons volumétriques.
+- Éclairs : l'éclair illumine les nuages, le ciel et le décor autour de lui.
+- Passe nuages en demi-résolution (quart en qualité basse), suréchantillonnage bilatéral partagé avec la lumière volumétrique.
+- Profils : nuages plats en Performance, volumétriques 14/24/40 pas de Moyen à Ultra.
+
 ## [0.5.0] — Phase 5 : eau et reflets
 - Vagues procédurales à crêtes fines (plusieurs couches, dispersion réaliste), détail réduit au loin pour éviter le scintillement.
 - Eau physique : réfraction selon la profondeur, absorption (le rouge disparaît en premier), diffusion bleu-vert dans le volume, teinte du biome réglable.

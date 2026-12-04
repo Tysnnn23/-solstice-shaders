@@ -1,6 +1,6 @@
 // Forward-shaded programs drawn after the deferred passes: translucent terrain
 // (water, glass, ice...), particles, weather, emissive overlays.
-// Variants: PROG_TRANSLUCENT, PROG_PARTICLES, PROG_WEATHER, PROG_EMISSIVE,
+// Variants: PROG_TRANSLUCENT, PROG_PARTICLES, PROG_WEATHER, PROG_EMISSIVE, PROG_LIGHTNING,
 //           PROG_GLINT, PROG_DAMAGE, PROG_CLOUDS, PROG_SKY.
 #include "/lib/settings.glsl"
 #include "/lib/common/uniforms.glsl"
@@ -115,6 +115,11 @@ void main() {
     #endif
     vec3 c = srgbToLinear(albedo.rgb);
     outColor = vec4(c * (skyIrradiance(vec3(0.0, 1.0, 0.0)) * 1.5 + lightColor * 0.4), albedo.a * 0.85);
+
+  #elif defined PROG_LIGHTNING
+    // The bolt is untextured: vertex color only, very bright, additive.
+    outColor = vec4(vertexColor.rgb * vec3(0.8, 0.9, 1.25) * 60.0 * vertexColor.a, 0.0);
+    return;
 
   #elif defined PROG_EMISSIVE || defined PROG_GLINT
     if (albedo.a < 0.01) discard;

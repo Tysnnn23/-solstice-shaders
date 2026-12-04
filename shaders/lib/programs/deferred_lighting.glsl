@@ -43,6 +43,7 @@ void main() {
 #include "/lib/water/waves.glsl"
 #include "/lib/lighting/wetness.glsl"
 #include "/lib/lighting/ssr.glsl"
+#include "/lib/clouds/clouds.glsl"
 #if defined SHADOWS && !defined WORLD_NETHER
 #define USE_SHADOWS
 #include "/lib/lighting/shadow_space.glsl"
@@ -157,6 +158,9 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao) {
     // No shadow map: approximate with the sky lightmap.
     shadow = vec3(linearStep(0.6, 0.95, g.lightmap.y));
 #endif
+#ifdef WORLD_OVERWORLD
+    shadow *= cloudShadow(worldPos, lightDir);
+#endif
     // Light leaking guard: deep inside caves the sun never reaches.
     shadow *= linearStep(0.0, 0.25, g.lightmap.y);
     vec3 direct = lightColor * shadow;
@@ -185,6 +189,9 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao) {
     blockLight *= aoColor;
     diffuse += blockLight;
     diffuse += minimumLight() * aoColor;
+#if defined WORLD_OVERWORLD && defined LIGHTNING_FLASH
+    diffuse += LIGHTNING_COLOR * lightningFlash(playerPos) * 0.02 * skylightFalloff(g.lightmap.y) * aoColor;
+#endif
 
     vec2 envBrdf = envBrdfApprox(NoV, roughness);
     vec3 specAlbedo = f0 * envBrdf.x + envBrdf.y;

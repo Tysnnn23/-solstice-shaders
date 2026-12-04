@@ -42,6 +42,7 @@ PROGRAMS = {
     "gbuffers_weather":       ("gbuffers_forward.glsl", ["PROG_WEATHER"], "vf", "410", None),
     "gbuffers_spidereyes":    ("gbuffers_forward.glsl", ["PROG_EMISSIVE"], "vf", "410", None),
     "gbuffers_beaconbeam":    ("gbuffers_forward.glsl", ["PROG_EMISSIVE"], "vf", "410", None),
+    "gbuffers_lightning":     ("gbuffers_forward.glsl", ["PROG_LIGHTNING"], "vf", "410", None),
     "gbuffers_armor_glint":   ("gbuffers_forward.glsl", ["PROG_GLINT"], "vf", "410", None),
     "gbuffers_damagedblock":  ("gbuffers_forward.glsl", ["PROG_DAMAGE"], "vf", "410", None),
     "gbuffers_clouds":        ("gbuffers_forward.glsl", ["PROG_CLOUDS"], "vf", "410", None),
@@ -52,8 +53,9 @@ PROGRAMS = {
     "deferred1":              ("deferred_lighting.glsl", [], "vf", "410", None),
     # --- composite
     "composite":              ("composite_vl.glsl", [], "vf", "410", ["world0", "world1"]),
-    "composite1":             ("composite_main.glsl", [], "vf", "410", None),
-    "composite2":             ("composite_taa.glsl", [], "vf", "410", None),
+    "composite1":             ("composite_clouds.glsl", [], "vf", "410", ["world0"]),
+    "composite2":             ("composite_main.glsl", [], "vf", "410", None),
+    "composite3":             ("composite_taa.glsl", [], "vf", "410", None),
     "final":                  ("final.glsl", [], "vf", "410", None),
 }
 

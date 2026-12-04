@@ -35,6 +35,7 @@ uniform float far;
 uniform float rainStrength;
 uniform float wetness;
 uniform float thunderStrength;
+uniform vec4 lightningBoltPosition; // xyz relative to the camera, w = 1 while a bolt exists
 uniform float eyeAltitude;
 uniform float blindness;
 uniform float darknessFactor;
