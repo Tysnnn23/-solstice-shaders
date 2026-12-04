@@ -457,7 +457,8 @@ class Renderer:
             fogColor=fog, skyColor=(0.5, 0.7, 1.0), entityColor=(0, 0, 0, 0), entityId=-1, blockEntityId=-1,
             lightningBoltPosition=(0, 0, 0, 0), endFlashIntensity=sc.get("endFlash", 0.0),
             endFlashPosition=v3 @ (np.array(sc.get("flashDir", (0.0, 1.0, 0.0))) / np.linalg.norm(sc.get("flashDir", (0.0, 1.0, 0.0)))) * 100,
-            temperature=0.8, rainfall=0.4, humiditySmooth=0.4, coldSmooth=sc.get("cold", 0.0), biome_precipitation=1)
+            temperature=0.8, rainfall=0.4, humiditySmooth=0.4, coldSmooth=sc.get("cold", 0.0), biome_precipitation=1,
+            lensWater=sc.get("lens", 0.0), puddleWetness=sc.get("puddles", sc.get("wet", sc.get("rain", 0.0))))
         self.view, self.proj, self.smv, self.sproj = view, proj, smv, sproj
         # Iris feeds camera-relative vertices: fold the translation into gl_ModelViewMatrix.
         tr = np.eye(4); tr[:3, 3] = -cam
@@ -756,6 +757,10 @@ SCENES = {
                         skip=("gbuffers_weather",)),
     "puddles_10":  dict(world="overworld", cam=(12, 68.5, 44), target=(2, 64, 30), time=6000, rain=1.0, wet=0.25),
     "puddles_50":  dict(world="overworld", cam=(12, 68.5, 44), target=(2, 64, 30), time=6000, rain=1.0, wet=0.55),
+    "lens_exit_05": dict(world="overworld", cam=(-8, 72, 40), target=(10, 64, 10), time=6000, lens=0.87),
+    "lens_exit_2": dict(world="overworld", cam=(-8, 72, 40), target=(10, 64, 10), time=6000, lens=0.57),
+    "lens_exit_5": dict(world="overworld", cam=(-8, 72, 40), target=(10, 64, 10), time=6000, lens=0.25),
+    "puddles_after": dict(world="overworld", cam=(12, 68.5, 44), target=(2, 64, 30), time=6000, rain=0.0, wet=0.05, puddles=0.55),
     "rain_start":  dict(world="overworld", cam=(12, 68.5, 44), target=(2, 64, 30), time=6000, rain=1.0, wet=0.3, extras="rain"),
     "rain_night":  dict(world="overworld", cam=(12, 68.5, 44), target=(2, 66, 30), time=18000, rain=1.0, extras="rain"),
     "snow_fall":   dict(world="overworld", cam=(12, 68.5, 44), target=(2, 66, 30), time=6000, rain=1.0, extras="rain", sheet="snow"),

@@ -4,6 +4,11 @@
 #ifndef SOLSTICE_WETNESS
 #define SOLSTICE_WETNESS
 
+#if PUDDLE_DRY_TIME > 0
+// Custom uniform (shaders.properties): rain strength that dries out over hours, not seconds.
+uniform float puddleWetness;
+#endif
+
 struct Wetness {
     float wet;     // 0 = dry, 1 = soaked
     float puddle;  // standing water on flat ground
@@ -16,10 +21,18 @@ Wetness surfaceWetness(vec3 worldPos, vec3 flatNormal, float skyLight, int id) {
     float biomeRain = biome_precipitation == 1 ? 1.0 : 0.0;
     float exposed = linearStep(0.87, 0.97, skyLight);
     float amount = wetness * biomeRain * exposed;
-    if (amount <= 0.001 || id == MAT_WATER || isPlant(id)) return w;
+#if PUDDLE_DRY_TIME > 0
+    // The ground dries in minutes, the water standing in its hollows takes hours: the
+    // puddles shrink from their edges, the small ones go first.
+    float pond = max(puddleWetness, wetness) * biomeRain * exposed;
+#else
+    float pond = amount;
+#endif
+    if (pond <= 0.001 || id == MAT_WATER || isPlant(id)) return w;
     // Faces turned down stay dry, walls get streaks of water.
     w.wet = amount * mix(0.55, 1.0, saturate(flatNormal.y));
     if (flatNormal.y > 0.9) {
+        amount = pond;
         float n = valueNoise2(worldPos.xz * 0.11) * 0.65 + valueNoise2(worldPos.xz * 0.37 + 13.7) * 0.35;
         float threshold = 0.62 - 0.12 * PUDDLE_AMOUNT;
   #ifdef MINI_PUDDLES
@@ -44,7 +57,7 @@ Wetness surfaceWetness(vec3 worldPos, vec3 flatNormal, float skyLight, int id) {
 
 // Wet materials get darker (water fills the pores) and glossier (Lagarde 2013).
 void applyWetness(Wetness w, float porosity, inout vec3 albedo, inout float smoothness) {
-    if (w.wet <= 0.0) return;
+    if (w.wet <= 0.0 && w.puddle <= 0.0) return;
     float darken = mix(1.0, 0.55, w.wet * mix(0.35, 1.0, porosity));
     albedo *= darken;
     smoothness = mix(smoothness, max(smoothness, 0.82), w.wet * 0.8);

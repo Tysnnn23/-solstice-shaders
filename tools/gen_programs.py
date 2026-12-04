@@ -52,7 +52,8 @@ PROGRAMS = {
     "gbuffers_skytextured":   ("gbuffers_forward.glsl", ["PROG_SKY"], "vf", "410", None),
     # --- deferred
     "deferred":               ("deferred_ao.glsl", [], "vf", "410", None),
-    "deferred1":              ("deferred_lighting.glsl", [], "vf", "410", None),
+    "deferred1":              ("deferred_pt.glsl", [], "vf", "410", None),
+    "deferred2":              ("deferred_lighting.glsl", [], "vf", "410", None),
     # --- composite
     "composite":              ("composite_vl.glsl", [], "vf", "410", None),
     "composite1":             ("composite_clouds.glsl", [], "vf", "410", ["world0"]),

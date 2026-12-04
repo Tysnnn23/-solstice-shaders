@@ -2,6 +2,18 @@
 
 Format : une section par version, la plus récente en haut.
 
+## [1.5.0] — Path tracing, journée plus vivante, eau sur l'écran
+Nouveautés (toutes dans le menu, désactivables) :
+- **Path tracing (GI)** — Éclairage, activé en Ultra : un rayon par pixel (demi-résolution) traverse les blocs autour du joueur (le volume de voxels des lumières colorées, qui retient maintenant la couleur moyenne de chaque bloc). Il rapporte le ciel s'il s'échappe, sinon la lumière renvoyée par le bloc touché : soleil (avec ombre), lumière des blocs, un peu de ciel. Résultat : lumière qui rebondit du sol sur les murs, couleurs qui débordent (vert sous les arbres, orangé autour des torches), ciel réellement bloqué sous les surplombs et dans les grottes, feuillage qui laisse passer un peu de lumière. Accumulé sur ~24 images puis filtré. Réglages : portée des rayons, force du rebond. Nécessite les lumières colorées. **Coût non mesuré** : c'est l'effet le plus lourd du pack.
+- **Rafales de vent** : des vagues de vent parcourent l'herbe et les cultures dans le sens du vent (les plantes se couchent au passage puis se redressent) ; les feuilles frémissent.
+- **Vie dans l'air** : le jour, pollen et poussières qui dérivent avec le vent et scintillent seulement dans le soleil (davantage à contre-jour) ; les nuits claires, des lucioles clignotent au ras du sol (pas dans les biomes froids ni sous la pluie). Fixés dans le monde comme les braises du Nether.
+- **Étalonnage de jour** : en plein jour dehors, couleurs ternes ravivées, hautes lumières un peu plus chaudes, ombres légèrement bleutées, contraste doux. Rien la nuit, sous terre ou sous la pluie.
+- **Eau sur l'écran** (demande du joueur) : en sortant de l'eau, un film d'eau ruisselle sur la vue (flou et ondulé), puis se brise en gouttes de toutes tailles qui inversent et floutent l'image comme de vraies petites lentilles, avec un reflet sur le dessus ; quelques grosses gouttes glissent en laissant une traînée, les autres s'évaporent une à une. Tout a disparu après ~9 s.
+- **Flaques qui restent après la pluie** (demande du joueur) : le sol sèche en quelques minutes mais l'eau des creux met **6 heures de jeu** par défaut à disparaître (réglable de 1 à 48 h, ou 0 pour l'ancien comportement). Les flaques rétrécissent par les bords, les petites d'abord.
+
+Banc de test : nouvelles scènes `lens_exit_05`, `lens_exit_2`, `lens_exit_5` (0,5 / 2 / 5 s après la sortie de l'eau) et `puddles_after` (flaques au soleil après la pluie). 55 scènes sans valeur invalide, en profil par défaut et en Ultra.
+Vérifié hors jeu uniquement : **rien de tout cela n'a été vu en jeu**, et les FPS du path tracing restent à mesurer.
+
 ## [1.4.3] — Orages plus denses
 - **Pluie d'orage** : pendant un orage, il tombe environ 45 % de gouttes en plus, et le vent les couche davantage (un peu moins qu'en 1.4.2, où l'inclinaison d'orage était trop forte).
 - Banc de test : nouvelle scène `rain_storm` (51 scènes sans valeur invalide).

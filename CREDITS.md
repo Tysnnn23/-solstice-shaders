@@ -61,3 +61,6 @@ Techniques publiques, réimplémentées pour Solstice :
 - **Ondulation de l'air chaud** — distorsion d'image par bruit défilant, technique courante (réécrite).
 - **Bloom** — J. Jimenez, *Next Generation Post Processing in Call of Duty: Advanced Warfare* (SIGGRAPH 2014) : chaîne de flous multi-échelles, filtre tente, moyenne de Karis ; échantillonnage bicubique B-spline en 4 lectures bilinéaires (C. Sigg, M. Hadwiger, *Fast Third-Order Texture Filtering*, GPU Gems 2, 2005).
 - **Reflets d'objectif** — fantômes le long de l'axe soleil–centre de l'image (principe classique des flares d'objectif), réimplémentation simple.
+- **Parcours de grille de voxels (path tracing)** — J. Amanatides, A. Woo, *A Fast Voxel Traversal Algorithm for Ray Tracing* (Eurographics 1987).
+- **Échantillonnage en cosinus de l'hémisphère, accumulation temporelle reprojetée** — techniques classiques de l'éclairage global en temps réel, réimplémentées.
+- **Gouttes sur l'objectif** (sortie de l'eau) — technique procédurale propre à Solstice (gouttes en grille, lentille inversée) ; idée générale répandue dans les jeux, aucun code repris.

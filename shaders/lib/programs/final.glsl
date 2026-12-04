@@ -18,8 +18,15 @@ uniform sampler2D colortex4;
 out vec2 texcoord;
 flat out float exposure;
 flat out vec3 whiteBalance;
+flat out float daylight;
 
 void main() {
+    // Clear daylight seen from outdoors: how much of the day grade to apply.
+    vec3 sunDirW = normalize(mat3(gbufferModelViewInverse) * sunPosition);
+    daylight = smoothstep(0.03, 0.3, sunDirW.y) * (1.0 - 0.8 * rainStrength) * smoothstep(0.1, 0.6, eyeSkyLight());
+#ifndef WORLD_OVERWORLD
+    daylight = 0.0;
+#endif
     gl_Position = ftransform();
     texcoord = gl_MultiTexCoord0.xy;
 
@@ -34,6 +41,7 @@ void main() {
 #endif
 
 #ifdef FSH
+flat in float daylight;
 uniform sampler2D colortex0;
 uniform sampler2D depthtex0;
 
@@ -137,6 +145,11 @@ vec2 heatHazeOffset(vec2 fragCoord) {
 }
 #endif
 
+#ifdef LENS_WATER
+#define USE_LENS_WATER
+#include "/lib/post/lens_water.glsl"
+#endif
+
 in vec2 texcoord;
 flat in float exposure;
 flat in vec3 whiteBalance;
@@ -160,9 +173,33 @@ void main() {
 #else
     vec3 color = texelFetch(colortex0, px, 0).rgb;
 #endif
+    bool sharpen = true;
+#ifdef USE_LENS_WATER
+    LensWater lens = lensWaterAt(texcoord);
+    if (lens.coverage > 0.0) {
+        // Seen through the water on the lens: refracted, out of focus.
+        vec2 suv = clamp(texcoord + lens.offset * vec2(1.0 / aspectRatio, 1.0), vec2(0.001), vec2(0.999));
+        vec3 sum = textureLod(colortex0, suv, 0.0).rgb;
+        float n = 1.0;
+        if (lens.blur > 0.0) {
+            float phi = ign(gl_FragCoord.xy) * TAU;
+            for (int i = 0; i < 6; ++i) {
+                float a = phi + float(i) * (TAU / 6.0);
+                vec2 o = vec2(cos(a) / aspectRatio, sin(a)) * lens.blur * (0.5 + 0.5 * float(i & 1));
+                sum += textureLod(colortex0, clamp(suv + o, vec2(0.001), vec2(0.999)), 0.0).rgb;
+                n += 1.0;
+            }
+        }
+        vec3 seen = sum / n;
+        seen *= 1.0 - lens.rim;
+        seen += lens.glint * (luminance(seen) * 0.6 + 0.04 * luminance(texelFetch(colortex0, ivec2(viewSize * 0.5), 0).rgb) + 1e-4 / max(exposure, 1e-4));
+        color = mix(color, seen, saturate(lens.coverage));
+        sharpen = false;
+    }
+#endif
 #ifdef TAA
     // Contrast-adaptive sharpening to recover the detail TAA blurs away.
-    if (TAA_SHARPNESS > 0.0) {
+    if (TAA_SHARPNESS > 0.0 && sharpen) {
         ivec2 maxPx = ivec2(viewSize) - 1;
         vec3 n = texelFetch(colortex0, clamp(px + ivec2(0, 1), ivec2(0), maxPx), 0).rgb;
         vec3 s = texelFetch(colortex0, clamp(px - ivec2(0, 1), ivec2(0), maxPx), 0).rgb;
@@ -202,6 +239,19 @@ void main() {
 #endif
 
     // Grading in display space.
+#ifdef DAY_GRADE
+    if (daylight > 0.0) {
+        // Sunny look: vibrance (dull colors gain saturation, vivid ones are left alone),
+        // warm highlights and slightly cool shadows, a gentle S-curve.
+        float l = luminance(color);
+        float chroma = maxOf(color) - minOf(color);
+        color = mix(color, max(l + (color - l) * (1.0 + 0.4 * (1.0 - chroma)), 0.0), daylight);
+        vec3 tone = mix(vec3(0.965, 0.99, 1.04), vec3(1.035, 1.0, 0.95), smoothstep(0.15, 0.75, l));
+        color *= mix(vec3(1.0), tone, 0.6 * daylight);
+        color = mix(color, color * color * (3.0 - 2.0 * color), 0.16 * daylight);
+        color = saturate(color);
+    }
+#endif
     color = saturateColor(color, SATURATION);
     color = saturate((color - 0.5) * CONTRAST + 0.5);
 

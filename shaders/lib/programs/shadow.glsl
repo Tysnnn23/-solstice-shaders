@@ -48,6 +48,9 @@ flat out float dragonAlpha;  // 1 = not a dying dragon
 #endif
 #ifdef VOXELIZE
 layout(r32ui) uniform writeonly uimage3D voxelMap;
+#ifdef PATH_TRACING
+uniform sampler2D gtexture;
+#endif
 
 void voxelize(vec3 playerPos, int id) {
     vec3 offset = at_midBlock.xyz / 64.0;
@@ -58,8 +61,16 @@ void voxelize(vec3 playerPos, int id) {
     // A vertex sitting on a corner of the unit cube means a full block.
     bool fullCube = all(greaterThan(abs(offset), vec3(0.49)));
     bool solid = fullCube && !(id >= MAT_GRASS && id <= MAT_TINTED_GLASS) && id != MAT_PARTIAL;
+#ifdef PATH_TRACING
+    // Leaves: a partial occluder for the path tracer, invisible to the floodfill.
+    if (!solid && emission == 0 && id != MAT_LEAVES) return;
+    // Average color of the face: a coarse mip of its sprite, times the biome tint.
+    vec3 color = textureLod(gtexture, mc_midTexCoord, 4.0).rgb * gl_Color.rgb;
+    imageStore(voxelMap, v, uvec4(encodeVoxel(max(id, 0), emission, solid, color)));
+#else
     if (!solid && emission == 0) return;
     imageStore(voxelMap, v, uvec4(encodeVoxel(max(id, 0), emission, solid)));
+#endif
 }
 #endif
 

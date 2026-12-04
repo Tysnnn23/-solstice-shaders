@@ -22,6 +22,10 @@
 #define HAND_LIGHT_INTENSITY 1.0 // [0.5 0.75 1.0 1.5 2.0]
 #define HAND_LIGHT_SHADOWS
 #define ENTITY_LIGHTS
+// Path-traced global illumination (needs COLORED_LIGHTS: rays travel through its voxel volume).
+//#define PATH_TRACING
+#define PT_STEPS 32 // [16 24 32 48 64]
+#define PT_BOUNCE 1.0 // [0.5 0.75 1.0 1.25 1.5 2.0]
 
 // ---------------------------------------------------------------- Shadows & occlusion
 #define SHADOWS
@@ -75,6 +79,12 @@ const float shadowDistance = 160.0; // [64.0 96.0 128.0 160.0 192.0 224.0 256.0]
 #define POM_DISTANCE 24 // [12 16 24 32 48 64]
 #define WAVING_PLANTS
 #define WAVING_SPEED 1.0 // [0.5 0.75 1.0 1.5 2.0]
+#define WIND_GUSTS
+#define AMBIENT_LIFE
+#define DAY_GRADE
+#define LENS_WATER
+// In-game hours puddles take to dry up once the rain is over (0 = as fast as the ground).
+#define PUDDLE_DRY_TIME 6 // [0 1 2 4 6 12 24 48]
 
 // ---------------------------------------------------------------- Atmosphere
 const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10.0 0.0 10.0 20.0 30.0 40.0]
@@ -145,6 +155,16 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 // "#if defined NAME" does not count. Keep one reference per boolean option here:
 // tools/validate.py fails if one is missing.
 #ifdef COLORED_LIGHTS
+#endif
+#ifdef PATH_TRACING
+#endif
+#ifdef WIND_GUSTS
+#endif
+#ifdef AMBIENT_LIFE
+#endif
+#ifdef DAY_GRADE
+#endif
+#ifdef LENS_WATER
 #endif
 #ifdef HAND_LIGHT_SHADOWS
 #endif

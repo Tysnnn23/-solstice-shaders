@@ -62,6 +62,9 @@ layout(location = 0) out vec4 outColor;
 
 #include "/lib/common/upsample.glsl"
 #include "/lib/clouds/clouds.glsl"
+#if defined AMBIENT_LIFE && defined WORLD_OVERWORLD
+#include "/lib/misc/ambient_life.glsl"
+#endif
 #if defined WORLD_OVERWORLD
 #define USE_CLOUDS
 uniform sampler2D colortex7;
@@ -394,6 +397,9 @@ void main() {
         }
         color += embers * 0.35;
     }
+#endif
+#if defined AMBIENT_LIFE && defined WORLD_OVERWORLD
+    color += ambientLife(dir, dist);
 #endif
 #if defined RAINBOW && defined WORLD_OVERWORLD
     // Rainbow: while the rain thins out and just after it, with the sun low behind the

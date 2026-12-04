@@ -54,6 +54,7 @@ void main() {
 #include "/lib/lighting/wetness.glsl"
 #include "/lib/lighting/ssr.glsl"
 #include "/lib/clouds/clouds.glsl"
+#include "/lib/lighting/path_traced.glsl"
 #if defined SHADOWS && !defined WORLD_NETHER
 #define USE_SHADOWS
 #include "/lib/lighting/shadow_space.glsl"
@@ -278,7 +279,17 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao) {
         diffuse += transmitted * g.sss * SSS_STRENGTH * 0.22 * mix(1.0, phase, 0.6) * linearStep(0.0, 0.25, g.lightmap.y);
     }
     // Ambient sky light, occluded by the skylight lightmap and AO.
-    diffuse += skyIrradiance(n) * skylightFalloff(g.lightmap.y) * aoColor;
+    vec3 ambient = skyIrradiance(n) * skylightFalloff(g.lightmap.y) * aoColor;
+#ifdef USE_PATH_TRACING
+    // Path-traced sky light and bounce light: the rays already found the large-scale
+    // occlusion, AO only adds the small contact shadows.
+    if (g.id != MAT_HAND) {
+        vec4 pt = samplePathTraced(gl_FragCoord.xy, -playerToView(playerPos).z, g.flatNormal);
+        float fineAo = mix(1.0, g.ao, vanillaAoWeight * 0.5) * pow(ssao, AO_STRENGTH * 0.5);
+        ambient = mix(ambient, pt.rgb * multiBounceAo(fineAo, g.albedo), pt.a);
+    }
+#endif
+    diffuse += ambient;
     // Block light: vanilla intensity, floodfill color and direction, flame flicker,
     // plus the light held in hand.
     vec3 blockLight = blockLighting(g.lightmap.x, playerPos, g.flatNormal, n);

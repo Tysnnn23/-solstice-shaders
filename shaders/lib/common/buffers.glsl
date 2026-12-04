@@ -27,6 +27,10 @@
  colortex9  RGBA16F         full   no          Rain and snow (gbuffers_weather), premultiplied alpha, cleared to 0
                                                each frame. Apart from colortex6: the weather writes no depth, so it
                                                is laid over the picture after the clouds and the fog.
+ colortex10 RGBA16F         half   yes         Path tracing (deferred1, PATH_TRACING only): rgb = accumulated
+                                               indirect irradiance, a = number of frames accumulated.
+ colortex11 RGBA16F         half   yes         Path tracing data: r = linear depth, gb = flat normal (octahedral),
+                                               a = weight of the traced result (0 outside the voxel volume).
 
  The half-resolution passes use `scale.<pass> = 0.5` and recompute their uv from
  gl_FragCoord, so they stay correct even if the scale directive were ignored.
@@ -44,6 +48,8 @@ const int colortex6Format = RGBA16F;
 const int colortex7Format = RGBA16F;
 const int colortex8Format = R11F_G11F_B10F;
 const int colortex9Format = RGBA16F;
+const int colortex10Format = RGBA16F;
+const int colortex11Format = RGBA16F;
 
 const bool colortex0Clear = false;
 const bool colortex1Clear = true;
@@ -59,6 +65,8 @@ const bool colortex7Clear = false;
 const bool colortex8Clear = false;
 const bool colortex9Clear = true;
 const vec4 colortex9ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
+const bool colortex10Clear = false;
+const bool colortex11Clear = false;
 */
 
 // Sky LUT layout inside colortex4 (texels).
