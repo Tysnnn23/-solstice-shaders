@@ -1,5 +1,9 @@
-// Shadow pass. One program for every caster; PROG_SHADOW_WATER is the variant used
-// for translucent terrain (shadow_water), which writes the light tint to shadowcolor0.
+// Shadow pass. Variants: default = terrain (shadow, solid + cutout), PROG_SHADOW_WATER =
+// translucent terrain (shadow_water, writes the light tint to shadowcolor0),
+// PROG_SHADOW_ENTITY = entities / block entities (no voxelization).
+// With COLORED_LIGHTS the terrain variants also voxelize the blocks around the player
+// for the floodfill (see lib/lighting/voxel.glsl). In the Nether there is no sun: the
+// pass only voxelizes and never rasterizes anything (same when SHADOWS is off).
 //   shadowtex1 = opaque casters only, shadowtex0 = opaque + translucent.
 //   shadowcolor0 rgb = transmittance of the closest translucent caster,
 //                a   = 1 for glass-like casters, 0 for water (absorption computed later).
@@ -12,9 +16,31 @@
 #include "/lib/common/waving.glsl"
 #include "/lib/lighting/shadow_space.glsl"
 
+#if defined COLORED_LIGHTS && defined IRIS_FEATURE_CUSTOM_IMAGES && !defined PROG_SHADOW_ENTITY
+#define VOXELIZE
+#include "/lib/lighting/voxel.glsl"
+#endif
+
 #ifdef VSH
 in vec4 mc_Entity;
 in vec2 mc_midTexCoord;
+in vec4 at_midBlock;
+#ifdef VOXELIZE
+layout(r32ui) uniform writeonly uimage3D voxelMap;
+
+void voxelize(vec3 playerPos, int id) {
+    vec3 offset = at_midBlock.xyz / 64.0;
+    vec3 center = playerPos + offset;
+    ivec3 v = ivec3(floor(playerToVoxel(center)));
+    if (!insideVoxelVolume(v)) return;
+    int emission = int(at_midBlock.w + 0.5);
+    // A vertex sitting on a corner of the unit cube means a full block.
+    bool fullCube = all(greaterThan(abs(offset), vec3(0.49)));
+    bool solid = fullCube && !(id >= MAT_GRASS && id <= MAT_TINTED_GLASS) && id != MAT_PARTIAL;
+    if (!solid && emission == 0) return;
+    imageStore(voxelMap, v, uvec4(encodeVoxel(max(id, 0), emission, solid)));
+}
+#endif
 
 out vec2 texcoord;
 out vec3 tint;
@@ -26,6 +52,13 @@ void main() {
     materialId = int(mc_Entity.x + 0.5);
 
     vec3 shadowViewPos = (gl_ModelViewMatrix * gl_Vertex).xyz;
+#ifdef VOXELIZE
+    voxelize(transformPoint(shadowModelViewInverse, shadowViewPos), materialId);
+#endif
+#if defined WORLD_NETHER || !defined SHADOWS
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0); // voxelization only: clip everything
+    return;
+#endif
 #ifdef WAVING_PLANTS
     if (isWaving(materialId)) {
         vec3 playerPos = transformPoint(shadowModelViewInverse, shadowViewPos);

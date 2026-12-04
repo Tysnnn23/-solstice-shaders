@@ -2,6 +2,15 @@
 
 Format : une section par version, la plus récente en haut.
 
+## [0.4.0] — Phase 4 : lumières réalistes
+- Table des émetteurs : chaque source a sa température de couleur réelle (torche 1900 K, lanterne 2000 K, pierre lumineuse 3000 K, lanterne marine 7500 K...) ou sa teinte propre (feu des âmes, redstone, améthyste, obsidienne pleureuse, portails...).
+- Lumières colorées (floodfill) : le passage d'ombre voxelise les blocs autour du joueur, un compute shader propage la couleur de chaque source bloc par bloc ; l'intensité reste celle de la lumière vanilla (pas de fuite à travers les murs).
+- Lumière directionnelle des blocs : les faces tournées à l'opposé d'une source reçoivent moins de lumière, les normal maps réagissent aux torches.
+- Scintillement léger des flammes (torches, feu, bougies, lanternes), limité aux zones éclairées par des flammes.
+- Lumière tenue en main (les deux mains), colorée selon l'objet (`item.properties`).
+- Culling « safe zone » d'Iris : les blocs proches restent voxelisés même derrière le joueur.
+- Profils : lumières colorées off en Performance/Moyen, 64 blocs en Haute, 96 blocs en Ultra.
+
 ## [0.3.0] — Phase 3 : godrays, brouillard volumétrique, TAA
 - Lumière volumétrique raymarchée dans l'espace de la carte d'ombres (rayons découpés par les feuilles), demi-résolution, pas jitterés, suréchantillonnage bilatéral.
 - Milieu physique : brume d'altitude + brume matinale au sol, plus dense par temps de pluie et dans les biomes humides (`humiditySmooth`, lissé).

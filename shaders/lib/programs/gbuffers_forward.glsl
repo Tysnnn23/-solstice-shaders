@@ -64,6 +64,7 @@ void main() {
 #ifdef FSH
 #include "/lib/lighting/brdf.glsl"
 #include "/lib/lighting/lighting.glsl"
+#include "/lib/lighting/blocklight.glsl"
 
 uniform sampler2D gtexture;
 
@@ -87,9 +88,12 @@ layout(location = 0) out vec4 outColor;
 #endif
 
 vec3 ambientAndBlock(vec3 n, vec2 lm) {
-    return skyIrradiance(n) * skylightFalloff(lm.y)
-         + blackbody(float(BLOCKLIGHT_TEMP)) * BLOCKLIGHT_INTENSITY * blocklightFalloff(lm.x)
-         + minimumLight();
+    vec3 light = skyIrradiance(n) * skylightFalloff(lm.y) + minimumLight();
+    light += blockLighting(lm.x, playerPos, n, n);
+#ifdef HAND_LIGHT
+    light += handLighting(playerPos, n);
+#endif
+    return light;
 }
 
 void main() {

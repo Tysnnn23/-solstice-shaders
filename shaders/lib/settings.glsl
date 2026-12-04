@@ -14,6 +14,12 @@
 #define EMISSION_STRENGTH 4.0 // [1.0 2.0 3.0 4.0 6.0 8.0]
 #define MIN_LIGHT 1.0 // [0.0 0.5 1.0 2.0 4.0]
 #define VANILLA_AO 0.85 // [0.0 0.25 0.5 0.75 0.85 1.0]
+#define COLORED_LIGHTS
+#define COLORED_LIGHTS_RANGE 0 // [0 1]
+#define DIRECTIONAL_BLOCKLIGHT 0.5 // [0.0 0.25 0.5 0.75 1.0]
+#define BLOCKLIGHT_FLICKER 0.06 // [0.0 0.03 0.06 0.1 0.15]
+#define HAND_LIGHT
+#define HAND_LIGHT_INTENSITY 1.0 // [0.5 0.75 1.0 1.5 2.0]
 
 // ---------------------------------------------------------------- Shadows & occlusion
 #define SHADOWS

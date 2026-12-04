@@ -17,9 +17,15 @@ WORLDS = {
 
 # name -> (shared source, variant macros, stages, glsl version, worlds or None = all)
 PROGRAMS = {
-    # --- shadow (Overworld + End)
-    "shadow":                 ("shadow.glsl", [], "vf", "410", ["world0", "world1"]),
-    "shadow_water":           ("shadow.glsl", ["PROG_SHADOW_WATER"], "vf", "410", ["world0", "world1"]),
+    # --- shadow (Overworld + End; Nether only voxelizes for the colored lights)
+    # The terrain variants write the voxel volume with imageStore: 4.10 + the image
+    # load/store extension keeps them compiling on GL 4.1 drivers (feature then off).
+    "shadow":                 ("shadow.glsl", [], "vf", "410+img", None),
+    "shadow_water":           ("shadow.glsl", ["PROG_SHADOW_WATER"], "vf", "410+img", None),
+    "shadow_entities":        ("shadow.glsl", ["PROG_SHADOW_ENTITY"], "vf", "410", None),
+    "shadow_block":           ("shadow.glsl", ["PROG_SHADOW_ENTITY"], "vf", "410", None),
+    # --- colored light propagation (compute, after the shadow pass)
+    "shadowcomp":             ("shadowcomp_flood.glsl", [], "c", "430", None),
     # --- sky LUT and per-frame constants
     "prepare":                ("prepare_sky.glsl", [], "vf", "410", None),
     # --- opaque g-buffers
@@ -66,8 +72,11 @@ def main():
                 ext, stage_macro = STAGES[s]
                 path = ROOT / world / f"{name}.{ext}"
                 expected.add(path)
-                lines = [f"#version {version} compatibility", HEADER.rstrip(),
-                         f"#define {world_macro}", f"#define {stage_macro}"]
+                ver, _, ext = version.partition("+")
+                lines = [f"#version {ver} compatibility"]
+                if ext == "img":
+                    lines.append("#extension GL_ARB_shader_image_load_store : enable")
+                lines += [HEADER.rstrip(), f"#define {world_macro}", f"#define {stage_macro}"]
                 lines += [f"#define {v}" for v in variants]
                 lines.append(f'#include "/lib/programs/{src}"')
                 text = "\n".join(lines) + "\n"

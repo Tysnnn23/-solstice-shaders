@@ -418,7 +418,7 @@ class Renderer:
             aspectRatio=W / H, near=0.05, far=far, rainStrength=sc.get("rain", 0.0), wetness=sc.get("rain", 0.0),
             thunderStrength=sc.get("thunder", 0.0), eyeAltitude=cam[1], blindness=0, darknessFactor=0, nightVision=0,
             screenBrightness=1.0, worldTime=wt, worldDay=0, moonPhase=sc.get("moonPhase", 0), frameCounter=frame,
-            isEyeInWater=sc.get("eyeInWater", 0), heldItemId=-1, heldItemId2=-1, heldBlockLightValue=sc.get("held", 0),
+            isEyeInWater=sc.get("eyeInWater", 0), heldItemId=sc.get("heldId", -1), heldItemId2=-1, heldBlockLightValue=sc.get("held", 0),
             heldBlockLightValue2=0, renderStage=0, eyeBrightness=(bl * 16, sl * 16), eyeBrightnessSmooth=(bl * 16, sl * 16),
             fogColor=fog, skyColor=(0.5, 0.7, 1.0), entityColor=(0, 0, 0, 0), entityId=-1, blockEntityId=-1,
             lightningBoltPosition=(0, 0, 0, 0), temperature=0.8, rainfall=0.4, humiditySmooth=0.4, biome_precipitation=1)
@@ -645,6 +645,7 @@ SCENES = {
     "sunset":      dict(world="overworld", cam=(-10, 70, 44), target=(-40, 68, 30), time=12300),
     "night":       dict(world="overworld", cam=(-8, 72, 40), target=(10, 64, 10), time=18000),
     "cave":        dict(world="overworld", cam=(25, 60.6, -3), target=(32, 59.5, -8), time=6000),
+    "cave_hand":   dict(world="overworld", cam=(25, 60.6, -3), target=(32, 59.5, -8), time=6000, held=14, heldId=42),
     "rain_lake":   dict(world="overworld", cam=(-10, 68, 36), target=(5, 61, 18), time=6000, rain=1.0),
     "lake_house":  dict(world="overworld", cam=(4, 66, 32), target=(14, 65, 22), time=4000),
     "nether":      dict(world="nether", cam=(-20, 44, -20), target=(10, 34, 10), time=6000, fogColor=(0.33, 0.04, 0.03)),

@@ -43,3 +43,5 @@ Techniques publiques, réimplémentées pour Solstice :
 - **Netteté adaptative** — inspirée de *Contrast Adaptive Sharpening* (AMD FidelityFX, T. Lottes), réimplémentation simplifiée.
 - **Effet Purkinje** — réponse des bâtonnets (vision scotopique), approximation empirique en sRGB linéaire.
 - **Harmoniques sphériques pour l'irradiance** — R. Ramamoorthi, P. Hanrahan, *An Efficient Representation for Irradiance Environment Maps* (2001).
+- **Lumières colorées par propagation (floodfill)** — principe des « light propagation volumes » (A. Kaplanyan, *Cascaded Light Propagation Volumes*, Crytek 2009), ici en version simple : diffusion voisin à voisin dans une grille de voxels, sur le modèle de la propagation de lumière de Minecraft. La voxelisation dans le passage d'ombre est une technique courante des packs Iris ; implémentation écrite pour Solstice.
+- **Températures de couleur des sources** — valeurs usuelles de photographie (bougie ~1800 K, ampoule à incandescence ~2700 K, lumière du jour ~6500 K) converties avec l'approximation de Planck ci-dessus.

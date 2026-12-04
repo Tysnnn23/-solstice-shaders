@@ -314,6 +314,7 @@ def build_mesh(w):
         name, tiles, ent, kind = BLOCKS[bid]
         wx, wy, wz = i + w.origin[0], j + w.origin[1], k + w.origin[2]
         tint = TINTS.get(name, (1, 1, 1))
+        emit = LIGHT_EMIT.get(name, 0)  # at_midBlock.w
         out = trans_v if kind == "translucent" else opaque_v
         if kind == "cross" or kind == "emitter_partial":
             # Cross / small box rendered as two diagonal quads (cross) or a thin box (torches)
@@ -333,7 +334,7 @@ def build_mesh(w):
                         for c, t in zip(qq, uv):
                             out.extend([wx + c[0], wy + c[1], wz + c[2], t[0], t[1], lm[0], lm[1], *tint, 1.0,
                                         *n, ent, 0, 0, 0, 1, 0, 0, 1, (tiles[1] % 16 + 0.5) / 16, (tiles[1] // 16 + 0.5) / 16,
-                                        (0.5 - c[0]) * 64, (0.5 - c[1]) * 64, (0.5 - c[2]) * 64, 0])
+                                        (0.5 - c[0]) * 64, (0.5 - c[1]) * 64, (0.5 - c[2]) * 64, emit])
                 continue
             # thin box: 4/16 wide, 10/16 tall (torch) or 8/16 (lantern)
             hw = 0.125 if name == "torch" else 0.22
@@ -346,7 +347,7 @@ def build_mesh(w):
                     pz = 0.5 + (c[2] - 0.5) * hw * 2
                     out.extend([wx + px, wy + py, wz + pz, t[0], t[1], lm[0], lm[1], 1, 1, 1, 1.0,
                                 *n, ent, 0, 0, 0, *tan, 1, (tile % 16 + 0.5) / 16, (tile // 16 + 0.5) / 16,
-                                (0.5 - px) * 64, (0.5 - py) * 64, (0.5 - pz) * 64, 0])
+                                (0.5 - px) * 64, (0.5 - py) * 64, (0.5 - pz) * 64, emit])
             continue
         for (n, corners, tan) in FACES:
             ni, nj, nk = i + n[0], j + n[1], k + n[2]
@@ -391,5 +392,5 @@ def build_mesh(w):
                 py = c[1] - (drop if c[1] == 1 else 0)
                 out.extend([wx + c[0], wy + py, wz + c[2], t[0], t[1], lm[0], lm[1], *face_tint, ao,
                             *n, ent, 0, 0, 0, *tan, 1, (tile % 16 + 0.5) / 16, (tile // 16 + 0.5) / 16,
-                            (0.5 - c[0]) * 64, (0.5 - c[1]) * 64, (0.5 - c[2]) * 64, 0])
+                            (0.5 - c[0]) * 64, (0.5 - c[1]) * 64, (0.5 - c[2]) * 64, emit])
     return np.array(opaque_v, np.float32).reshape(-1, STRIDE), np.array(trans_v, np.float32).reshape(-1, STRIDE), (skyl, blk)

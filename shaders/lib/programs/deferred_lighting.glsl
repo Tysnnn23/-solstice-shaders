@@ -39,6 +39,7 @@ void main() {
 #ifdef FSH
 #include "/lib/lighting/brdf.glsl"
 #include "/lib/lighting/lighting.glsl"
+#include "/lib/lighting/blocklight.glsl"
 #if defined SHADOWS && !defined WORLD_NETHER
 #define USE_SHADOWS
 #include "/lib/lighting/shadow_space.glsl"
@@ -162,8 +163,13 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao) {
     }
     // Ambient sky light, occluded by the skylight lightmap and AO.
     diffuse += skyIrradiance(n) * skylightFalloff(g.lightmap.y) * aoColor;
-    // Block light (single warm color until phase 4).
-    vec3 blockLight = blackbody(float(BLOCKLIGHT_TEMP)) * BLOCKLIGHT_INTENSITY * blocklightFalloff(g.lightmap.x) * aoColor;
+    // Block light: vanilla intensity, floodfill color and direction, flame flicker,
+    // plus the light held in hand.
+    vec3 blockLight = blockLighting(g.lightmap.x, playerPos, g.flatNormal, n);
+#ifdef HAND_LIGHT
+    blockLight += handLighting(playerPos, n);
+#endif
+    blockLight *= aoColor;
     diffuse += blockLight;
     diffuse += minimumLight() * aoColor;
 
