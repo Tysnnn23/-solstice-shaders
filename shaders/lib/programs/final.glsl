@@ -5,6 +5,7 @@
 #include "/lib/common/buffers.glsl"
 #include "/lib/common/color.glsl"
 #include "/lib/common/noise.glsl"
+#include "/lib/common/space.glsl"
 #include "/lib/post/tonemap.glsl"
 
 uniform sampler2D colortex3;
@@ -33,6 +34,28 @@ void main() {
 
 #ifdef FSH
 uniform sampler2D colortex0;
+uniform sampler2D depthtex0;
+
+#if defined HEAT_HAZE && defined WORLD_NETHER
+#define USE_HEAT_HAZE
+// Shimmer of hot air (Nether): screen-space offset in pixels from rising noise. It grows
+// with the amount of air crossed, most of it near the lava ocean. Applied after TAA so the
+// history never smears it.
+vec2 heatHazeOffset(vec2 fragCoord) {
+    float depth = texelFetch(depthtex0, ivec2(fragCoord), 0).r;
+    if (isHand(depth)) return vec2(0.0);
+    vec2 uv = fragCoord / viewSize;
+    vec3 playerPos = viewToPlayer(screenToView(uv, depth));
+    float dist = depth >= 1.0 ? far : length(playerPos);
+    float lowY = min(cameraPosition.y, cameraPosition.y + playerPos.y * min(1.0, far / max(dist, 1e-3)));
+    float heat = saturate(dist / 40.0) * (0.3 + 0.7 * exp(-max(lowY - 31.0, 0.0) / 12.0));
+    if (isEyeInWater == 2) heat = 2.0;
+    vec2 p = vec2(uv.x * aspectRatio, uv.y) * 11.0 + vec2(0.0, -frameTimeCounter * 0.8);
+    vec2 n = vec2(valueNoise2(p), valueNoise2(p + 17.3)) - 0.5
+           + 0.5 * (vec2(valueNoise2(p * 2.3 + 5.0), valueNoise2(p * 2.3 + 9.1)) - 0.5);
+    return n * heat * HEAT_HAZE_STRENGTH * 0.0022 * viewHeight;
+}
+#endif
 
 in vec2 texcoord;
 flat in float exposure;
@@ -42,7 +65,13 @@ layout(location = 0) out vec4 outColor;
 
 void main() {
     ivec2 px = ivec2(gl_FragCoord.xy);
+#ifdef USE_HEAT_HAZE
+    vec2 haze = heatHazeOffset(gl_FragCoord.xy);
+    px = clamp(px + ivec2(round(haze)), ivec2(0), ivec2(viewSize) - 1);
+    vec3 color = textureLod(colortex0, (gl_FragCoord.xy + haze) / viewSize, 0.0).rgb;
+#else
     vec3 color = texelFetch(colortex0, px, 0).rgb;
+#endif
 #ifdef TAA
     // Contrast-adaptive sharpening to recover the detail TAA blurs away.
     if (TAA_SHARPNESS > 0.0) {

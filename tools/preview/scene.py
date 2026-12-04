@@ -108,6 +108,7 @@ class World:
     def __init__(self, sx=96, sy=64, sz=96, y0=40):
         self.sx, self.sy, self.sz, self.y0 = sx, sy, sz, y0
         self.b = np.zeros((sx, sy, sz), np.uint8)
+        self.has_sky = True  # vanilla: the Nether and the End have no skylight
         # world coordinate of voxel (0,0,0)
         self.origin = np.array([-sx // 2, y0, -sz // 2])
 
@@ -201,6 +202,7 @@ def overworld():
 
 def nether():
     w = World(sy=64, y0=20)
+    w.has_sky = False
     rng = np.random.default_rng(5)
     for i in range(w.sx):
         for k in range(w.sz):
@@ -227,6 +229,7 @@ def nether():
 
 def end():
     w = World(sy=48, y0=40)
+    w.has_sky = False
     for i in range(w.sx):
         for k in range(w.sz):
             x, z = i + w.origin[0], k + w.origin[2]
@@ -291,7 +294,7 @@ STRIDE = 3 + 2 + 2 + 4 + 3 + 4 + 4 + 2 + 4  # pos uv lm color normal entity tang
 
 
 def build_mesh(w):
-    skyl, blk, opaque = flood_light(w, sky=True)
+    skyl, blk, opaque = flood_light(w, sky=w.has_sky)
     opaque_v = []
     trans_v = []
     sx, sy, sz = w.b.shape

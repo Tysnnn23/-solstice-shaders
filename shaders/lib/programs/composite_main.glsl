@@ -18,6 +18,8 @@ uniform sampler2D colortex4;
 #define SKY_LUT_SAMPLER colortex4
 #include "/lib/atmosphere/atmosphere.glsl"
 #include "/lib/atmosphere/fog.glsl"
+#include "/lib/atmosphere/celestial.glsl"
+#include "/lib/atmosphere/end_sky.glsl"
 
 #ifdef VSH
 flat out vec3 lightDir;
@@ -71,6 +73,9 @@ const float CLOUD_PASS_SCALE = 0.5;
 
 // Sky seen in a reflection: atmosphere + flat clouds (cheap stand-in for the volumetric ones).
 vec3 reflectedSky(vec3 r) {
+#ifdef WORLD_END
+    return endSky(r);
+#endif
     vec3 sky = sampleSkyView(r);
 #ifdef USE_CLOUDS
     vec3 ambient = skyIrradiance(vec3(0.0, 1.0, 0.0));
@@ -80,7 +85,8 @@ vec3 reflectedSky(vec3 r) {
 #endif
     return sky;
 }
-#if defined VOLUMETRIC_LIGHT && !defined WORLD_NETHER
+// The volumetric pass needs the shadow map, except in the Nether (no sun).
+#if defined VOLUMETRIC_LIGHT && (defined SHADOWS || defined WORLD_NETHER)
 #define USE_VL
 #endif
 
@@ -101,7 +107,7 @@ vec3 screenGodrays(vec2 uv, vec3 dir) {
     }
     rays /= float(samples);
     float mu = dot(dir, lightDir);
-    float eyeSky = saturate(float(eyeBrightnessSmooth.y) / 240.0);
+    float eyeSky = eyeSkyLight();
     return lightColor * PI * rays * pow(saturate(mu), 8.0) * 0.04 * VL_DENSITY * eyeSky * (1.0 + 3.0 * wetness);
 }
 #endif
@@ -224,7 +230,7 @@ vec3 opaqueReflections(vec3 color, ivec2 px, vec3 viewPos, vec3 playerPos, vec3 
 
 // Camera inside water: absorption + scattering between the eye and the scene.
 vec3 underwaterFog(vec3 color, float dist, vec3 dir) {
-    float eyeSky = saturate(float(eyeBrightnessSmooth.y) / 240.0);
+    float eyeSky = eyeSkyLight();
     float eyeBlock = saturate(float(eyeBrightnessSmooth.x) / 240.0);
     vec3 ambient = waterAmbient(eyeSky, eyeBlock);
     vec3 sun = lightColor * eyeSky * eyeSky;
@@ -299,7 +305,11 @@ void main() {
         color = mix(color, snow, 1.0 - exp(-dist * 1.2));
     } else {
 #ifdef USE_VL
+  #ifdef WORLD_NETHER
+        float vlStart = far;
+  #else
         float vlStart = shadowDistance * 0.95;
+  #endif
         vec4 vl = upsampleBilateral(colortex5, gl_FragCoord.xy, depth0 >= 1.0 ? 1e4 : linearDepth(depth0), 0.5);
         color = color * vl.a + vl.rgb;
 #else

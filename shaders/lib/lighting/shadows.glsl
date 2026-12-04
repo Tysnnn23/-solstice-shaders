@@ -15,8 +15,12 @@ uniform sampler2DShadow shadowtex1HW;
 #endif
 
 // Tangent of the apparent sun radius used for penumbrae. The real sun is ~0.0047;
-// slightly wider reads better at Minecraft scales.
+// slightly wider reads better at Minecraft scales. The End light is diffuse: wide penumbrae.
+#ifdef WORLD_END
+const float SUN_PENUMBRA = 0.05;
+#else
 const float SUN_PENUMBRA = 0.018;
+#endif
 
 // Bilinear depth comparison (1 = lit).
 float compareOpaque(vec3 c) {

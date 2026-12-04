@@ -1,0 +1,76 @@
+// Participating media of the Nether and the End (extinction per block), shared by the
+// volumetric pass (composite_vl.glsl) and the analytic fallback (fog.glsl).
+// Requires: settings, uniforms, math, noise, color.
+#ifndef SOLSTICE_DIMENSION_FOG
+#define SOLSTICE_DIMENSION_FOG
+
+// ------------------------------------------------------------------ Nether
+#ifdef WORLD_NETHER
+const float NETHER_LAVA_LEVEL = 31.0;  // vanilla lava ocean surface
+
+// Hue of the haze: vanilla fogColor already follows the Nether biome (red wastes,
+// crimson forest, teal warped forest, blue soul sand valley, grey basalt deltas) and is
+// smoothed between biomes. Max channel normalized to 1.
+vec3 netherFogTint() {
+    vec3 c = srgbToLinear(fogColor);
+    return c / max(maxOf(c), 1e-3);
+}
+
+// Thin haze everywhere, a thick layer hugging the lava ocean, drifting smoke.
+float netherFogDensity(vec3 worldPos) {
+    float h = worldPos.y - NETHER_LAVA_LEVEL;
+    float d = 0.0022 + 0.022 * exp(-max(h, 0.0) / 5.0);
+  #ifdef NETHER_SMOKE
+    // Hot air rises: the noise scrolls upwards and drifts slowly.
+    vec3 p = worldPos * vec3(0.03, 0.045, 0.03) + vec3(frameTimeCounter * 0.012, -frameTimeCounter * 0.035, 0.0);
+    float n = valueNoise3(p) * 0.65 + valueNoise3(p * 2.7 + 5.1) * 0.35;
+    d *= 0.25 + 1.5 * smoothstep(0.25, 0.75, n);
+  #endif
+    return d * NETHER_FOG_DENSITY;
+}
+
+// Light of the lava ocean scattered back by the haze above it (radiance, isotropic).
+// Blackbody ~1700 K (the coolest the approximation allows), pushed towards red.
+// Artistic choice: the glow fades where the haze is cold (soul sand valley, warped
+// forest), so those biomes keep their own color instead of turning brown.
+vec3 netherLavaGlow(float worldY) {
+    vec3 lava = blackbody(1700.0) * vec3(1.0, 0.75, 0.55);
+    float warmth = mix(0.3, 1.0, saturate(netherFogTint().r * 1.4 - 0.2));
+    return lava * (NETHER_LAVA_GLOW * 0.022 * warmth) * exp(-max(worldY - NETHER_LAVA_LEVEL, 0.0) / 12.0);
+}
+#endif
+
+// ------------------------------------------------------------------ End
+#ifdef WORLD_END
+// Scattering albedo of the End haze: violet.
+const vec3 END_FOG_TINT = vec3(0.62, 0.46, 1.0);
+const vec3 END_FLASH_COLOR = vec3(0.72, 0.42, 1.0);
+
+// Layers of violet haze: a thick one in the void under the islands, thinner ones above,
+// their altitude wavering with position.
+float endFogDensity(vec3 worldPos) {
+    vec2 w = vec2(valueNoise2(worldPos.xz * 0.011), valueNoise2(worldPos.xz * 0.031 + 7.3)) - 0.5;
+    float y = worldPos.y + w.x * 16.0 + w.y * 5.0;
+    float layers = 0.010 * exp(-sqr((y - 36.0) / 14.0))
+                 + 0.004 * exp(-sqr((y - 86.0) / 6.0))
+                 + 0.002 * exp(-sqr((y - 130.0) / 10.0));
+    // Wisps: the layers are torn by slow 3D noise.
+    vec3 q = worldPos * vec3(0.022, 0.06, 0.022) + vec3(frameTimeCounter * 0.004, 0.0, 0.0);
+    layers *= 0.2 + 1.6 * smoothstep(0.3, 0.75, valueNoise3(q) * 0.7 + valueNoise3(q * 2.9 + 3.3) * 0.3);
+    return (0.0003 + layers) * END_FOG_DENSITY;
+}
+
+// Current End flash (vanilla 1.21.9+, exposed by Iris): intensity 0-1 and world direction.
+float endFlash() {
+  #ifdef END_FLASH
+    return dot(endFlashPosition, endFlashPosition) > 1.0 ? saturate(endFlashIntensity) : 0.0;
+  #else
+    return 0.0;
+  #endif
+}
+vec3 endFlashDir() {
+    return normalize(mat3(gbufferModelViewInverse) * endFlashPosition + vec3(0.0, 1e-4, 0.0));
+}
+#endif
+
+#endif

@@ -20,7 +20,7 @@ uniform sampler2D colortex4;
 // Manual exposure: sky- and block-light based estimate (used when AUTO_EXPOSURE is off,
 // and as a sanity anchor for the automatic one).
 float manualExposure() {
-    float eyeSky = saturate(float(eyeBrightnessSmooth.y) / 240.0);
+    float eyeSky = eyeSkyLight();
     vec3 skyUp = skyConstant(SKYC_SH0) + skyConstant(SKYC_SH2);
     float outdoor = luminance(skyConstant(SKYC_LIGHT)) + luminance(skyUp);
     float eyeBlock = saturate(float(eyeBrightnessSmooth.x) / 240.0);

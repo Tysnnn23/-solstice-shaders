@@ -2,6 +2,16 @@
 
 Format : une section par version, la plus récente en haut.
 
+## [0.7.0] — Phase 7 : Nether et End
+- Nether : brume volumétrique teintée selon le biome (rouge, sarcelle dans la vallée des âmes...), couche épaisse au-dessus de l'océan de lave, fumée qui monte lentement, lueur orange de la lave renvoyée par la brume.
+- Halos : les torches, la lave, la pierre lumineuse et les portails éclairent la brume autour d'eux (avec les lumières colorées, Haute et Ultra).
+- Air chaud : légère ondulation de l'image dans le Nether, plus forte près de la lave, appliquée après le TAA (pas de traînées).
+- End : ciel noir étoilé avec une bande de nébuleuse violette et bleue, nappes de brume violette en couches (au-dessus et sous les îles), lumière froide et diffuse aux ombres larges, rayons de lumière dans la brume.
+- Flashs de l'End (nouveauté vanilla, transmise par Iris) : halo dans le ciel, brume et îles éclairées un instant.
+- Correction importante : le Nether et l'End n'ont pas de lumière du ciel en vanilla ; l'éclairage ambiant ne dépend plus de cette valeur là-bas (la lumière de l'End n'était plus coupée par la protection anti-fuite). Le banc de test reproduit désormais ce comportement.
+- Brouillard analytique de repli identique au volumétrique quand la lumière volumétrique est coupée (profil Performance).
+- Menu : nouvel écran « Nether et End » ; correction de l'écran « Eau » qui affichait les réglages des nuages, curseurs des nuages ajoutés.
+
 ## [0.6.0] — Phase 6 : ciel vivant
 - Nuages volumétriques (cumulus) : carte météo 2D + bruit 3D Perlin-Worley (texture 64³ générée par `tools/gen_noise.py`), bords érodés en « chou-fleur », base plate et sommets arrondis.
 - Lumière des nuages : intégration qui conserve l'énergie, diffusion multiple par octaves (nuages blancs au soleil, gris dessous), liseré argenté à contre-jour, effet « powder » sur les bords, lumière du ciel selon l'altitude dans le nuage, fondu dans l'atmosphère au loin.

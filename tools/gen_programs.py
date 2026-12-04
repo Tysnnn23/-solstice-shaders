@@ -52,7 +52,7 @@ PROGRAMS = {
     "deferred":               ("deferred_ao.glsl", [], "vf", "410", None),
     "deferred1":              ("deferred_lighting.glsl", [], "vf", "410", None),
     # --- composite
-    "composite":              ("composite_vl.glsl", [], "vf", "410", ["world0", "world1"]),
+    "composite":              ("composite_vl.glsl", [], "vf", "410", None),
     "composite1":             ("composite_clouds.glsl", [], "vf", "410", ["world0"]),
     "composite2":             ("composite_main.glsl", [], "vf", "410", None),
     "composite3":             ("composite_taa.glsl", [], "vf", "410", None),

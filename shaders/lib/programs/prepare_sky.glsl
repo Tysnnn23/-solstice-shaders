@@ -5,7 +5,9 @@
 #include "/lib/common/math.glsl"
 #include "/lib/common/buffers.glsl"
 #include "/lib/common/color.glsl"
+#include "/lib/common/noise.glsl"
 #include "/lib/atmosphere/atmosphere.glsl"
+#include "/lib/atmosphere/dimension_fog.glsl"
 
 #ifdef VSH
 flat out vec3 sunDir;
@@ -54,7 +56,8 @@ vec3 dimensionAmbient() {
     // Vanilla fog colour follows the Nether biome (crimson, warped, soul sand...).
     return srgbToLinear(fogColor) * 0.35 + vec3(0.004, 0.002, 0.001);
   #else
-    return vec3(0.010, 0.007, 0.016);
+    // Cold violet ambient; End flashes light the whole island for a moment.
+    return vec3(0.010, 0.007, 0.016) + END_FLASH_COLOR * endFlash() * 0.03;
   #endif
 }
 vec3 dimensionSky(vec3 dir) {

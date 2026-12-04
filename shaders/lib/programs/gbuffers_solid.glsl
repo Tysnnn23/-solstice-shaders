@@ -30,6 +30,7 @@ void main() {
     texcoord = (gl_TextureMatrix[0] * gl_MultiTexCoord0).xy;
     lmcoord = (gl_TextureMatrix[1] * gl_MultiTexCoord1).xy;
     lmcoord = clamp((lmcoord - 1.0 / 32.0) * (16.0 / 15.0), 0.0, 1.0);
+    lmcoord.y = skyLightmap(lmcoord.y);
     vertexColor = gl_Color;
 
     vec3 viewPos = (gl_ModelViewMatrix * gl_Vertex).xyz;

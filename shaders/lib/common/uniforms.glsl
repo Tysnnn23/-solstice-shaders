@@ -45,6 +45,10 @@ uniform float rainfall;
 uniform int biome_precipitation; // precipitation of the player biome: 0 none, 1 rain, 2 snow
 uniform float temperature;
 
+// End flashes (Iris 1.9+ on 1.21.9+): view-space direction (length 100) and intensity 0-1.
+uniform vec3 endFlashPosition;
+uniform float endFlashIntensity;
+
 uniform int worldTime;
 uniform int worldDay;
 uniform int moonPhase;
@@ -58,6 +62,24 @@ uniform int renderStage;
 
 uniform ivec2 eyeBrightness;
 uniform ivec2 eyeBrightnessSmooth;
+
+// The Nether and the End have no skylight: vanilla gives sky light level 0 everywhere.
+// Their ambient light comes from the dimension itself (occluded by AO only), so the
+// sky lightmap is read through these two helpers.
+float skyLightmap(float lm) {
+#if defined WORLD_NETHER || defined WORLD_END
+    return 1.0;
+#else
+    return lm;
+#endif
+}
+float eyeSkyLight() {
+#if defined WORLD_NETHER || defined WORLD_END
+    return 1.0;
+#else
+    return clamp(float(eyeBrightnessSmooth.y) / 240.0, 0.0, 1.0);
+#endif
+}
 
 #define viewSize vec2(viewWidth, viewHeight)
 #define texelSize (1.0 / vec2(viewWidth, viewHeight))

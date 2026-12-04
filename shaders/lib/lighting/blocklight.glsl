@@ -11,20 +11,7 @@
 
 #include "/lib/lighting/emitters.glsl"
 
-#if defined COLORED_LIGHTS && defined IRIS_FEATURE_CUSTOM_IMAGES
-#define USE_FLOOD
-#include "/lib/lighting/voxel.glsl"
-uniform sampler3D floodSamplerA;
-uniform sampler3D floodSamplerB;
-
-// rgb = propagated light color (arbitrary scale), a = part coming from flames.
-vec4 sampleFlood(vec3 voxelPos) {
-    vec3 uv = voxelPos / vec3(VOXEL_SIZE);
-    // shadowcomp wrote floodB on even frames and floodA on odd ones.
-    if ((frameCounter & 1) == 0) return textureLod(floodSamplerB, uv, 0.0);
-    return textureLod(floodSamplerA, uv, 0.0);
-}
-#endif
+#include "/lib/lighting/flood.glsl"
 
 struct BlockLight {
     vec3 color;   // tint with luminance ~1

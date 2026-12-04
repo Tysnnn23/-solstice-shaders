@@ -441,7 +441,9 @@ class Renderer:
             isEyeInWater=sc.get("eyeInWater", 0), heldItemId=sc.get("heldId", -1), heldItemId2=-1, heldBlockLightValue=sc.get("held", 0),
             heldBlockLightValue2=0, renderStage=0, eyeBrightness=(bl * 16, sl * 16), eyeBrightnessSmooth=(bl * 16, sl * 16),
             fogColor=fog, skyColor=(0.5, 0.7, 1.0), entityColor=(0, 0, 0, 0), entityId=-1, blockEntityId=-1,
-            lightningBoltPosition=(0, 0, 0, 0), temperature=0.8, rainfall=0.4, humiditySmooth=0.4, biome_precipitation=1)
+            lightningBoltPosition=(0, 0, 0, 0), endFlashIntensity=sc.get("endFlash", 0.0),
+            endFlashPosition=v3 @ (np.array(sc.get("flashDir", (0.0, 1.0, 0.0))) / np.linalg.norm(sc.get("flashDir", (0.0, 1.0, 0.0)))) * 100,
+            temperature=0.8, rainfall=0.4, humiditySmooth=0.4, biome_precipitation=1)
         self.view, self.proj, self.smv, self.sproj = view, proj, smv, sproj
         # Iris feeds camera-relative vertices: fold the translation into gl_ModelViewMatrix.
         tr = np.eye(4); tr[:3, 3] = -cam
@@ -453,7 +455,7 @@ class Renderer:
         skyl, blk = self.light
         if 0 <= i < w.sx and 0 <= j < w.sy and 0 <= k < w.sz:
             return int(blk[i, j, k]), int(skyl[i, j, k])
-        return 0, 15
+        return 0, 15 if self.world.has_sky else 0
 
     # --- passes
     def fbo_bind(self, attachments, depth=None, size=None):
@@ -677,6 +679,12 @@ SCENES = {
     "lake_house":  dict(world="overworld", cam=(4, 66, 32), target=(14, 65, 22), time=4000),
     "nether":      dict(world="nether", cam=(-20, 44, -20), target=(10, 34, 10), time=6000, fogColor=(0.33, 0.04, 0.03)),
     "end":         dict(world="end", cam=(-30, 70, -30), target=(0, 66, 0), time=6000, fogColor=(0.06, 0.04, 0.08)),
+    "nether_soul": dict(world="nether", cam=(-20, 44, -20), target=(10, 34, 10), time=6000, fogColor=(0.106, 0.278, 0.271)),
+    "nether_glow": dict(world="nether", cam=(-14, 42, 4), target=(-6, 40, -4), time=6000, fogColor=(0.33, 0.04, 0.03)),
+    "nether_lava": dict(world="nether", cam=(-12, 36, 30), target=(5, 30, 15), time=6000, fogColor=(0.33, 0.04, 0.03)),
+    "end_flash":   dict(world="end", cam=(-30, 70, -30), target=(0, 80, 0), time=6000, fogColor=(0.06, 0.04, 0.08),
+                        endFlash=1.0, flashDir=(0.45, 0.55, 0.6)),
+    "end_void":    dict(world="end", cam=(30, 66, 30), target=(75, 40, 75), time=6000, fogColor=(0.06, 0.04, 0.08)),
 }
 WORLD_DIRS = {"overworld": "world0", "nether": "world-1", "end": "world1"}
 WORLD_BUILDERS = {"overworld": S.overworld, "nether": S.nether, "end": S.end}

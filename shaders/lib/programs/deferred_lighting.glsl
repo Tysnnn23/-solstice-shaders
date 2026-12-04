@@ -14,6 +14,8 @@ uniform sampler2D colortex4;
 #define SKY_LUT_SAMPLER colortex4
 #include "/lib/atmosphere/atmosphere.glsl"
 #include "/lib/atmosphere/celestial.glsl"
+#include "/lib/atmosphere/dimension_fog.glsl"
+#include "/lib/atmosphere/end_sky.glsl"
 
 #ifdef VSH
 flat out vec3 sunDir;
@@ -69,7 +71,7 @@ vec3 renderSky(vec3 dir) {
 #if defined WORLD_NETHER
     return sampleSkyLut(dir);
 #elif defined WORLD_END
-    return sampleSkyLut(dir) + starField(dir, vec3(0.0, 1.0, 0.0)) * 0.6;
+    return endSky(dir);
 #endif
     vec3 sky = sampleSkyView(dir);
     float horizonFade = smoothstep(-0.02, 0.02, dir.y);
