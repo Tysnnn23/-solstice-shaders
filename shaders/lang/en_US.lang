@@ -126,3 +126,32 @@ option.AUTO_EXPOSURE=Eye adaptation
 option.AUTO_EXPOSURE.comment=Exposure follows the scene brightness: caves look dark, then the eye slowly adjusts.
 option.EXPOSURE_SPEED=Adaptation speed
 option.EXPOSURE_SPEED.comment=How fast the eye adjusts to light changes.
+screen.WATER=Water & reflections
+option.WATER_WAVES=Waves
+option.WATER_WAVES.comment=Animated waves on the water surface.
+option.WATER_WAVE_HEIGHT=Wave height
+option.WATER_WAVE_SPEED=Wave speed
+option.WATER_OCTAVES=Wave detail
+option.WATER_OCTAVES.comment=Number of wave layers. More = finer ripples, a bit slower.
+option.WATER_REFRACTION=Refraction
+option.WATER_REFRACTION.comment=How much the waves distort what is under the water.
+option.WATER_CLARITY=Water clarity
+option.WATER_CLARITY.comment=Higher = you see deeper before the water turns blue-green.
+option.WATER_BIOME_TINT=Biome water color
+option.WATER_BIOME_TINT.comment=How much the biome water color (swamps...) tints the water.
+option.WATER_CAUSTICS=Caustics
+option.WATER_CAUSTICS.comment=Moving light patterns on the bottom, focused by the waves.
+option.CAUSTICS_STRENGTH=Caustics strength
+option.SSR_MODE=Screen-space reflections
+option.SSR_MODE.comment=Reflections of the world (not only the sky). Off = sky only.
+value.SSR_MODE.0=Off (sky only)
+value.SSR_MODE.1=Water
+value.SSR_MODE.2=Water + shiny blocks
+value.SSR_MODE.3=All smooth surfaces
+option.SSR_STEPS=Reflection quality
+option.SSR_STEPS.comment=Ray steps for reflections. More = fewer holes, slower.
+option.RAIN_PUDDLES=Wet surfaces & puddles
+option.RAIN_PUDDLES.comment=Rain darkens and polishes blocks, puddles form on flat ground.
+option.PUDDLE_AMOUNT=Puddle amount
+option.RAIN_RIPPLES=Rain ripples
+option.RAIN_RIPPLES.comment=Drops make rings on water and puddles.

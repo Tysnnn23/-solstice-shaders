@@ -106,8 +106,8 @@ void main() {
     vec3 tSun  = transmittanceToSpace(ro, sunDir, mieMul, 16);
     vec3 tMoon = transmittanceToSpace(ro, moonDir, mieMul, 16);
     // Stored divided by pi, like every irradiance in Solstice (Lambert = albedo * E).
-    vec3 sunAtPlayer  = sunI * tSun * weatherDim() * (1.0 - 0.35 * rainStrength) * RCP_PI;
-    vec3 moonAtPlayer = moonI * tMoon * weatherDim() * (1.0 - 0.35 * rainStrength) * RCP_PI;
+    vec3 sunAtPlayer  = sunI * tSun * weatherDim() * (1.0 - 0.7 * rainStrength) * RCP_PI;
+    vec3 moonAtPlayer = moonI * tMoon * weatherDim() * (1.0 - 0.7 * rainStrength) * RCP_PI;
 
     if (px.x == SKYC_SUN) {
         result = sunAtPlayer;

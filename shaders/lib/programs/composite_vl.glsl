@@ -7,6 +7,7 @@
 #include "/lib/common/math.glsl"
 #include "/lib/common/buffers.glsl"
 #include "/lib/common/noise.glsl"
+#include "/lib/common/color.glsl"
 #include "/lib/common/space.glsl"
 
 uniform sampler2D colortex4;

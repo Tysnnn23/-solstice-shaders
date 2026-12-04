@@ -65,6 +65,7 @@ void main() {
 #include "/lib/lighting/brdf.glsl"
 #include "/lib/lighting/lighting.glsl"
 #include "/lib/lighting/blocklight.glsl"
+#include "/lib/water/waves.glsl"
 
 uniform sampler2D gtexture;
 
@@ -149,9 +150,15 @@ void main() {
 
     vec3 forward = vec3(0.0);
     float alpha = albedo.a;
+    vec3 flatN = n;
     if (id == MAT_WATER) {
         // Water is fully shaded in composite (refraction, absorption, reflections).
         alpha = 0.0;
+        if (abs(n.y) > 0.5) {
+            float exposed = linearStep(0.87, 0.97, lmcoord.y);
+            vec3 wn = waterNormal(playerPos + cameraPosition, length(playerPos), exposed);
+            n = n.y > 0.0 ? wn : -wn;
+        }
     } else {
         vec3 diffuse = lightColor * saturate(dot(n, lightDir)) + ambientAndBlock(n, lmcoord);
         forward = c * diffuse;
@@ -167,7 +174,7 @@ void main() {
         pack2x8(albedo.r, albedo.g),
         pack2x8(albedo.b, float(id) / 255.0),
         pack2x8(lmcoord),
-        pack2x8(albedo.a, encodeNormalByte(n))
+        pack2x8(albedo.a, encodeNormalByte(flatN))
     );
     outGbufferB = vec4(encodeNormal(n), pack2x8(smoothness, 0.04), pack2x8(0.0, 0.0));
   #else

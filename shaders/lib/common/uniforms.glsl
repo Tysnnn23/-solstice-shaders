@@ -41,6 +41,7 @@ uniform float darknessFactor;
 uniform float nightVision;
 uniform float screenBrightness;
 uniform float rainfall;
+uniform int biome_precipitation; // precipitation of the player biome: 0 none, 1 rain, 2 snow
 uniform float temperature;
 
 uniform int worldTime;

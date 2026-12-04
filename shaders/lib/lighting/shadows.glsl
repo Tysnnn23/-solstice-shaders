@@ -1,8 +1,10 @@
 // Shadow map lookups: PCF or PCSS (contact-hardening), colored shadows through
 // glass and water, and the blocker distance used for subsurface scattering.
-// Requires: uniforms.glsl, math.glsl, shadow_space.glsl.
+// Requires: uniforms.glsl, math.glsl, color.glsl, shadow_space.glsl.
 #ifndef SOLSTICE_SHADOWS
 #define SOLSTICE_SHADOWS
+
+#include "/lib/water/water_optics.glsl"
 
 uniform sampler2D shadowtex0;
 uniform sampler2D shadowtex1;
@@ -15,7 +17,6 @@ uniform sampler2DShadow shadowtex1HW;
 // Tangent of the apparent sun radius used for penumbrae. The real sun is ~0.0047;
 // slightly wider reads better at Minecraft scales.
 const float SUN_PENUMBRA = 0.018;
-const vec3 WATER_SHADOW_ABSORB = vec3(0.30, 0.075, 0.05); // per block
 
 // Bilinear depth comparison (1 = lit).
 float compareOpaque(vec3 c) {
@@ -57,12 +58,13 @@ vec2 vogelDisk(int i, int n, float phi) {
 struct ShadowSample {
     vec3 light;       // colored visibility of the light source
     float thickness;  // blocks of opaque matter between the light and the receiver (for SSS)
+    float waterDepth; // blocks of water crossed by the light (< 0: none), for caustics
 };
 
 // playerPos: receiver in player space, n: geometric normal (world), NoL: dot(n, light),
 // dither: per-pixel noise in [0,1).
 ShadowSample sampleShadows(vec3 playerPos, vec3 n, float NoL, float dither) {
-    ShadowSample result = ShadowSample(vec3(1.0), 0.0);
+    ShadowSample result = ShadowSample(vec3(1.0), 0.0, -1.0);
 
     vec3 shadowView = transformPoint(shadowModelView, playerPos);
     vec3 clip0 = projectOrtho(shadowProjection, shadowView);
@@ -149,13 +151,23 @@ ShadowSample sampleShadows(vec3 playerPos, vec3 n, float NoL, float dither) {
             // Water: Beer-Lambert absorption over the depth below the surface.
             float surface = textureLod(shadowtex0, coord.xy, 0.0).r;
             float depthBelow = shadowDepthToBlocks(max(coord.z - surface, 0.0));
-            transmit = exp(-WATER_SHADOW_ABSORB * depthBelow);
+            transmit = exp(-waterExtinction() * depthBelow);
+            result.waterDepth = depthBelow;
         }
         light += translucentShadowed * transmit;
     }
 #endif
     result.light = mix(light, vec3(1.0), fade);
     return result;
+}
+
+// Single bilinear lookup of the opaque shadow (water surfaces, cheap passes). 1 = lit.
+float shadowSimple(vec3 playerPos) {
+    vec3 clip = projectOrtho(shadowProjection, transformPoint(shadowModelView, playerPos));
+    if (max(abs(clip.x), abs(clip.y)) >= 1.0) return 1.0;
+    vec3 coord = distortShadowClip(clip) * 0.5 + 0.5;
+    coord.z -= 1e-4;
+    return compareOpaque(coord);
 }
 
 #endif

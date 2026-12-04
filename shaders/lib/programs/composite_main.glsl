@@ -1,4 +1,7 @@
-// Main composite: translucent surfaces over the lit opaque scene, then fog.
+// Main composite: water (refraction, absorption, scattering, reflections), glass,
+// screen-space reflections of smooth opaque surfaces, forward translucents, then the
+// medium between the camera and the scene (volumetric light + fog, or water / lava /
+// powder snow when the camera is inside them).
 // Output: colortex0.
 #include "/lib/settings.glsl"
 #include "/lib/common/uniforms.glsl"
@@ -30,6 +33,15 @@ void main() {
 #ifdef FSH
 #include "/lib/lighting/brdf.glsl"
 #include "/lib/lighting/lighting.glsl"
+#include "/lib/water/water_optics.glsl"
+#include "/lib/water/waves.glsl"
+#include "/lib/lighting/wetness.glsl"
+#include "/lib/lighting/ssr.glsl"
+#if defined SHADOWS && !defined WORLD_NETHER
+#define USE_SHADOWS
+#include "/lib/lighting/shadow_space.glsl"
+#include "/lib/lighting/shadows.glsl"
+#endif
 
 uniform sampler2D colortex0;
 uniform sampler2D colortex1;
@@ -92,6 +104,134 @@ vec3 screenGodrays(vec2 uv, vec3 dir) {
 }
 #endif
 
+// Fog over a reflected segment (the camera-to-surface part is fogged later).
+vec3 fogReflection(vec3 hitColor, vec3 hitScreen, vec3 surfacePlayer, vec3 r) {
+    vec3 hitPlayer = viewToPlayer(screenToView(hitScreen.xy, hitScreen.z));
+    float seg = distance(hitPlayer, surfacePlayer);
+    return applyAtmosphericFog(hitColor, r * seg, false, 0.0);
+}
+
+float sunVisibility(vec3 playerPos, float skyLight) {
+#ifdef USE_SHADOWS
+    return shadowSimple(playerPos) * linearStep(0.0, 0.25, skyLight);
+#else
+    return linearStep(0.6, 0.95, skyLight);
+#endif
+}
+
+// Light available inside a water body (radiance of the environment, /pi convention).
+vec3 waterAmbient(float skyLight, float blockLight) {
+    return skyIrradiance(vec3(0.0, 1.0, 0.0)) * skylightFalloff(skyLight)
+         + blackbody(float(BLOCKLIGHT_TEMP)) * BLOCKLIGHT_INTENSITY * blocklightFalloff(blockLight) * 0.5
+         + minimumLight();
+}
+
+vec3 shadeWater(GBuffer g, ivec2 px, vec2 uv, float depth0, vec3 viewPos0, vec3 playerPos0, vec3 dir, float dither) {
+    bool fromBelow = isEyeInWater == 1;
+    vec3 n = g.normal;
+    vec3 v = -dir;
+    float dist0 = length(viewPos0);
+    vec3 tint = waterScatterTint(g.albedo);
+    float sunVis = sunVisibility(playerPos0, g.lightmap.y);
+    vec3 ambient = waterAmbient(g.lightmap.y, g.lightmap.x);
+    vec3 sun = lightColor * sunVis;
+
+    // --- refraction: shift the lookup by the wave tilt, scaled by the depth behind it.
+    float depth1 = texelFetch(depthtex1, px, 0).r;
+    float waterDepth = depth1 >= 1.0 ? 64.0 : distance(viewPos0, screenToView(uv, depth1));
+    vec3 tiltView = mat3(gbufferModelView) * (n - g.flatNormal);
+    vec2 offsetView = tiltView.xy * min(waterDepth, 6.0) * 0.3 * WATER_REFRACTION;
+    vec2 refrUv = uv + offsetView / max(-viewPos0.z, 0.5) * vec2(gbufferProjection[0][0], gbufferProjection[1][1]) * 0.5;
+    refrUv = clamp(refrUv, vec2(0.0), vec2(1.0) - 1.0 / viewSize);
+    float depthR = texelFetch(depthtex1, ivec2(refrUv * viewSize), 0).r;
+    if (depthR <= depth0) { refrUv = uv; depthR = depth1; }  // would sample something in front
+    vec3 behind = textureLod(colortex0, refrUv, 0.0).rgb;
+
+    vec3 body;
+    if (!fromBelow) {
+        float d = depthR >= 1.0 ? 64.0 : distance(viewPos0, screenToView(refrUv, depthR));
+        body = behind * waterTransmittance(d) + waterInscatter(d, ambient, sun, 0.35, tint);
+    } else {
+        body = behind;  // air above; the water between the eye and the surface is fogged later
+    }
+
+    // --- reflection
+    float NoV = abs(dot(n, v));
+    vec3 F;
+    vec3 refl;
+    if (!fromBelow) {
+        F = fresnelSchlick(NoV, vec3(0.02));
+        vec3 r = reflect(-v, n);
+        r.y = abs(r.y);  // steep waves must not reflect the water itself
+        refl = sampleSkyView(r) * skylightFalloff(g.lightmap.y);
+#if SSR_MODE >= 1
+        vec3 hit;
+        vec4 ssr = traceScreenSpace(viewPos0, mat3(gbufferModelView) * r, dither, depthtex1, colortex0, hit);
+        if (ssr.a > 0.0) refl = mix(refl, fogReflection(ssr.rgb, hit, playerPos0, r), ssr.a);
+#endif
+    } else {
+        // Water -> air: total internal reflection outside Snell's window.
+        float sinT2 = 1.33 * 1.33 * (1.0 - NoV * NoV);
+        F = sinT2 >= 1.0 ? vec3(1.0) : fresnelSchlick(sqrt(1.0 - sinT2), vec3(0.02));
+        // Mirror of the deep water below (darker than the lit surface layer).
+        refl = waterInscatter(64.0, ambient, sun, 0.35, tint) * 0.45;
+    }
+    vec3 color = mix(body, refl, F);
+    // Sun / moon glint.
+    if (!fromBelow) color += sun * specularGGX(n, v, lightDir, 0.02, vec3(0.02));
+    return color;
+}
+
+// Screen-space reflections of smooth opaque surfaces (their sky reflection share was
+// left out by deferred lighting, see ssrCoverage).
+vec3 opaqueReflections(vec3 color, ivec2 px, vec3 viewPos, vec3 playerPos, vec3 dir, float dither) {
+#if SSR_MODE >= 2
+    GBuffer g = decodeGBuffer(texelFetch(colortex1, px, 0), texelFetch(colortex2, px, 0));
+    if (g.id == 0 || g.id == MAT_UNLIT || g.id == MAT_HAND) return color;
+    vec3 worldPos = playerPos + cameraPosition;
+    Wetness wet = surfaceWetness(worldPos, g.flatNormal, g.lightmap.y, g.id);
+    applyWetness(wet, g.porosity, g.albedo, g.smoothness);
+    vec3 n = wetSurfaceNormal(wet, g.normal, g.flatNormal, worldPos);
+    float roughness = roughnessFromSmoothness(g.smoothness);
+    bool metal = isMetal(g.f0);
+    float share = ssrCoverage(roughness, metal, g.id, wet.puddle);
+    if (share <= 0.0) return color;
+
+    vec3 v = -dir;
+    vec3 f0 = materialF0(g.f0, g.albedo);
+    float NoV = max(dot(n, v), 1e-4);
+    vec2 envBrdf = envBrdfApprox(NoV, roughness);
+    vec3 specAlbedo = f0 * envBrdf.x + envBrdf.y;
+
+    vec3 r = reflect(-v, n);
+    // Glossy surfaces: jitter the ray inside the lobe, TAA averages the samples.
+    vec2 xi = vec2(dither, ign(gl_FragCoord.xy + 17.0 + float(frameCounter & 63) * 3.1));
+    vec3 jitter = vec3(cos(xi.x * TAU), sin(xi.x * TAU), 0.0) * sqrt(xi.y);
+    r = normalize(r + (jitter.x * normalize(cross(r, vec3(0.0, 1.0, 0.1))) + jitter.y * normalize(cross(r, vec3(1.0, 0.0, 0.0)))) * roughness * 1.5);
+    if (dot(r, g.flatNormal) < 0.0) r = reflect(r, g.flatNormal);
+
+    vec3 refl = mix(sampleSkyView(r), skyIrradiance(r), sqrt(roughness)) * skylightFalloff(g.lightmap.y) * g.ao;
+    vec3 hit;
+    vec4 ssr = traceScreenSpace(viewPos, mat3(gbufferModelView) * r, dither, depthtex1, colortex0, hit);
+    if (ssr.a > 0.0) refl = mix(refl, fogReflection(ssr.rgb, hit, playerPos, r), ssr.a);
+    return color + refl * specAlbedo * share;
+#else
+    return color;
+#endif
+}
+
+// Camera inside water: absorption + scattering between the eye and the scene.
+vec3 underwaterFog(vec3 color, float dist, vec3 dir) {
+    float eyeSky = saturate(float(eyeBrightnessSmooth.y) / 240.0);
+    float eyeBlock = saturate(float(eyeBrightnessSmooth.x) / 240.0);
+    vec3 ambient = waterAmbient(eyeSky, eyeBlock);
+    vec3 sun = lightColor * eyeSky * eyeSky;
+    // Forward scattering makes the water glow towards the sun.
+    float phase = min(hgPhase(dot(dir, lightDir), 0.6) * 4.0 * PI, 6.0);
+    vec3 tint = waterScatterTint(srgbToLinear(fogColor));
+    return color * waterTransmittance(dist) + waterInscatter(dist, ambient, sun, 0.25 * phase, tint);
+}
+
 void main() {
     ivec2 px = ivec2(gl_FragCoord.xy);
     vec2 uv = gl_FragCoord.xy / viewSize;
@@ -100,6 +240,7 @@ void main() {
     vec3 viewPos0 = screenToView(uv, depth0);
     vec3 playerPos0 = viewToPlayer(viewPos0);
     vec3 dir = normalize(playerPos0);
+    float dither = ignTemporal(gl_FragCoord.xy, frameCounter);
 
     vec3 color = texelFetch(colortex0, px, 0).rgb;
     vec4 forward = texelFetch(colortex6, px, 0);
@@ -110,13 +251,7 @@ void main() {
         vec3 v = -dir;
         float NoV = saturate(dot(n, v));
         if (g.id == MAT_WATER) {
-            // Placeholder water (phase 5 replaces it): depth-based tint + sky reflection.
-            float waterDepth = distance(viewPos0, screenToView(uv, depth1));
-            vec3 absorb = exp(-vec3(0.35, 0.09, 0.06) * waterDepth);
-            color *= absorb;
-            vec3 F = fresnelSchlick(NoV, vec3(0.02));
-            vec3 r = reflect(-v, n);
-            color = mix(color, sampleSkyView(r) * skylightFalloff(g.lightmap.y), F);
+            color = shadeWater(g, px, uv, depth0, viewPos0, playerPos0, dir, dither);
         } else if (g.id == MAT_STAINED_GLASS || g.id == MAT_GLASS || g.id == MAT_ICE || g.id == MAT_TINTED_GLASS) {
             // Colored transmission: the background is filtered by the glass color.
             float coverage = g.ao; // translucent programs store texture alpha here
@@ -125,22 +260,35 @@ void main() {
             vec3 F = fresnelSchlick(NoV, vec3(0.04));
             color = mix(color, sampleSkyView(reflect(-v, n)) * skylightFalloff(g.lightmap.y), F);
         }
+    } else if (depth0 < 1.0 && !isHand(depth0)) {
+        color = opaqueReflections(color, px, viewPos0, playerPos0, dir, dither);
     }
     // Forward translucents (premultiplied alpha).
     color = color * (1.0 - forward.a) + forward.rgb;
 
+    float dist = depth0 >= 1.0 ? far : length(viewPos0);
+    if (isEyeInWater == 1) {
+        color = underwaterFog(color, dist, dir);
+    } else if (isEyeInWater == 2) {
+        // Lava: thick, self-lit.
+        color = mix(color, srgbToLinear(fogColor) * 2.5, 1.0 - exp(-dist * 1.6));
+    } else if (isEyeInWater == 3) {
+        // Powder snow.
+        vec3 snow = vec3(0.85, 0.9, 1.0) * (skyIrradiance(vec3(0.0, 1.0, 0.0)) + minimumLight()) * 1.5;
+        color = mix(color, snow, 1.0 - exp(-dist * 1.2));
+    } else {
 #ifdef USE_VL
-    float vlStart = shadowDistance * 0.95;
-    vec4 vl = upsampleVolumetrics(gl_FragCoord.xy, depth0 >= 1.0 ? 1e4 : linearDepth(depth0));
-    color = color * vl.a + vl.rgb;
+        float vlStart = shadowDistance * 0.95;
+        vec4 vl = upsampleVolumetrics(gl_FragCoord.xy, depth0 >= 1.0 ? 1e4 : linearDepth(depth0));
+        color = color * vl.a + vl.rgb;
 #else
-    float vlStart = 0.0;
+        float vlStart = 0.0;
 #endif
 #if !defined VOLUMETRIC_LIGHT && defined SCREEN_GODRAYS && !defined WORLD_NETHER
-    color += screenGodrays(uv, dir);
+        color += screenGodrays(uv, dir);
 #endif
-
-    color = applyAtmosphericFog(color, playerPos0, depth0 >= 1.0, vlStart);
-    outColor = vec4(color, 1.0);
+        color = applyAtmosphericFog(color, playerPos0, depth0 >= 1.0, vlStart);
+    }
+    outColor = vec4(max(color, 0.0), 1.0);
 }
 #endif

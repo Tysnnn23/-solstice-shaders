@@ -2,6 +2,17 @@
 
 Format : une section par version, la plus récente en haut.
 
+## [0.5.0] — Phase 5 : eau et reflets
+- Vagues procédurales à crêtes fines (plusieurs couches, dispersion réaliste), détail réduit au loin pour éviter le scintillement.
+- Eau physique : réfraction selon la profondeur, absorption (le rouge disparaît en premier), diffusion bleu-vert dans le volume, teinte du biome réglable.
+- Reflets : réflexions en espace écran (SSR) avec repli sur le ciel, Fresnel, reflet du soleil et de la lune sur les vagues.
+- Caustiques au fond de l'eau, calculées à partir des mêmes vagues (effet de lentille), atténuées avec la profondeur.
+- Vue sous l'eau : absorption et diffusion entre l'œil et le décor, lueur vers le soleil, fenêtre de Snell et réflexion totale sous la surface ; brouillards de lave et de neige poudreuse.
+- Pluie : blocs mouillés plus sombres et brillants, flaques sur le sol plat exposé au ciel (biomes pluvieux seulement), gouttes en ronds sur l'eau et les flaques.
+- SSR des surfaces lisses (métaux, pierre polie, gemmes, glace, flaques) en Haute, toutes surfaces lisses en Ultra.
+- Lumière directe du soleil plus faible sous la pluie.
+- Profils : SSR ciel seul / eau / eau + blocs brillants / toutes surfaces, vagues 3/4/6/8 couches, caustiques à partir de Moyen.
+
 ## [0.4.0] — Phase 4 : lumières réalistes
 - Table des émetteurs : chaque source a sa température de couleur réelle (torche 1900 K, lanterne 2000 K, pierre lumineuse 3000 K, lanterne marine 7500 K...) ou sa teinte propre (feu des âmes, redstone, améthyste, obsidienne pleureuse, portails...).
 - Lumières colorées (floodfill) : le passage d'ombre voxelise les blocs autour du joueur, un compute shader propage la couleur de chaque source bloc par bloc ; l'intensité reste celle de la lumière vanilla (pas de fuite à travers les murs).

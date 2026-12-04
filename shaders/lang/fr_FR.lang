@@ -126,3 +126,32 @@ option.AUTO_EXPOSURE=Adaptation de l'œil
 option.AUTO_EXPOSURE.comment=L'exposition suit la luminosité : les grottes paraissent sombres, puis l'œil s'habitue doucement.
 option.EXPOSURE_SPEED=Vitesse d'adaptation
 option.EXPOSURE_SPEED.comment=Vitesse à laquelle l'œil s'adapte aux changements de lumière.
+screen.WATER=Eau et reflets
+option.WATER_WAVES=Vagues
+option.WATER_WAVES.comment=Vagues animées à la surface de l'eau.
+option.WATER_WAVE_HEIGHT=Hauteur des vagues
+option.WATER_WAVE_SPEED=Vitesse des vagues
+option.WATER_OCTAVES=Détail des vagues
+option.WATER_OCTAVES.comment=Nombre de couches de vagues. Plus = rides plus fines, un peu plus lent.
+option.WATER_REFRACTION=Réfraction
+option.WATER_REFRACTION.comment=À quel point les vagues déforment ce qui est sous l'eau.
+option.WATER_CLARITY=Clarté de l'eau
+option.WATER_CLARITY.comment=Plus haut = on voit plus profond avant que l'eau ne devienne bleu-vert.
+option.WATER_BIOME_TINT=Couleur de l'eau des biomes
+option.WATER_BIOME_TINT.comment=À quel point la couleur d'eau du biome (marais...) teinte l'eau.
+option.WATER_CAUSTICS=Caustiques
+option.WATER_CAUSTICS.comment=Motifs de lumière mouvants au fond, concentrés par les vagues.
+option.CAUSTICS_STRENGTH=Force des caustiques
+option.SSR_MODE=Réflexions en espace écran
+option.SSR_MODE.comment=Reflets du décor (pas seulement du ciel). Désactivé = ciel seul.
+value.SSR_MODE.0=Désactivé (ciel seul)
+value.SSR_MODE.1=Eau
+value.SSR_MODE.2=Eau + blocs brillants
+value.SSR_MODE.3=Toutes les surfaces lisses
+option.SSR_STEPS=Qualité des reflets
+option.SSR_STEPS.comment=Nombre de pas des rayons de reflet. Plus = moins de trous, plus lent.
+option.RAIN_PUDDLES=Surfaces mouillées et flaques
+option.RAIN_PUDDLES.comment=La pluie assombrit et fait briller les blocs, des flaques se forment au sol.
+option.PUDDLE_AMOUNT=Quantité de flaques
+option.RAIN_RIPPLES=Gouttes de pluie
+option.RAIN_RIPPLES.comment=Les gouttes forment des ronds sur l'eau et les flaques.

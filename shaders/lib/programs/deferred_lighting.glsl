@@ -40,6 +40,9 @@ void main() {
 #include "/lib/lighting/brdf.glsl"
 #include "/lib/lighting/lighting.glsl"
 #include "/lib/lighting/blocklight.glsl"
+#include "/lib/water/waves.glsl"
+#include "/lib/lighting/wetness.glsl"
+#include "/lib/lighting/ssr.glsl"
 #if defined SHADOWS && !defined WORLD_NETHER
 #define USE_SHADOWS
 #include "/lib/lighting/shadow_space.glsl"
@@ -109,6 +112,12 @@ vec3 multiBounceAo(float ao, vec3 albedo) {
 }
 
 vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao) {
+    vec3 worldPos = playerPos + cameraPosition;
+    // Rain: darker, glossier materials and puddles (composite repeats this for reflections).
+    Wetness wet = surfaceWetness(worldPos, g.flatNormal, g.lightmap.y, g.id);
+    applyWetness(wet, g.porosity, g.albedo, g.smoothness);
+    g.normal = wetSurfaceNormal(wet, g.normal, g.flatNormal, worldPos);
+
     vec3 v = -viewDirWorld;
     vec3 n = g.normal;
     float roughness = roughnessFromSmoothness(g.smoothness);
@@ -137,6 +146,10 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao) {
         ShadowSample sh = sampleShadows(playerPos, g.flatNormal, flatNoL, dither);
         shadow = sh.light;
         thickness = sh.thickness;
+#ifdef WATER_CAUSTICS
+        // Light that went through water is focused by the waves.
+        if (sh.waterDepth > 0.0) shadow *= waterCaustics(worldPos + lightDir * sh.waterDepth, sh.waterDepth);
+#endif
     } else if (g.sss <= 0.0) {
         shadow = vec3(0.0);
     }
@@ -184,7 +197,9 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao) {
     vec3 r = reflect(-v, n);
     r.y = abs(r.y) * 0.5 + r.y * 0.5; // avoid sampling the dark ground for grazing reflections
     vec3 envSky = mix(sampleSkyView(r), skyIrradiance(r), sqrt(roughness));
-    color += envSky * specAlbedo * skylightFalloff(g.lightmap.y) * ao;
+    // Smooth surfaces get screen-space reflections in composite instead.
+    float ssrShare = ssrCoverage(roughness, metal, g.id, wet.puddle);
+    color += envSky * specAlbedo * skylightFalloff(g.lightmap.y) * ao * (1.0 - ssrShare);
     // Nearby block lights seen in glossy surfaces (keeps metals readable in caves).
     color += (blockLight + minimumLight() * ao) * specAlbedo;
 

@@ -41,6 +41,22 @@ const float shadowDistance = 160.0; // [64.0 96.0 128.0 160.0 192.0 224.0 256.0]
 #define VL_MORNING_FOG 1.0 // [0.0 0.5 1.0 1.5 2.0 3.0]
 #define SCREEN_GODRAYS
 
+// ---------------------------------------------------------------- Water & reflections
+#define WATER_WAVES
+#define WATER_WAVE_HEIGHT 1.0 // [0.0 0.25 0.5 0.75 1.0 1.5 2.0]
+#define WATER_WAVE_SPEED 1.0 // [0.5 0.75 1.0 1.5 2.0]
+#define WATER_OCTAVES 6 // [3 4 6 8]
+#define WATER_REFRACTION 1.0 // [0.0 0.5 1.0 1.5 2.0]
+#define WATER_CLARITY 1.0 // [0.5 0.75 1.0 1.5 2.0 3.0]
+#define WATER_BIOME_TINT 0.3 // [0.0 0.15 0.3 0.5 0.75 1.0]
+#define WATER_CAUSTICS
+#define CAUSTICS_STRENGTH 1.0 // [0.5 0.75 1.0 1.5 2.0]
+#define SSR_MODE 2 // [0 1 2 3]
+#define SSR_STEPS 20 // [12 16 20 24 32 48]
+#define RAIN_PUDDLES
+#define PUDDLE_AMOUNT 1.0 // [0.5 1.0 1.5 2.0]
+#define RAIN_RIPPLES
+
 // ---------------------------------------------------------------- Materials
 #define LABPBR
 #define NORMAL_MAPPING
