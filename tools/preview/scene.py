@@ -1,0 +1,395 @@
+"""Synthetic voxel world for the Solstice preview harness.
+
+Builds a small Minecraft-like world (terrain, lake, oak forest, a closed stone room
+lit by torches/lanterns), computes vanilla-style sky/block light with a flood fill,
+and produces an interleaved vertex array laid out like Iris terrain vertices.
+"""
+import numpy as np
+
+# Block types: name -> (atlas tile (top, side, bottom), mc_Entity id, kind)
+# kind: solid | cutout | translucent | emitter_partial
+AIR = 0
+BLOCKS = [
+    ("air", None, 0, "air"),
+    ("grass_block", (0, 1, 2), 1, "solid"),
+    ("dirt", (2, 2, 2), 1, "solid"),
+    ("stone", (3, 3, 3), 1, "solid"),
+    ("oak_log", (5, 4, 5), 1, "solid"),
+    ("oak_leaves", (6, 6, 6), 13, "cutout"),
+    ("sand", (7, 7, 7), 33, "solid"),
+    ("water", (8, 8, 8), 20, "translucent"),
+    ("glass", (9, 9, 9), 22, "translucent"),
+    ("torch", (10, 10, 10), 40, "emitter_partial"),
+    ("lantern", (11, 11, 11), 41, "emitter_partial"),
+    ("soul_lantern", (12, 12, 12), 42, "emitter_partial"),
+    ("glowstone", (13, 13, 13), 44, "solid_emitter"),
+    ("planks", (14, 14, 14), 1, "solid"),
+    ("red_stained_glass", (15, 15, 15), 23, "translucent"),
+    ("short_grass", (16, 16, 16), 10, "cross"),
+    ("iron_block", (17, 17, 17), 30, "solid"),
+    ("sea_lantern", (18, 18, 18), 45, "solid_emitter"),
+    ("netherrack", (19, 19, 19), 1, "solid"),
+    ("lava", (20, 20, 20), 49, "solid_emitter"),
+    ("end_stone", (21, 21, 21), 1, "solid"),
+    ("obsidian", (22, 22, 22), 37, "solid"),
+    ("amethyst_cluster", (23, 23, 23), 51, "emitter_partial"),
+]
+IDX = {b[0]: i for i, b in enumerate(BLOCKS)}
+LIGHT_EMIT = {"torch": 14, "lantern": 15, "soul_lantern": 10, "glowstone": 15, "sea_lantern": 15, "lava": 15,
+              "amethyst_cluster": 5}
+
+
+def rng_noise(seed, shape):
+    return np.random.default_rng(seed).random(shape)
+
+
+# ----------------------------------------------------------------------------- atlas
+def make_atlas():
+    """256x256 RGBA atlas of 16x16 tiles (sRGB)."""
+    T = 16
+    atlas = np.zeros((256, 256, 4), np.float32)
+    rng = np.random.default_rng(7)
+
+    def tile(i, rgb, var=0.08, alpha=None):
+        n = rng.random((T, T, 1)) * 2 - 1
+        c = np.clip(np.array(rgb, np.float32)[None, None, :] * (1 + n * var), 0, 1)
+        a = np.ones((T, T, 1), np.float32) if alpha is None else alpha[..., None]
+        x, y = (i % 16) * T, (i // 16) * T
+        atlas[y:y + T, x:x + T, :3] = c
+        atlas[y:y + T, x:x + T, 3:] = a
+
+    tile(0, (0.62, 0.62, 0.62), 0.12)            # grass top (gray, tinted by vertex color)
+    side = np.zeros((T, T, 3)); side[:] = (0.53, 0.38, 0.26)
+    tile(1, (0.53, 0.38, 0.26), 0.12)
+    x, y = 16, 0
+    atlas[y:y + 4, x:x + T, :3] = np.array((0.36, 0.55, 0.22)) * (1 + (rng.random((4, T, 1)) - .5) * .2)
+    tile(2, (0.53, 0.38, 0.26), 0.15)            # dirt
+    tile(3, (0.50, 0.50, 0.50), 0.18)            # stone
+    tile(4, (0.40, 0.31, 0.19), 0.20)            # log side
+    tile(5, (0.60, 0.48, 0.30), 0.10)            # log top
+    holes = (rng.random((T, T)) > 0.28).astype(np.float32)
+    tile(6, (0.55, 0.55, 0.55), 0.25, holes)     # leaves (tinted)
+    tile(7, (0.86, 0.80, 0.60), 0.06)            # sand
+    tile(8, (0.70, 0.70, 0.75), 0.05, np.full((T, T), 0.72, np.float32))  # water (tinted)
+    ga = np.full((T, T), 0.06, np.float32); ga[0, :] = ga[-1, :] = ga[:, 0] = ga[:, -1] = 0.8
+    tile(9, (0.85, 0.92, 0.95), 0.02, ga)        # glass
+    tile(10, (0.42, 0.30, 0.16), 0.1)            # torch stick
+    atlas[0:5, 160:176, :3] = (1.0, 0.86, 0.45)   # torch flame (top rows of tile 10)
+    tile(11, (0.25, 0.22, 0.2), 0.1)             # lantern frame
+    atlas[4:12, 180:188, :3] = (1.0, 0.80, 0.42)
+    tile(12, (0.2, 0.22, 0.25), 0.1)             # soul lantern
+    atlas[4:12, 196:204, :3] = (0.45, 0.85, 0.95)
+    tile(13, (0.95, 0.78, 0.45), 0.2)            # glowstone
+    tile(14, (0.66, 0.52, 0.32), 0.10)           # planks
+    sa = np.full((T, T), 0.45, np.float32); sa[0, :] = sa[-1, :] = sa[:, 0] = sa[:, -1] = 0.9
+    tile(15, (0.68, 0.18, 0.18), 0.03, sa)       # red stained glass
+    ga2 = np.zeros((T, T), np.float32)
+    for k in range(5):
+        cx = rng.integers(2, 14)
+        h = rng.integers(8, 16)
+        ga2[T - h:, cx] = 1
+    tile(16, (0.55, 0.55, 0.55), 0.2, ga2)       # short grass (tinted)
+    tile(17, (0.85, 0.85, 0.87), 0.04)           # iron block
+    tile(18, (0.80, 0.92, 0.90), 0.08)           # sea lantern
+    tile(19, (0.45, 0.16, 0.15), 0.2)            # netherrack
+    tile(20, (0.95, 0.45, 0.10), 0.25)           # lava
+    tile(21, (0.86, 0.86, 0.62), 0.1)            # end stone
+    tile(22, (0.08, 0.05, 0.12), 0.2)            # obsidian
+    tile(23, (0.70, 0.50, 0.90), 0.2, (rng.random((T, T)) > 0.5).astype(np.float32))
+    return atlas
+
+
+TINTS = {"grass_block": (0.48, 0.74, 0.32), "oak_leaves": (0.36, 0.62, 0.22), "short_grass": (0.48, 0.74, 0.32),
+         "water": (0.25, 0.42, 0.85)}
+
+
+# ----------------------------------------------------------------------------- worlds
+class World:
+    def __init__(self, sx=96, sy=64, sz=96, y0=40):
+        self.sx, self.sy, self.sz, self.y0 = sx, sy, sz, y0
+        self.b = np.zeros((sx, sy, sz), np.uint8)
+        # world coordinate of voxel (0,0,0)
+        self.origin = np.array([-sx // 2, y0, -sz // 2])
+
+    def set(self, x, y, z, name):
+        i, j, k = x - self.origin[0], y - self.origin[1], z - self.origin[2]
+        if 0 <= i < self.sx and 0 <= j < self.sy and 0 <= k < self.sz:
+            self.b[i, j, k] = IDX[name]
+
+    def get(self, x, y, z):
+        i, j, k = x - self.origin[0], y - self.origin[1], z - self.origin[2]
+        if 0 <= i < self.sx and 0 <= j < self.sy and 0 <= k < self.sz:
+            return self.b[i, j, k]
+        return 0
+
+
+def overworld():
+    w = World()
+    rng = np.random.default_rng(3)
+    xs = np.arange(w.sx) + w.origin[0]
+    zs = np.arange(w.sz) + w.origin[2]
+    X, Z = np.meshgrid(xs, zs, indexing="ij")
+    h = 66 + 2.5 * np.sin(X * 0.08) * np.cos(Z * 0.07) + 1.5 * np.sin(X * 0.21 + 1) + 6 * np.exp(-((X - 30) ** 2 + (Z + 25) ** 2) / 300)
+    # lake depression
+    lake = np.exp(-((X + 2) ** 2 + (Z - 22) ** 2) / 120.0)
+    h = h - 9 * lake
+    h = np.round(h).astype(int)
+    for i in range(w.sx):
+        for k in range(w.sz):
+            x, z = xs[i], zs[k]
+            top = h[i, k]
+            for y in range(w.origin[1], top + 1):
+                if y < top - 3:
+                    n = "stone"
+                elif y < top:
+                    n = "dirt"
+                else:
+                    n = "grass_block" if top >= 63 else "sand"
+                w.set(x, y, z, n)
+            for y in range(top + 1, 63):
+                w.set(x, y, z, "water")
+            if top >= 64 and rng.random() < 0.18 and lake[i, k] < 0.2:
+                w.set(x, top + 1, z, "short_grass")
+    # forest (negative x)
+    for t in range(22):
+        tx = int(rng.integers(-44, -14))
+        tz = int(rng.integers(-40, 10))
+        i, k = tx - w.origin[0], tz - w.origin[2]
+        base = h[i, k] + 1
+        th = int(rng.integers(5, 8))
+        for y in range(base, base + th):
+            w.set(tx, y, tz, "oak_log")
+        for dx in range(-3, 4):
+            for dz in range(-3, 4):
+                for dy in range(-2, 3):
+                    d = dx * dx + dz * dz + (dy * 1.6) ** 2
+                    if d < 9.5 + rng.random() * 3 and w.get(tx + dx, base + th + dy - 1, tz + dz) == 0:
+                        w.set(tx + dx, base + th + dy - 1, tz + dz, "oak_leaves")
+    # closed stone room (cave test) at +x
+    cx, cy, cz = 28, 58, -6
+    for x in range(cx - 6, cx + 7):
+        for y in range(cy - 1, cy + 7):
+            for z in range(cz - 6, cz + 7):
+                edge = x in (cx - 6, cx + 6) or y in (cy - 1, cy + 6) or z in (cz - 6, cz + 6)
+                w.set(x, y, z, "stone" if edge else "air")
+    w.set(cx - 5, cy, cz - 3, "torch")
+    w.set(cx - 5, cy, cz + 3, "torch")
+    w.set(cx + 5, cy + 2, cz - 5, "lantern")
+    w.set(cx + 5, cy, cz + 5, "soul_lantern")
+    w.set(cx, cy + 5, cz + 5, "glowstone")
+    w.set(cx + 2, cy, cz - 5, "iron_block")
+    w.set(cx - 2, cy, cz + 5, "amethyst_cluster")
+    # small glass house by the lake
+    hx, hz = 14, 22
+    hy = int(h[hx - w.origin[0], hz - w.origin[2]]) + 1
+    for x in range(hx - 3, hx + 4):
+        for z in range(hz - 3, hz + 4):
+            for y in range(hy, hy + 5):
+                wall = x in (hx - 3, hx + 3) or z in (hz - 3, hz + 3)
+                roof = y == hy + 4
+                if roof:
+                    w.set(x, y, z, "planks")
+                elif wall:
+                    win = y in (hy + 1, hy + 2) and (abs(x - hx) == 1 or abs(z - hz) == 1)
+                    w.set(x, y, z, ("red_stained_glass" if x == hx + 3 else "glass") if win else "planks")
+                else:
+                    w.set(x, y, z, "air")
+    w.set(hx, hy + 3, hz, "lantern")
+    w.set(hx + 1, hy, hz + 1, "sea_lantern")
+    return w
+
+
+def nether():
+    w = World(sy=64, y0=20)
+    rng = np.random.default_rng(5)
+    for i in range(w.sx):
+        for k in range(w.sz):
+            x, z = i + w.origin[0], k + w.origin[2]
+            floor = 34 + int(4 * np.sin(x * 0.15) * np.cos(z * 0.12) + 3 * rng.random())
+            ceil = 70 - int(5 * np.sin(x * 0.09 + 2) * np.cos(z * 0.11))
+            for y in range(w.origin[1], floor):
+                w.set(x, y, z, "netherrack")
+            for y in range(floor, 31):
+                w.set(x, y, z, "lava")
+            for y in range(ceil, w.origin[1] + w.sy):
+                w.set(x, y, z, "netherrack")
+            if x > 10 and floor <= 31:
+                pass
+    for i in range(w.sx):
+        for k in range(w.sz):
+            x, z = i + w.origin[0], k + w.origin[2]
+            if (x - 5) ** 2 + (z - 15) ** 2 < 180:
+                for y in range(w.origin[1], 32):
+                    w.set(x, y, z, "lava" if y >= 28 else "netherrack")
+    w.set(-6, 40, -4, "glowstone")
+    return w
+
+
+def end():
+    w = World(sy=48, y0=40)
+    for i in range(w.sx):
+        for k in range(w.sz):
+            x, z = i + w.origin[0], k + w.origin[2]
+            r = np.hypot(x, z)
+            if r < 40:
+                top = 62 + int(2 * np.cos(r * 0.2))
+                bottom = int(62 - (40 - r) * 0.5)
+                for y in range(bottom, top + 1):
+                    w.set(x, y, z, "end_stone")
+    for (px, pz, ph) in [(12, 6, 22), (-14, 10, 28), (4, -16, 18)]:
+        for y in range(63, 63 + ph):
+            for dx in range(-1, 2):
+                for dz in range(-1, 2):
+                    w.set(px + dx, y, pz + dz, "obsidian")
+    return w
+
+
+# ----------------------------------------------------------------------------- light
+def flood_light(w, sky=True):
+    """Vanilla-like light: sky light 15 straight down, block light from emitters,
+    both decreasing by one per block through non-opaque cells."""
+    opaque = np.zeros(w.b.shape, bool)
+    for i, b in enumerate(BLOCKS):
+        if b[3] in ("solid", "solid_emitter"):
+            opaque |= w.b == i
+    filt = (w.b == IDX["water"]) | (w.b == IDX["oak_leaves"])  # water/leaves attenuate skylight
+    skyl = np.zeros(w.b.shape, np.int32)
+    if sky:
+        sx, sy, sz = w.b.shape
+        for y in range(sy - 1, -1, -1):
+            above = skyl[:, y + 1, :] if y + 1 < sy else np.full((sx, sz), 15)
+            v = np.where(opaque[:, y, :], 0, np.where(filt[:, y, :], np.maximum(above - 2, 0), above))
+            skyl[:, y, :] = v
+    blk = np.zeros(w.b.shape, np.int32)
+    for name, lv in LIGHT_EMIT.items():
+        blk[w.b == IDX[name]] = lv
+
+    def spread(a):
+        for _ in range(15):
+            n = a.copy()
+            for ax in range(3):
+                for s in (1, -1):
+                    n = np.maximum(n, np.roll(a, s, axis=ax) - 1)
+            n[opaque] = a[opaque]
+            a = np.maximum(a, np.where(opaque, a, n))
+        return a
+    skyl = spread(skyl)
+    blk = spread(blk)
+    return skyl, blk, opaque
+
+
+# ----------------------------------------------------------------------------- mesh
+FACES = [  # normal, 4 corner offsets (CCW seen from outside), tangent
+    ((0, 1, 0), [(0, 1, 0), (0, 1, 1), (1, 1, 1), (1, 1, 0)], (1, 0, 0)),
+    ((0, -1, 0), [(0, 0, 0), (1, 0, 0), (1, 0, 1), (0, 0, 1)], (1, 0, 0)),
+    ((1, 0, 0), [(1, 0, 0), (1, 1, 0), (1, 1, 1), (1, 0, 1)], (0, 0, -1)),
+    ((-1, 0, 0), [(0, 0, 0), (0, 0, 1), (0, 1, 1), (0, 1, 0)], (0, 0, 1)),
+    ((0, 0, 1), [(0, 0, 1), (1, 0, 1), (1, 1, 1), (0, 1, 1)], (1, 0, 0)),
+    ((0, 0, -1), [(0, 0, 0), (0, 1, 0), (1, 1, 0), (1, 0, 0)], (-1, 0, 0)),
+]
+STRIDE = 3 + 2 + 2 + 4 + 3 + 4 + 4 + 2 + 4  # pos uv lm color normal entity tangent midtex midblock
+
+
+def build_mesh(w):
+    skyl, blk, opaque = flood_light(w, sky=True)
+    opaque_v = []
+    trans_v = []
+    sx, sy, sz = w.b.shape
+    nz = np.argwhere(w.b > 0)
+
+    def uvs_for(tile, corner_uv):
+        tx, ty = (tile % 16) / 16.0, (tile // 16) / 16.0
+        return [(tx + u / 256.0, ty + v / 256.0) for (u, v) in corner_uv]
+
+    def light_at(i, j, k):
+        if 0 <= i < sx and 0 <= j < sy and 0 <= k < sz:
+            return blk[i, j, k], skyl[i, j, k]
+        return 0, 15
+
+    def occ(i, j, k):
+        return 1 if (0 <= i < sx and 0 <= j < sy and 0 <= k < sz and opaque[i, j, k]) else 0
+
+    for (i, j, k) in nz:
+        bid = w.b[i, j, k]
+        name, tiles, ent, kind = BLOCKS[bid]
+        wx, wy, wz = i + w.origin[0], j + w.origin[1], k + w.origin[2]
+        tint = TINTS.get(name, (1, 1, 1))
+        out = trans_v if kind == "translucent" else opaque_v
+        if kind == "cross" or kind == "emitter_partial":
+            # Cross / small box rendered as two diagonal quads (cross) or a thin box (torches)
+            bl, sl = light_at(i, j, k)
+            lm = ((bl * 16) + 8, (sl * 16) + 8)
+            tile = tiles[1]
+            if kind == "cross":
+                quads = [[(0, 0, 0), (1, 0, 1), (1, 1, 1), (0, 1, 0)], [(1, 0, 0), (0, 0, 1), (0, 1, 1), (1, 1, 0)]]
+                for q in quads:
+                    for qq in (q, q[::-1]):
+                        cuv = [(0, 16), (16, 16), (16, 0), (0, 0)] if qq is q else [(0, 0), (16, 0), (16, 16), (0, 16)][::-1]
+                        uv = uvs_for(tile, [(0, 16), (16, 16), (16, 0), (0, 0)])
+                        if qq is not q:
+                            uv = uv[::-1]
+                        n = np.cross(np.subtract(qq[1], qq[0]), np.subtract(qq[3], qq[0]))
+                        n = n / np.linalg.norm(n)
+                        for c, t in zip(qq, uv):
+                            out.extend([wx + c[0], wy + c[1], wz + c[2], t[0], t[1], lm[0], lm[1], *tint, 1.0,
+                                        *n, ent, 0, 0, 0, 1, 0, 0, 1, (tiles[1] % 16 + 0.5) / 16, (tiles[1] // 16 + 0.5) / 16,
+                                        (0.5 - c[0]) * 64, (0.5 - c[1]) * 64, (0.5 - c[2]) * 64, 0])
+                continue
+            # thin box: 4/16 wide, 10/16 tall (torch) or 8/16 (lantern)
+            hw = 0.125 if name == "torch" else 0.22
+            ht = 0.62 if name == "torch" else 0.55
+            for (n, corners, tan) in FACES:
+                uv = uvs_for(tile, [(0, 16), (0, 0), (16, 0), (16, 16)] if n[1] == 0 else [(0, 0), (0, 16), (16, 16), (16, 0)])
+                for c, t in zip(corners, uv):
+                    px = 0.5 + (c[0] - 0.5) * hw * 2
+                    py = c[1] * ht
+                    pz = 0.5 + (c[2] - 0.5) * hw * 2
+                    out.extend([wx + px, wy + py, wz + pz, t[0], t[1], lm[0], lm[1], 1, 1, 1, 1.0,
+                                *n, ent, 0, 0, 0, *tan, 1, (tile % 16 + 0.5) / 16, (tile // 16 + 0.5) / 16,
+                                (0.5 - px) * 64, (0.5 - py) * 64, (0.5 - pz) * 64, 0])
+            continue
+        for (n, corners, tan) in FACES:
+            ni, nj, nk = i + n[0], j + n[1], k + n[2]
+            if 0 <= ni < sx and 0 <= nj < sy and 0 <= nk < sz:
+                nb = w.b[ni, nj, nk]
+                nkind = BLOCKS[nb][3]
+                if nkind in ("solid", "solid_emitter"):
+                    continue
+                if nb == bid and kind in ("translucent", "cutout"):
+                    if kind == "translucent":
+                        continue
+            if name == "water" and n[1] == 1:
+                drop = 0.11
+            else:
+                drop = 0.0
+            tile = tiles[0] if n[1] == 1 else (tiles[2] if n[1] == -1 else tiles[1])
+            bl, sl = light_at(ni, nj, nk)
+            if kind == "solid_emitter":
+                bl = max(bl, LIGHT_EMIT.get(name, 0))
+            lm = ((bl * 16) + 8, (sl * 16) + 8)
+            if n[1] == 0:
+                h = 2 if n[0] != 0 else 0
+                cuv = [(c[h] * 16, (1 - c[1]) * 16) for c in corners]
+            else:
+                cuv = [(c[0] * 16, c[2] * 16) for c in corners]
+            uv = uvs_for(tile, cuv)
+            face_tint = tint if (name != "grass_block" or n[1] == 1) else (1, 1, 1)
+            for c, t in zip(corners, uv):
+                # vanilla-like corner AO
+                if kind in ("solid", "cutout", "solid_emitter"):
+                    ax = [a for a in range(3) if n[a] == 0]
+                    d = [(c[a] * 2 - 1) for a in range(3)]
+                    o = [i + n[0], j + n[1], k + n[2]]
+                    s1 = list(o); s1[ax[0]] += d[ax[0]]
+                    s2 = list(o); s2[ax[1]] += d[ax[1]]
+                    cc = list(o); cc[ax[0]] += d[ax[0]]; cc[ax[1]] += d[ax[1]]
+                    a1, a2, a3 = occ(*s1), occ(*s2), occ(*cc)
+                    ao = 0 if (a1 and a2) else 3 - (a1 + a2 + a3)
+                    ao = [0.2, 0.5, 0.75, 1.0][ao]
+                else:
+                    ao = 1.0
+                py = c[1] - (drop if c[1] == 1 else 0)
+                out.extend([wx + c[0], wy + py, wz + c[2], t[0], t[1], lm[0], lm[1], *face_tint, ao,
+                            *n, ent, 0, 0, 0, *tan, 1, (tile % 16 + 0.5) / 16, (tile // 16 + 0.5) / 16,
+                            (0.5 - c[0]) * 64, (0.5 - c[1]) * 64, (0.5 - c[2]) * 64, 0])
+    return np.array(opaque_v, np.float32).reshape(-1, STRIDE), np.array(trans_v, np.float32).reshape(-1, STRIDE), (skyl, blk)

@@ -1,0 +1,73 @@
+/*
+================================================================================
+ Solstice - buffer table. Every colortex used anywhere MUST be documented here.
+================================================================================
+
+ buffer     format          res    persistent  role
+ ---------  --------------  -----  ----------  ---------------------------------
+ colortex0  RGBA16F         full   no          HDR scene color, linear. Written by
+                                               deferred lighting, then every composite.
+ colortex1  RGBA16          full   no          G-buffer A (packed 2x8 per channel):
+                                               r = albedo.rg, g = albedo.b | material id,
+                                               b = blocklight | skylight, a = vanilla AO | flat normal (4+4 oct).
+                                               Translucent programs overwrite it (blending off).
+ colortex2  RGBA16          full   no          G-buffer B: rg = mapped normal (16-bit octahedral),
+                                               b = smoothness | F0, a = emission | (SSS 4 bits + porosity 4 bits).
+ colortex3  RGBA16F         full   yes         TAA history (rgb). Texel (0,0).a stores the
+                                               auto-exposure value of the previous frame.
+ colortex4  RGBA16F         full   no          Sky data written by `prepare`: sky-view LUT in the
+                                               bottom-left SKY_LUT_W x SKY_LUT_H texels, then one row of
+                                               per-frame constants (sun/moon/ambient colors), see sky.glsl.
+ colortex5  RGBA16F         half   no          Half-resolution scratch: ambient occlusion (deferred),
+                                               then volumetric fog rgb = in-scatter, a = transmittance (composite).
+ colortex6  RGBA16F         full   no          Forward-lit translucents (glass, particles, weather), premultiplied
+                                               alpha, cleared to 0 each frame.
+ colortex7  RGBA16F         half   no          Volumetric clouds: rgb = in-scatter, a = transmittance.
+ colortex8  R11F_G11F_B10F  full   no          Bloom tile atlas (built from colortex0 mip levels).
+
+ The half-resolution passes use `scale.<pass> = 0.5` and recompute their uv from
+ gl_FragCoord, so they stay correct even if the scale directive were ignored.
+================================================================================
+*/
+
+/*
+const int colortex0Format = RGBA16F;
+const int colortex1Format = RGBA16;
+const int colortex2Format = RGBA16;
+const int colortex3Format = RGBA16F;
+const int colortex4Format = RGBA16F;
+const int colortex5Format = RGBA16F;
+const int colortex6Format = RGBA16F;
+const int colortex7Format = RGBA16F;
+const int colortex8Format = R11F_G11F_B10F;
+
+const bool colortex0Clear = false;
+const bool colortex1Clear = true;
+const vec4 colortex1ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
+const bool colortex2Clear = true;
+const vec4 colortex2ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
+const bool colortex3Clear = false;
+const bool colortex4Clear = false;
+const bool colortex5Clear = false;
+const bool colortex6Clear = true;
+const vec4 colortex6ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
+const bool colortex7Clear = false;
+const bool colortex8Clear = false;
+*/
+
+// Sky LUT layout inside colortex4 (texels).
+#define SKY_LUT_W 256
+#define SKY_LUT_H 128
+#define SKY_CONST_ROW SKY_LUT_H
+
+// Indices of the constants row.
+#define SKYC_SUN        0  // sun illuminance reaching the player (rgb)
+#define SKYC_MOON       1  // moon illuminance reaching the player (rgb), includes phase
+#define SKYC_LIGHT      2  // illuminance of the shadow-casting light (sun or moon), faded at the horizon
+#define SKYC_SH0        3  // sky irradiance, SH L1 coefficient 0 (rgb), already convolved
+#define SKYC_SH1        4
+#define SKYC_SH2        5
+#define SKYC_SH3        6
+#define SKYC_FOG        7  // average horizon sky radiance, used for distance fog
+#define SKYC_ZENITH     8  // zenith sky radiance
+#define SKYC_COUNT      9

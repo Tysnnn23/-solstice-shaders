@@ -1,0 +1,39 @@
+# Crédits
+
+## Auteur
+Solstice — shader pack réaliste pour Minecraft Java 26.2 / Iris.
+Code écrit pour ce projet (développé avec l'assistance de Claude Code).
+
+## Inspirations
+Ces packs ont servi d'inspiration visuelle et d'exemples de techniques. **Aucun code n'en a été copié.**
+
+- **Photon** — sixthsurge — <https://github.com/sixthsurge/photon> (licence MIT).
+  Inspiration pour l'organisation des passes et le ciel physique. Aucun fichier repris à ce jour ;
+  si du code Photon est un jour adapté, sa notice MIT complète sera ajoutée ci-dessous et en tête
+  des fichiers concernés.
+- **Complementary Shaders / Unbound** — EminGT — <https://www.complementary.dev/>
+  Inspiration pour l'ambiance des lumières et des dimensions. Inspiration uniquement.
+- **Chocapic13's Shaders** — Chocapic13 — <https://www.curseforge.com/minecraft/customization/chocapic13-shaders>
+  Inspiration pour les volumétriques. Inspiration uniquement.
+
+## Code tiers
+Aucun code tiers n'est inclus dans le pack pour l'instant.
+
+## Références techniques
+Techniques publiques, réimplémentées pour Solstice :
+
+- **Atmosphère** — E. Bruneton, F. Neyret, *Precomputed Atmospheric Scattering* (2008) ;
+  S. Hillaire, *A Scalable and Production Ready Sky and Atmosphere Rendering Technique* (EGSR 2020) :
+  coefficients Rayleigh/Mie/ozone, LUT de vue du ciel.
+- **Fonction de phase Mie** — W. Cornette, J. Shanks (1992) ; Henyey–Greenstein (1941).
+- **Corps noir → couleur** — Kang et al., *Design of advanced color temperature control system for HDTV applications* (2002), approximation de Planck.
+- **BRDF** — Walter et al., *Microfacet Models for Refraction* (GGX, 2007) ; Smith height-correlated visibility (Heitz 2014) ;
+  B. Karis, *Physically Based Shading on Mobile* (approximation de la BRDF d'environnement, 2014).
+- **LabPBR** — format de textures PBR de la communauté ShaderLABS : <https://shaderlabs.org/wiki/LabPBR_Material_Standard>.
+- **Tonemap AgX** — T. Sobotka (AgX) ; approximation polynomiale de B. Wrensch (2023).
+- **Tonemap ACES** — approximation « fitted » de S. Hill (MJP / ACES RRT+ODT).
+- **Bruit IGN** — J. Jimenez, *Next Generation Post Processing in Call of Duty: Advanced Warfare* (2014).
+- **Séquence R2** — M. Roberts, *The Unreasonable Effectiveness of Quasirandom Sequences* (2018).
+- **Hash entier** — C. Wellons, *lowbias32* (2018).
+- **Encodage octaédrique des normales** — Cigolle et al., *A Survey of Efficient Representations for Independent Unit Vectors* (JCGT 2014).
+- **Harmoniques sphériques pour l'irradiance** — R. Ramamoorthi, P. Hanrahan, *An Efficient Representation for Irradiance Environment Maps* (2001).

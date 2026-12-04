@@ -1,0 +1,371 @@
+#!/usr/bin/env python3
+"""Solstice validator.
+
+Checks, for every dimension folder and every profile (+ the defaults):
+  * #include resolution (missing files, include cycles)
+  * GLSL compilation of every .vsh/.fsh/.gsh/.csh with glslangValidator
+  * every option of lib/settings.glsl is in a menu screen of shaders.properties
+    and translated in both lang files
+  * profiles only reference existing options and allowed values
+  * every colortex referenced by a shader is documented in lib/common/buffers.glsl
+Optional: --gl also compiles AND links each program on a real OpenGL driver
+(headless Mesa via xvfb-run), which catches vertex/fragment interface mismatches.
+
+Exit code != 0 on any error. Usage: python3 tools/validate.py [--gl] [--quick]
+"""
+import argparse
+import concurrent.futures as cf
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SHADERS = ROOT / "shaders"
+WORLDS = ["world0", "world-1", "world1"]
+STAGE_EXT = {".vsh": "vert", ".fsh": "frag", ".gsh": "geom", ".csh": "comp"}
+
+# Macros the loader (Iris) provides. Values are representative.
+IRIS_MACROS = {
+    "MC_VERSION": "260200", "MC_GL_VERSION": "460", "MC_GLSL_VERSION": "460",
+    "IS_IRIS": "", "IRIS_VERSION": "11100", "MC_OS_LINUX": "", "MC_GL_VENDOR_NVIDIA": "",
+    "MC_GL_RENDERER_GEFORCE": "", "MC_NORMAL_MAP": "", "MC_SPECULAR_MAP": "",
+    "MC_RENDER_QUALITY": "1.0", "MC_SHADOW_QUALITY": "1.0", "MC_HAND_DEPTH": "0.125",
+    "MC_TEXTURE_FORMAT_LAB_PBR": "", "MC_TEXTURE_FORMAT_LAB_PBR_1_3": "",
+    "IRIS_FEATURE_CUSTOM_IMAGES": "", "IRIS_FEATURE_COMPUTE_SHADERS": "", "IRIS_FEATURE_SSBO": "",
+    "IRIS_FEATURE_SEPARATE_HARDWARE_SAMPLERS": "", "IRIS_FEATURE_PER_BUFFER_BLENDING": "",
+}
+RENDER_STAGES = ["NONE", "SKY", "SUNSET", "CUSTOM_SKY", "SUN", "MOON", "STARS", "VOID", "TERRAIN_SOLID",
+                 "TERRAIN_CUTOUT_MIPPED", "TERRAIN_CUTOUT", "ENTITIES", "BLOCK_ENTITIES", "DESTROY", "OUTLINE",
+                 "DEBUG", "HAND_SOLID", "TERRAIN_TRANSLUCENT", "TRIPWIRE", "PARTICLES", "CLOUDS", "RAIN_SNOW",
+                 "WORLD_BORDER", "HAND_TRANSLUCENT"]
+for i, s in enumerate(RENDER_STAGES):
+    IRIS_MACROS["MC_RENDER_STAGE_" + s] = str(i)
+
+errors = []
+
+
+def err(msg):
+    errors.append(msg)
+
+
+# --------------------------------------------------------------------------- options
+OPT_DEFINE = re.compile(r"^\s*(//)?\s*#define\s+([A-Za-z_][A-Za-z0-9_]*)\s*(\S+)?\s*(//.*)?$")
+OPT_CONST = re.compile(r"^\s*const\s+(int|float|bool)\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*([^;]+);\s*(//.*)?$")
+INTERNAL_DEFINES = {"SOLSTICE_SETTINGS", "SOLSTICE_VERSION"}
+
+
+def parse_settings():
+    """Return dict name -> {kind: bool|value|const, default, values}"""
+    opts = {}
+    text = (SHADERS / "lib/settings.glsl").read_text()
+    for line in text.splitlines():
+        m = OPT_CONST.match(line)
+        if m:
+            name, default, comment = m.group(2), m.group(3).strip(), m.group(4) or ""
+            vals = re.findall(r"\[([^\]]*)\]", comment)
+            opts[name] = {"kind": "const", "default": default, "values": vals[0].split() if vals else []}
+            continue
+        m = OPT_DEFINE.match(line)
+        if not m:
+            continue
+        commented, name, value, comment = m.group(1), m.group(2), m.group(3), m.group(4) or ""
+        if name in INTERNAL_DEFINES or name.startswith("SOLSTICE_"):
+            continue
+        if value is None or value.startswith("//"):
+            opts[name] = {"kind": "bool", "default": commented is None, "values": []}
+        else:
+            vals = re.findall(r"\[([^\]]*)\]", comment)
+            opts[name] = {"kind": "value", "default": value, "values": vals[0].split() if vals else []}
+            if commented:
+                err(f"settings.glsl: valued option {name} must not be commented out")
+    return opts
+
+
+def read_properties(path):
+    """Very small .properties reader with line continuations; keeps #ifdef lines out."""
+    props = {}
+    if not path.exists():
+        return props
+    lines = path.read_text(encoding="utf-8").splitlines()
+    buf = ""
+    for raw in lines:
+        line = raw.rstrip()
+        if not buf and (line.strip().startswith("#") or not line.strip()):
+            continue
+        if line.endswith("\\"):
+            buf += line[:-1] + " "
+            continue
+        buf += line
+        if "=" in buf:
+            k, v = buf.split("=", 1)
+            props[k.strip()] = " ".join(v.split())
+        buf = ""
+    return props
+
+
+def check_menu_and_lang(opts):
+    props = read_properties(SHADERS / "shaders.properties")
+    in_screens = set()
+    for k, v in props.items():
+        if k == "screen" or k.startswith("screen.") and not k.endswith(".columns"):
+            for tok in v.split():
+                in_screens.add(tok)
+    for name in opts:
+        if name not in in_screens:
+            err(f"shaders.properties: option {name} is not in any screen")
+    for tok in in_screens:
+        if tok.startswith("[") or tok.startswith("<") or tok == "*":
+            continue
+        if tok not in opts:
+            err(f"shaders.properties: screen references unknown option {tok}")
+    for tok in props.get("sliders", "").split():
+        if tok not in opts:
+            err(f"shaders.properties: slider references unknown option {tok}")
+    # profiles
+    for k, v in props.items():
+        if not k.startswith("profile."):
+            continue
+        for tok in v.split():
+            if tok.startswith("profile."):
+                continue
+            neg = tok.startswith("!")
+            name, _, val = tok.lstrip("!").partition("=")
+            if name not in opts:
+                err(f"{k}: unknown option {name}")
+                continue
+            o = opts[name]
+            if val:
+                if o["kind"] == "bool":
+                    err(f"{k}: boolean option {name} given a value")
+                elif o["values"] and val not in o["values"]:
+                    err(f"{k}: value {val} not allowed for {name} {o['values']}")
+            elif o["kind"] != "bool":
+                err(f"{k}: valued option {name} used as a boolean")
+    # languages
+    for lang in ["en_US.lang", "fr_FR.lang"]:
+        lp = read_properties(SHADERS / "lang" / lang)
+        if not lp:
+            err(f"missing lang file {lang}")
+            continue
+        for name in opts:
+            if f"option.{name}" not in lp:
+                err(f"lang/{lang}: missing option.{name}")
+        for k in props:
+            if k.startswith("screen.") and not k.endswith(".columns"):
+                if k not in lp:
+                    err(f"lang/{lang}: missing {k}")
+            if k.startswith("profile."):
+                if k not in lp:
+                    err(f"lang/{lang}: missing {k}")
+    return props
+
+
+def profile_overrides(props):
+    """profile name -> dict option -> value/True/False (resolving profile.X inheritance)."""
+    raw = {k[len("profile."):]: v.split() for k, v in props.items() if k.startswith("profile.")}
+
+    def resolve(name, seen=()):
+        out = {}
+        for tok in raw.get(name, []):
+            if tok.startswith("profile."):
+                sub = tok[len("profile."):]
+                if sub in seen:
+                    err(f"profile cycle at {name}")
+                    continue
+                out.update(resolve(sub, seen + (name,)))
+                continue
+            if tok.startswith("!"):
+                out[tok[1:]] = False
+            elif "=" in tok:
+                n, v = tok.split("=", 1)
+                out[n] = v
+            else:
+                out[tok] = True
+        return out
+    return {name: resolve(name) for name in raw}
+
+
+def apply_profile(settings_text, overrides, opts):
+    lines = settings_text.splitlines()
+    out = []
+    for line in lines:
+        m = OPT_DEFINE.match(line)
+        c = OPT_CONST.match(line)
+        if c and c.group(2) in overrides:
+            name = c.group(2)
+            line = f"const {c.group(1)} {name} = {overrides[name]};"
+        elif m and m.group(2) in overrides:
+            name = m.group(2)
+            v = overrides[name]
+            if opts[name]["kind"] == "bool":
+                line = f"#define {name}" if v is True else f"//#define {name}"
+            else:
+                line = f"#define {name} {v}"
+        out.append(line)
+    return "\n".join(out) + "\n"
+
+
+# --------------------------------------------------------------------------- includes
+INCLUDE = re.compile(r'^\s*#include\s+"([^"]+)"', re.M)
+
+
+def expand(path, settings_text, stack=()):
+    rel = "/" + str(path.relative_to(SHADERS))
+    if rel in stack:
+        raise RuntimeError("include cycle: " + " -> ".join(stack + (rel,)))
+    if not path.exists():
+        raise RuntimeError(f"missing include {rel} (from {stack[-1] if stack else '?'})")
+    text = settings_text if rel == "/lib/settings.glsl" and settings_text is not None else path.read_text()
+    out = []
+    for i, line in enumerate(text.splitlines(), 1):
+        m = INCLUDE.match(line)
+        if m:
+            inc = m.group(1)
+            target = (SHADERS / inc.lstrip("/")) if inc.startswith("/") else (path.parent / inc)
+            out.append(f"// >>> {inc}")
+            out.append(expand(target.resolve(), settings_text, stack + (rel,)))
+            out.append(f"// <<< {inc}")
+        else:
+            out.append(line)
+    return "\n".join(out)
+
+
+def build_source(path, settings_text, extra_macros):
+    src = expand(path, settings_text)
+    lines = src.splitlines()
+    if not lines or not lines[0].startswith("#version"):
+        raise RuntimeError(f"{path.relative_to(SHADERS)}: first line must be #version")
+    defs = [f"#define {k} {v}".rstrip() for k, v in extra_macros.items()]
+    return "\n".join([lines[0]] + defs + lines[1:]) + "\n"
+
+
+def glslang(source, stage, label, tmpdir):
+    fd, tmp = tempfile.mkstemp(suffix="." + stage, dir=tmpdir)
+    with os.fdopen(fd, "w") as f:
+        f.write(source)
+    r = subprocess.run(["glslangValidator", tmp], capture_output=True, text=True)
+    os.unlink(tmp)
+    if r.returncode != 0:
+        src_lines = source.splitlines()
+        msgs = []
+        for l in r.stdout.splitlines():
+            if "ERROR" not in l:
+                continue
+            m = re.search(r":(\d+): (.*)", l)
+            if m:
+                n = int(m.group(1))
+                ctx = src_lines[n - 1].strip() if 0 < n <= len(src_lines) else ""
+                msgs.append(f"{m.group(2)}  | {ctx[:120]}")
+            else:
+                msgs.append(l.strip())
+        return f"{label}: " + " ;; ".join(msgs[:5])
+    return None
+
+
+# --------------------------------------------------------------------------- buffers
+def check_buffers():
+    doc = (SHADERS / "lib/common/buffers.glsl").read_text()
+    documented = set(re.findall(r"^\s*(colortex\d+)\s+\S+", doc, re.M))
+    used = set()
+    for p in SHADERS.rglob("*"):
+        if p.suffix in (".glsl", ".vsh", ".fsh", ".gsh", ".csh"):
+            used |= set(re.findall(r"\b(colortex\d+)\b", p.read_text()))
+    for b in sorted(used - documented):
+        err(f"buffers.glsl: {b} is used but not documented in the buffer table")
+
+
+# --------------------------------------------------------------------------- main
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--gl", action="store_true", help="also compile+link on a real GL driver (xvfb + Mesa)")
+    ap.add_argument("--quick", action="store_true", help="defaults only, no per-profile compile")
+    args = ap.parse_args()
+
+    if not shutil.which("glslangValidator"):
+        print("glslangValidator missing: install glslang-tools (apt-get install glslang-tools)")
+        return 2
+
+    opts = parse_settings()
+    props = check_menu_and_lang(opts)
+    check_buffers()
+
+    settings_text = (SHADERS / "lib/settings.glsl").read_text()
+    variants = {"default": settings_text}
+    if not args.quick:
+        for name, ov in profile_overrides(props).items():
+            variants[name] = apply_profile(settings_text, ov, opts)
+    # Also make sure the pack compiles without the optional Iris features.
+    no_features = {k: v for k, v in IRIS_MACROS.items() if not k.startswith("IRIS_FEATURE")}
+
+    programs = []
+    for w in WORLDS:
+        d = SHADERS / w
+        if not d.is_dir():
+            err(f"missing dimension folder {w}")
+            continue
+        programs += sorted(p for p in d.iterdir() if p.suffix in STAGE_EXT)
+
+    jobs = []
+    with tempfile.TemporaryDirectory() as tmpdir, cf.ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as ex:
+        for vname, stext in variants.items():
+            for macros, mlabel in [(IRIS_MACROS, ""), (no_features, "/no-iris-features")]:
+                if mlabel and vname != "default":
+                    continue
+                for p in programs:
+                    label = f"{p.relative_to(SHADERS)} [{vname}{mlabel}]"
+                    try:
+                        src = build_source(p, stext, macros)
+                    except RuntimeError as e:
+                        err(f"{label}: {e}")
+                        continue
+                    jobs.append(ex.submit(glslang, src, STAGE_EXT[p.suffix], label, tmpdir))
+        for j in jobs:
+            r = j.result()
+            if r:
+                err(r)
+
+    if args.gl and not errors:
+        gl_errors = gl_link_check(programs, settings_text)
+        errors.extend(gl_errors)
+
+    count = len(jobs)
+    if errors:
+        print(f"FAILED: {len(errors)} error(s) ({count} compilations)")
+        for e in errors[:80]:
+            print("  -", e)
+        return 1
+    print(f"OK: {len(opts)} options, {len(programs)} program files, {count} compilations, 0 errors")
+    return 0
+
+
+def gl_link_check(programs, settings_text):
+    """Compile and link vertex+fragment pairs and compute shaders with Mesa."""
+    import json
+    pairs = {}
+    for p in programs:
+        pairs.setdefault((p.parent.name, p.stem), {})[p.suffix] = p
+    work = []
+    for (world, stem), files in sorted(pairs.items()):
+        entry = {"name": f"{world}/{stem}"}
+        for ext, key in [(".vsh", "vert"), (".fsh", "frag"), (".gsh", "geom"), (".csh", "comp")]:
+            if ext in files:
+                entry[key] = build_source(files[ext], settings_text, IRIS_MACROS)
+        work.append(entry)
+    with tempfile.TemporaryDirectory() as tmpdir:
+        jpath = Path(tmpdir) / "work.json"
+        jpath.write_text(json.dumps(work))
+        script = Path(__file__).resolve().parent / "gl_link_check.py"
+        r = subprocess.run(["xvfb-run", "-a", sys.executable, str(script), str(jpath)],
+                           capture_output=True, text=True, timeout=600)
+        out = [l for l in r.stdout.splitlines() if l.startswith("ERR ")]
+        if r.returncode != 0 and not out:
+            return [f"GL link check failed to run: {r.stderr[-500:]}"]
+        return [l[4:] for l in out]
+
+
+if __name__ == "__main__":
+    sys.exit(main())

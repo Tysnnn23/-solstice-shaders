@@ -1,0 +1,63 @@
+# Solstice - English
+profile=Profile
+profile.comment=Quality presets calibrated on an RTX 5060 at 1080p. Performance: 144+ FPS, Medium: 100+, High: 75+, Ultra: 60+.
+profile.PERFORMANCE=§aPerformance
+profile.MEDIUM=§eMedium
+profile.HIGH=§6High
+profile.ULTRA=§cUltra
+
+screen.LIGHTING=Lighting
+screen.MATERIALS=Materials
+screen.ATMOSPHERE=Atmosphere
+screen.POST=Post-processing
+
+option.BLOCKLIGHT_INTENSITY=Block light intensity
+option.BLOCKLIGHT_INTENSITY.comment=Brightness of torches, lanterns and other light sources.
+option.BLOCKLIGHT_TEMP=Default light temperature
+option.BLOCKLIGHT_TEMP.comment=Color temperature (Kelvin) of block light when its source is unknown. Lower is warmer.
+option.BLOCKLIGHT_FALLOFF=Block light falloff
+option.BLOCKLIGHT_FALLOFF.comment=How quickly light fades with distance. Higher = more realistic, darker corners.
+option.EMISSION_STRENGTH=Emission strength
+option.EMISSION_STRENGTH.comment=Brightness of glowing surfaces (lava, glowstone, flames).
+option.MIN_LIGHT=Minimum cave light
+option.MIN_LIGHT.comment=Faint ambient light so that caves are never completely black.
+option.VANILLA_AO=Block ambient occlusion
+option.VANILLA_AO.comment=Strength of Minecraft's smooth-lighting shadows in corners.
+
+option.LABPBR=LabPBR resource packs
+option.LABPBR.comment=Use roughness, metalness, emission and subsurface data from LabPBR resource packs.
+option.NORMAL_MAPPING=Normal maps
+option.NORMAL_MAPPING.comment=Surface detail from resource pack normal maps.
+option.NORMAL_MAP_AO=Normal map AO
+option.NORMAL_MAP_AO.comment=Ambient occlusion stored in the normal map blue channel.
+option.WAVING_PLANTS=Waving plants
+option.WAVING_PLANTS.comment=Grass, leaves and flowers move with the wind (stronger in storms).
+option.WAVING_SPEED=Wind speed
+
+option.sunPathRotation=Sun path angle
+option.sunPathRotation.comment=Tilts the sun's path so shadows are never perfectly aligned with blocks.
+option.SUN_SIZE=Sun and moon size
+option.STARS=Stars
+option.STAR_AMOUNT=Star density
+option.FOG_DENSITY=Atmospheric haze
+option.FOG_DENSITY.comment=Density of the distance haze. Rain makes it thicker.
+option.BORDER_FOG=Render distance fog
+option.BORDER_FOG.comment=Hides the edge of the loaded world.
+option.VANILLA_CLOUDS=Vanilla clouds
+option.VANILLA_CLOUDS.comment=Keep Minecraft's blocky clouds.
+
+option.TONEMAP=Tonemap
+option.TONEMAP.comment=AgX: natural, handles bright colors gracefully. ACES: filmic, more contrast.
+value.TONEMAP.0=AgX
+value.TONEMAP.1=ACES
+option.AGX_LOOK=AgX look
+value.AGX_LOOK.0=Neutral
+value.AGX_LOOK.1=Solstice
+value.AGX_LOOK.2=Punchy
+option.EXPOSURE_BIAS=Exposure
+option.EXPOSURE_BIAS.comment=Overall brightness, in stops.
+option.WHITE_BALANCE=White balance
+option.WHITE_BALANCE.comment=Scene white point in Kelvin. Higher = warmer image.
+option.SATURATION=Saturation
+option.CONTRAST=Contrast
+option.VIGNETTE=Vignette

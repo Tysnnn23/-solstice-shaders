@@ -1,0 +1,63 @@
+# Solstice - Français
+profile=Profil
+profile.comment=Préréglages calibrés sur une RTX 5060 en 1080p. Performance : 144+ FPS, Moyen : 100+, Haute : 75+, Ultra : 60+.
+profile.PERFORMANCE=§aPerformance
+profile.MEDIUM=§eMoyen
+profile.HIGH=§6Haute
+profile.ULTRA=§cUltra
+
+screen.LIGHTING=Éclairage
+screen.MATERIALS=Matériaux
+screen.ATMOSPHERE=Atmosphère
+screen.POST=Post-traitement
+
+option.BLOCKLIGHT_INTENSITY=Intensité des lumières
+option.BLOCKLIGHT_INTENSITY.comment=Luminosité des torches, lanternes et autres sources de lumière.
+option.BLOCKLIGHT_TEMP=Température par défaut
+option.BLOCKLIGHT_TEMP.comment=Température de couleur (Kelvin) de la lumière quand sa source est inconnue. Plus bas = plus chaud.
+option.BLOCKLIGHT_FALLOFF=Atténuation des lumières
+option.BLOCKLIGHT_FALLOFF.comment=Vitesse à laquelle la lumière diminue avec la distance. Plus haut = plus réaliste, coins plus sombres.
+option.EMISSION_STRENGTH=Intensité émissive
+option.EMISSION_STRENGTH.comment=Luminosité des surfaces qui brillent (lave, pierre lumineuse, flammes).
+option.MIN_LIGHT=Lumière minimale en grotte
+option.MIN_LIGHT.comment=Légère lumière ambiante pour que les grottes ne soient jamais totalement noires.
+option.VANILLA_AO=Occlusion des blocs
+option.VANILLA_AO.comment=Force des ombres de coin de l'éclairage doux de Minecraft.
+
+option.LABPBR=Packs de ressources LabPBR
+option.LABPBR.comment=Utilise la rugosité, le métal, l'émission et la diffusion des packs LabPBR.
+option.NORMAL_MAPPING=Normal maps
+option.NORMAL_MAPPING.comment=Relief des surfaces depuis les normal maps du pack de ressources.
+option.NORMAL_MAP_AO=AO des normal maps
+option.NORMAL_MAP_AO.comment=Occlusion ambiante stockée dans le canal bleu de la normal map.
+option.WAVING_PLANTS=Plantes animées
+option.WAVING_PLANTS.comment=L'herbe, les feuilles et les fleurs bougent avec le vent (plus fort pendant les orages).
+option.WAVING_SPEED=Vitesse du vent
+
+option.sunPathRotation=Inclinaison du soleil
+option.sunPathRotation.comment=Incline la course du soleil pour que les ombres ne soient jamais alignées sur les blocs.
+option.SUN_SIZE=Taille du soleil et de la lune
+option.STARS=Étoiles
+option.STAR_AMOUNT=Densité d'étoiles
+option.FOG_DENSITY=Brume atmosphérique
+option.FOG_DENSITY.comment=Densité de la brume au loin. La pluie l'épaissit.
+option.BORDER_FOG=Brouillard de distance
+option.BORDER_FOG.comment=Masque la limite du monde chargé.
+option.VANILLA_CLOUDS=Nuages vanilla
+option.VANILLA_CLOUDS.comment=Garde les nuages en blocs de Minecraft.
+
+option.TONEMAP=Tonemap
+option.TONEMAP.comment=AgX : naturel, gère bien les couleurs vives. ACES : cinéma, plus contrasté.
+value.TONEMAP.0=AgX
+value.TONEMAP.1=ACES
+option.AGX_LOOK=Rendu AgX
+value.AGX_LOOK.0=Neutre
+value.AGX_LOOK.1=Solstice
+value.AGX_LOOK.2=Contrasté
+option.EXPOSURE_BIAS=Exposition
+option.EXPOSURE_BIAS.comment=Luminosité générale, en diaphragmes.
+option.WHITE_BALANCE=Balance des blancs
+option.WHITE_BALANCE.comment=Point blanc de la scène en Kelvin. Plus haut = image plus chaude.
+option.SATURATION=Saturation
+option.CONTRAST=Contraste
+option.VIGNETTE=Vignettage
