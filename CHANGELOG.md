@@ -2,6 +2,28 @@
 
 Format : une section par version, la plus récente en haut.
 
+## [1.1.0] — Eau, grottes, pluie, relief
+Corrections (retours du joueur) :
+- **Reflet du soleil en « cubes » sur la mer** : les vagues formaient un quadrillage de facettes plates. Nouveau modèle de vagues (profil lisse, directions en éventail, crêtes qui ondulent), et les rides trop fines pour l'écran deviennent de la rugosité : au loin le reflet s'élargit en traînée douce au lieu de scintiller.
+- **Lumières des grottes fausses et trop fortes** : la lumière colorée se propage maintenant comme la lumière de Minecraft (un niveau de moins par bloc), donc un lac de lave ne teinte plus toute une grotte. Blocs lumineux recalibrés (lichen, améthyste, sculk, magma...), yeux d'araignée et d'enderman visibles sans éblouir, exposition automatique moins poussée dans le noir.
+- **Eau mal affichée dans les grottes** : les cascades et nappes vues de côté devenaient un bloc bleu opaque (l'épaisseur d'eau était mesurée jusqu'au mur derrière). Les faces latérales sont traitées comme une lame d'un bloc ; l'eau qui coule garde sa pente.
+- **Caustiques** : elles étaient presque invisibles, le réseau lumineux au fond de l'eau est maintenant net.
+- Normal maps des packs de ressources : l'axe vertical était inversé (relief éclairé du mauvais côté).
+
+Nouveautés (toutes dans le menu, désactivables) :
+- **Pluie réaliste** : la texture de pluie de Minecraft est remplacée par de fines gouttes filées générées par le shader, éclairées par le ciel, le soleil et les lampes. Densité réglable. La neige garde sa texture.
+- **Relief (POM)** pour les packs de ressources LabPBR avec carte de hauteur : profondeur, qualité et distance réglables. Sans pack, aucun coût. Le PBR LabPBR (rugosité, métal, émission, normales) était déjà pris en charge.
+- **Ombres de contact** : petites ombres précises au pied de l'herbe, des rebords et des entités.
+- **Rayons** : nouveau réglage « Force des rayons » (1.5 par défaut), rayons plus lisibles vus de côté, et **rayons sous l'eau** qui descendent de la surface.
+- **Reflets de l'eau** : l'eau reflète les vrais nuages volumétriques visibles à l'écran. Vue de dessous : fenêtre de Snell (le ciel dans un disque au-dessus de soi) et reflet du fond sur la surface.
+
+Performance :
+- Aucune recherche d'ombre là où le ciel n'arrive pas (grottes), ni filtrage dans les zones entièrement à l'ombre.
+- Caustiques calculées avec moins d'octaves, et seulement là où le soleil arrive.
+- Profils mis à jour : POM et ombres de contact en Haute et Ultra seulement.
+
+Vérifié hors jeu uniquement (compilation de tous les programmes, banc de test : 30 scènes sans valeur invalide). **Pas encore vu en jeu** ; la pluie n'est pas rendue par le banc (motif vérifié à part), et les FPS ne peuvent être mesurés que par le joueur.
+
 ## [1.0.3] — Correctif de l'écran vert
 - **Cause de l'écran vert et surexposé** : Iris ne reconnaît une option on/off que si un shader contient une ligne `#ifdef NOM` toute simple. Huit options du pack n'étaient testées qu'avec `#if defined NOM` (ombres, lumière volumétrique, lumières colorées, godrays écran, normal mapping, air chaud, halos des lumières, reflets d'objectif). Iris les ignorait donc dans `shaders.properties` et coupait les passes d'ombres, de lumière volumétrique et de lumières colorées, alors que le reste du pack les attendait : l'image affichait un buffer de distance à la place de la lumière du brouillard (vert de plus en plus fort avec la distance, ciel et main blancs).
 - Correction : chaque option on/off a maintenant sa ligne de référence dans `lib/settings.glsl`. Les passes d'ombres, de godrays et de lumières colorées tournent enfin en jeu, et ces huit options apparaissent dans le menu et suivent les profils.

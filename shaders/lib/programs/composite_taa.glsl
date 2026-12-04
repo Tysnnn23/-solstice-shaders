@@ -57,10 +57,11 @@ void main() {
     }
     float avgLum = exp2(sumLog / max(sumW, 1e-6));
     // Partial adaptation: night stays darker than day, caves darker than outdoors.
-    float target = 0.18 / (pow(avgLum, 0.8) * pow(0.25, 0.2));
-    target = clamp(target, 0.08, 45.0);
+    // In the dark the eye adapts less than a camera would: lights stay lights.
+    float target = 0.18 / (pow(avgLum, 0.75) * pow(0.25, 0.25));
+    target = clamp(target, 0.08, 32.0);
     // No usable sample at all (or a driver that lets NaN through clamp): manual estimate.
-    if (sumW < 1e-4 || !(target >= 0.08 && target <= 45.0)) target = manualExposure();
+    if (sumW < 1e-4 || !(target >= 0.08 && target <= 32.0)) target = manualExposure();
     if (!valid) {
         exposure = target;
     } else {

@@ -157,6 +157,9 @@ SAMPLER_TYPES = {GL_SAMPLER_2D, GL_SAMPLER_3D, GL_UNSIGNED_INT_SAMPLER_3D, GL_IN
 IMAGE_TYPES = {GL_IMAGE_3D, GL_UNSIGNED_INT_IMAGE_3D, GL_INT_IMAGE_3D, GL_IMAGE_2D}
 
 
+PBR_TEST = False
+
+
 # ----------------------------------------------------------------------------- renderer
 class Renderer:
     def __init__(self, world_dir, width, height, overrides=None):
@@ -290,6 +293,10 @@ class Renderer:
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST)
         self.default_normal = make_tex(1, 1, "RGBA8", data=bytes([128, 128, 255, 255]))
+        if PBR_TEST:
+            # --pbr: brick relief on every block, to exercise normal mapping and POM.
+            nrm = (S.make_pbr_normals() * 255).astype(np.uint8)
+            self.default_normal = make_tex(256, 256, "RGBA8", filt=GL_NEAREST, data=nrm.tobytes())
         self.default_spec = make_tex(1, 1, "RGBA8", data=bytes([0, 0, 0, 0]))
         noise = (np.random.default_rng(1).random((256, 256, 4)) * 255).astype(np.uint8)
         self.noisetex = make_tex(256, 256, "RGBA8", data=noise.tobytes())
@@ -417,6 +424,10 @@ class Renderer:
         sun = ry(math.radians(-90)) @ rz(math.radians(self.spr)) @ rx(sa * 2 * math.pi) @ np.array([0, 1, 0])
         sun_angle = sa + 0.25 if sa < 0.75 else sa - 0.75
         light = sun if sun_angle <= 0.5 else -sun
+        if sc.get("lookGlint"):
+            # Look at the mirror image of the sun on a horizontal surface.
+            target = cam + np.array([light[0], -light[1], light[2]]) * 50.0
+            view = look_dir(target - cam)
         shadow_angle = sun_angle if sun_angle <= 0.5 else sun_angle - 0.5
         axis = np.array([0, math.sin(math.radians(self.spr)), math.cos(math.radians(self.spr))])
         z = light / np.linalg.norm(light)
@@ -427,12 +438,14 @@ class Renderer:
         sproj = ortho(-D, D, -D, D, -100.05, 156.0)
         v3 = view[:3, :3]
         bl, sl = self.light_at_camera(cam)
+        # Pretend the player stands far from the world origin (float precision tests).
+        coord = np.array(sc.get("coordOffset", (0.0, 0.0, 0.0)), float)
         fog = sc.get("fogColor", (0.6, 0.7, 0.9))
         self.uvals = dict(
             gbufferModelView=view, gbufferModelViewInverse=np.linalg.inv(view), gbufferProjection=proj,
             gbufferProjectionInverse=np.linalg.inv(proj), gbufferPreviousModelView=view, gbufferPreviousProjection=proj,
             shadowModelView=smv, shadowModelViewInverse=np.linalg.inv(smv), shadowProjection=sproj,
-            shadowProjectionInverse=np.linalg.inv(sproj), cameraPosition=cam, previousCameraPosition=cam,
+            shadowProjectionInverse=np.linalg.inv(sproj), cameraPosition=cam + coord, previousCameraPosition=cam + coord,
             sunPosition=v3 @ sun * 100, moonPosition=v3 @ -sun * 100, shadowLightPosition=v3 @ light * 100,
             upPosition=v3 @ np.array([0, 100, 0]), sunAngle=sun_angle, shadowAngle=shadow_angle,
             frameTimeCounter=frame / 60.0 + sc.get("t0", 10.0), frameTime=1 / 60.0, viewWidth=W, viewHeight=H,
@@ -669,15 +682,22 @@ SCENES = {
     "night":       dict(world="overworld", cam=(-8, 72, 40), target=(10, 64, 10), time=18000),
     "cave":        dict(world="overworld", cam=(25, 60.6, -3), target=(32, 59.5, -8), time=6000),
     "cave_hand":   dict(world="overworld", cam=(25, 60.6, -3), target=(32, 59.5, -8), time=6000, held=14, heldId=42),
+    "cave_water":  dict(world="overworld", cam=(32, 52.6, -1), target=(27, 50, -7), time=6000),
     "water_close": dict(world="overworld", cam=(-2, 64.2, 26), target=(8, 61.5, 14), time=3500),
     "underwater":  dict(world="overworld", cam=(-7, 60.5, 27), target=(5, 61.8, 16), time=6000, eyeInWater=1,
                         fogColor=(0.05, 0.25, 0.45)),
+    "underwater_up": dict(world="overworld", cam=(-7, 60.5, 27), target=(-4, 66, 21), time=4500, eyeInWater=1,
+                        fogColor=(0.1, 0.3, 0.6)),
     "rain_ground": dict(world="overworld", cam=(12, 68.5, 44), target=(2, 64, 30), time=6000, rain=1.0),
     "sky_day":     dict(world="overworld", cam=(-8, 74, 40), target=(30, 110, -20), time=4000),
     "sky_evening": dict(world="overworld", cam=(-8, 74, 40), target=(-60, 90, 20), time=11800),
     "storm":       dict(world="overworld", cam=(-8, 74, 40), target=(30, 95, -20), time=6000, rain=1.0, thunder=1.0),
     "rain_lake":   dict(world="overworld", cam=(-10, 68, 36), target=(5, 61, 18), time=6000, rain=1.0),
     "lake_house":  dict(world="overworld", cam=(4, 66, 32), target=(14, 65, 22), time=4000),
+    "sea_glint":   dict(world="sea", cam=(-30, 100, 10), target=(0, 62, 0), time=9500, lookGlint=True, far=256.0),
+    "sea_far":     dict(world="sea", cam=(-30, 100, 10), target=(0, 62, 0), time=9500, lookGlint=True, far=256.0,
+                        coordOffset=(300000.0, 0.0, -800000.0)),
+    "sea_low":     dict(world="sea", cam=(-60, 64.5, 20), target=(40, 70, -30), time=11000, far=256.0),
     "nether":      dict(world="nether", cam=(-20, 44, -20), target=(10, 34, 10), time=6000, fogColor=(0.33, 0.04, 0.03)),
     "end":         dict(world="end", cam=(-30, 70, -30), target=(0, 66, 0), time=6000, fogColor=(0.06, 0.04, 0.08)),
     "nether_soul": dict(world="nether", cam=(-20, 44, -20), target=(10, 34, 10), time=6000, fogColor=(0.106, 0.278, 0.271)),
@@ -689,8 +709,8 @@ SCENES = {
                         endFlash=1.0, flashDir=(0.45, 0.55, 0.6)),
     "end_void":    dict(world="end", cam=(30, 66, 30), target=(75, 40, 75), time=6000, fogColor=(0.06, 0.04, 0.08)),
 }
-WORLD_DIRS = {"overworld": "world0", "nether": "world-1", "end": "world1"}
-WORLD_BUILDERS = {"overworld": S.overworld, "nether": S.nether, "end": S.end}
+WORLD_DIRS = {"overworld": "world0", "sea": "world0", "nether": "world-1", "end": "world1"}
+WORLD_BUILDERS = {"overworld": S.overworld, "sea": S.sea, "nether": S.nether, "end": S.end}
 
 
 def main():
@@ -703,6 +723,7 @@ def main():
     ap.add_argument("--height", type=int, default=360)
     ap.add_argument("--frames", type=int, default=6)
     ap.add_argument("--profile", default=None)
+    ap.add_argument("--pbr", action="store_true", help="synthetic LabPBR normal/height maps on every block")
     ap.add_argument("--set", action="append", default=[], help="OPTION=value or OPTION / !OPTION")
     args = ap.parse_args()
 
@@ -714,6 +735,8 @@ def main():
     win = glfw.create_window(64, 64, "preview", None, None)
     glfw.make_context_current(win)
 
+    global PBR_TEST
+    PBR_TEST = args.pbr
     overrides = {}
     if args.profile:
         props = V.read_properties(SHADERS / "shaders.properties")
@@ -747,7 +770,8 @@ def main():
         Image.fromarray(img).save(out)
         c0 = r.read_buffer(0)
         bad = int(np.count_nonzero(~np.isfinite(c0[..., :3])))
-        print(f"{name}: {out} ({time.time() - t0:.1f}s, mean={img.mean():.1f}, nan/inf in colortex0={bad})")
+        expo = float(r.read_buffer(3)[-1, 0, 3])
+        print(f"{name}: {out} ({time.time() - t0:.1f}s, mean={img.mean():.1f}, exposure={expo:.2f}, nan/inf in colortex0={bad})")
 
 
 if __name__ == "__main__":

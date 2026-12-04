@@ -1,7 +1,7 @@
 // Forward-shaded programs drawn after the deferred passes: translucent terrain
 // (water, glass, ice...), particles, weather, emissive overlays.
 // Variants: PROG_TRANSLUCENT, PROG_PARTICLES, PROG_WEATHER, PROG_EMISSIVE, PROG_LIGHTNING,
-//           PROG_GLINT, PROG_DAMAGE, PROG_CLOUDS, PROG_SKY.
+//           PROG_GLINT, PROG_DAMAGE, PROG_CLOUDS, PROG_SKY. PROG_EYES refines PROG_EMISSIVE.
 #include "/lib/settings.glsl"
 #include "/lib/common/uniforms.glsl"
 #include "/lib/common/math.glsl"
@@ -29,6 +29,10 @@ out vec3 playerPos;
 flat out int materialId;
 flat out vec3 lightDir;
 flat out vec3 lightColor;
+#if defined PROG_WEATHER && defined REALISTIC_RAIN
+uniform sampler2D gtexture;
+flat out float rainSheet;
+#endif
 
 void main() {
 #ifdef PROG_SKY
@@ -56,6 +60,21 @@ void main() {
 
     lightDir = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
     lightColor = skyConstant(SKYC_LIGHT);
+
+#if defined PROG_WEATHER && defined REALISTIC_RAIN
+    // Rain and snow go through the same program. Tell them apart by the texture: the
+    // rain sheet is blue, snow is white (also true for most resource packs).
+    vec3 avg = vec3(0.0);
+    float cover = 0.0;
+    for (int i = 0; i < 12; ++i) {
+        vec2 h = vec2(fract(float(i) * 0.7548777 + 0.31), fract(float(i) * 0.5698403 + 0.17));
+        vec4 s = textureLod(gtexture, h, 0.0);
+        avg += s.rgb * s.a;
+        cover += s.a;
+    }
+    avg /= max(cover, 1e-3);
+    rainSheet = cover > 0.05 && avg.b - avg.r > 0.1 ? 1.0 : 0.0;
+#endif
 
     gl_Position = gl_ProjectionMatrix * vec4(viewPos, 1.0);
     gl_Position.xy += taaClipOffset(frameCounter, viewSize) * gl_Position.w;
@@ -87,6 +106,41 @@ layout(location = 2) out vec4 outGbufferB;
 #else
 /* RENDERTARGETS: 6 */
 layout(location = 0) out vec4 outColor;
+#endif
+
+#if defined PROG_WEATHER && defined REALISTIC_RAIN
+flat in float rainSheet;
+
+// Procedural rain: thin drops stretched by their fall, instead of the vanilla sheet.
+// The vanilla quads give u = one block across and v = four blocks, scrolling with the
+// fall (each column of rain has its own speed). Two layers of cells, one drop at most
+// per cell. Returns the coverage of the pixel by drops.
+float rainStreaks(vec2 uv) {
+    float a = 0.0;
+    for (int layer = 0; layer < 2; ++layer) {
+        float cols = layer == 0 ? 7.0 : 12.0;
+        float rows = layer == 0 ? 2.6 : 3.7;
+        vec2 p = vec2(uv.x * cols, uv.y * rows);
+        float col = floor(p.x);
+        // Every column of cells is shifted: drops never line up in rows.
+        p.y += fract(col * 0.6180340 + float(layer) * 0.37) * 5.0;
+        float row = floor(p.y);
+        vec3 h = hash33(uvec3(ivec3(int(col) & 1023, int(row) & 1023, 31 + layer)));
+        if (h.z > 0.28 * RAIN_AMOUNT) continue;
+        vec2 f = vec2(fract(p.x), fract(p.y));
+        // Width: a few millimetres. Below one pixel the drop keeps one pixel and fades.
+        float halfWidth = (0.006 + 0.006 * h.y) * cols;
+        float pixel = max(fwidth(p.x), 1e-5);
+        float x = abs(f.x - (0.15 + 0.7 * h.x));
+        float line = (1.0 - smoothstep(halfWidth, halfWidth + pixel, x)) * min(1.0, 2.0 * halfWidth / pixel + 0.25);
+        // Length: 0.5 to 1.1 block, soft at both ends, brighter at the head.
+        float len = 0.35 + 0.4 * h.y;
+        float y = (f.y - 0.05 - (0.9 - len) * fract(h.x * 7.3)) / len;
+        float body = smoothstep(0.0, 0.25, y) * (1.0 - smoothstep(0.75, 1.0, y));
+        a += line * body * (0.55 + 0.45 * h.x);
+    }
+    return saturate(a);
+}
 #endif
 
 vec3 ambientAndBlock(vec3 n, vec2 lm) {
@@ -128,6 +182,10 @@ void main() {
     #ifdef PROG_GLINT
     c *= 0.4;
     #endif
+    #ifdef PROG_EYES
+    // Eyes of spiders, endermen...: visible in the dark, not light bulbs.
+    c *= 0.06;
+    #endif
     outColor = vec4(c * albedo.a, albedo.a);
 
   #elif defined PROG_DAMAGE
@@ -136,6 +194,20 @@ void main() {
     outColor = vec4(vec3(0.0), (1.0 - luminance(albedo.rgb)) * albedo.a * 0.6);
 
   #elif defined PROG_WEATHER
+    #ifdef REALISTIC_RAIN
+    if (rainSheet > 0.5) {
+        float drops = rainStreaks(texcoord) * vertexColor.a;
+        if (drops < 0.004) discard;
+        // A drop is a small lens: it shows the light of the sky around it, plus a
+        // glitter towards the sun or the moon and the lamps nearby.
+        vec3 viewDir = normalize(playerPos);
+        float forwardGlow = pow(saturate(dot(viewDir, lightDir)), 6.0);
+        vec3 light = ambientAndBlock(vec3(0.0, 1.0, 0.0), lmcoord) * 1.4
+                   + lightColor * (0.12 + 0.9 * forwardGlow) * skylightFalloff(lmcoord.y);
+        outColor = vec4(vec3(0.82, 0.88, 0.95) * light, drops * 0.5);
+        return;
+    }
+    #endif
     if (albedo.a < 0.01) discard;
     vec3 c = srgbToLinear(albedo.rgb);
     vec3 light = skyIrradiance(vec3(0.0, 1.0, 0.0)) * 1.6 * skylightFalloff(lmcoord.y) + lightColor * 0.15;
@@ -157,13 +229,19 @@ void main() {
     vec3 forward = vec3(0.0);
     float alpha = albedo.a;
     vec3 flatN = n;
+    float waterAlpha = 0.045;
     if (id == MAT_WATER) {
         // Water is fully shaded in composite (refraction, absorption, reflections).
         alpha = 0.0;
         if (abs(n.y) > 0.5) {
             float exposed = linearStep(0.87, 0.97, lmcoord.y);
-            vec3 wn = waterNormal(playerPos + cameraPosition, length(playerPos), exposed);
-            n = n.y > 0.0 ? wn : -wn;
+            // Size of this pixel on the water: grows with distance and at grazing angles.
+            float dist = length(playerPos);
+            float pixelAngle = 2.0 / (gbufferProjection[1][1] * viewHeight);
+            float footprint = dist * pixelAngle / sqrt(max(abs(playerPos.y) / dist, 0.02));
+            vec3 wn = waterNormal(playerPos + cameraPosition, footprint, exposed, waterAlpha);
+            // Tilt the face normal by the waves: flowing water keeps its slope.
+            n = normalize(n + vec3(wn.x, 0.0, wn.z) * sign(n.y));
         }
     } else {
         vec3 diffuse = lightColor * saturate(dot(n, lightDir)) + ambientAndBlock(n, lmcoord);
@@ -175,7 +253,8 @@ void main() {
     outColor = vec4(forward, alpha);
 
     // G-buffer data for composite (blending disabled for these buffers).
-    float smoothness = id == MAT_WATER ? 0.98 : 0.95;
+    // Water: GGX alpha of the unresolved ripples (roughness = (1 - smoothness)^2).
+    float smoothness = id == MAT_WATER ? 1.0 - sqrt(waterAlpha) : 0.95;
     outGbufferA = vec4(
         pack2x8(albedo.r, albedo.g),
         pack2x8(albedo.b, float(id) / 255.0),

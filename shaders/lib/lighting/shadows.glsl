@@ -129,6 +129,11 @@ ShadowSample sampleShadows(vec3 playerPos, vec3 n, float NoL, float dither) {
 #else
         litAll = 1.0;
 #endif
+    } else if (blockerCount == float(searchSamples)) {
+        // Every search tap is behind an opaque occluder: deep in shadow, the filter
+        // would return 0 as well (big win under trees and in the shade of buildings).
+        lit = 0.0;
+        litAll = 0.0;
     } else {
         for (int i = 0; i < SHADOW_SAMPLES; ++i) {
             vec3 c = vec3(coord.xy + vogelDisk(i, SHADOW_SAMPLES, phi) * radius, coord.z);

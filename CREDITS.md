@@ -36,6 +36,9 @@ Techniques publiques, réimplémentées pour Solstice :
 - **Séquence R2** — M. Roberts, *The Unreasonable Effectiveness of Quasirandom Sequences* (2018).
 - **Hash entier** — C. Wellons, *lowbias32* (2018).
 - **Encodage octaédrique des normales** — Cigolle et al., *A Survey of Efficient Representations for Independent Unit Vectors* (JCGT 2014).
+- **Parallax occlusion mapping** — N. Tatarchuk, *Practical Parallax Occlusion Mapping* (SIGGRAPH 2006) ; hauteur lue dans l'alpha de la normal map (LabPBR).
+- **Ombres de contact** — marche de rayon en espace écran vers la lumière (technique courante, réécrite ici).
+- **Caustiques** — luminosité = inverse du jacobien de la réfraction de la surface (optique géométrique).
 - **PCSS** — R. Fernando, *Percentage-Closer Soft Shadows* (NVIDIA, 2005) ; disque de Vogel pour l'échantillonnage.
 - **GTAO** — J. Jimenez, X. Wu, A. Pesce, A. Jarabo, *Practical Real-Time Strategies for Accurate Indirect Occlusion* (2016), y compris l'approximation multi-rebond.
 - **Lumière volumétrique** — intégration par segments homogènes (S. Hillaire, *Physically Based and Unified Volumetric Rendering in Frostbite*, 2015).

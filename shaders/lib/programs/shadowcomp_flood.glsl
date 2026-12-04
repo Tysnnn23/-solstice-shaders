@@ -1,9 +1,12 @@
 // Colored light floodfill (compute, once per frame after the shadow pass).
-// Each air voxel takes the average of its 6 neighbours from the previous frame
-// (shifted when the camera crosses a block boundary), emitters inject their color,
-// opaque blocks stop the light. Ping-pong: even frames read floodA and write floodB.
+// The volume follows the rule of vanilla light: a voxel takes the brightest of its 6
+// neighbours from the previous frame (shifted when the camera crosses a block boundary)
+// minus one light level, emitters inject their hue at their own level, opaque blocks
+// stop the light. So at any point the color is the one of the source that
+// actually gives the vanilla light level there; a big lava lake no longer tints a cave
+// 30 blocks away (a sum of sources would). Ping-pong: even frames read floodA, write floodB.
 // The result is used for the *color* of block light; its intensity still comes from
-// the vanilla light level, which already handles occlusion and distance.
+// the vanilla light level.
 #include "/lib/settings.glsl"
 #include "/lib/common/uniforms.glsl"
 #include "/lib/common/math.glsl"
@@ -25,8 +28,6 @@ layout(r32ui) uniform readonly uimage3D voxelMap;
 layout(rgba16f) uniform image3D floodA;
 layout(rgba16f) uniform image3D floodB;
 
-#define FLOOD_GAIN 0.995
-
 // rgb = light, a = luminance of the part emitted by flames (drives the flicker).
 vec4 readPrevious(ivec3 v, bool even) {
     if (!insideVoxelVolume(v)) return vec4(0.0);
@@ -44,24 +45,45 @@ void main() {
     int emission = int((voxel >> 8u) & 15u);
     bool solid = (voxel & VOXEL_SOLID_BIT) != 0u;
 
+    // rgb = hue * light level / 15 (brightest channel = level), a = same for flames only.
     vec4 light = vec4(0.0);
-    if (emission > 0) {
-        vec4 e = emitterLight(id > 0 ? id : -1);
-        light.rgb = e.rgb * e.a * (float(emission) / 15.0);
-        light.a = emitterFlickers(id) ? luminance(light.rgb) : 0.0;
-    } else if (!solid) {
+    if (!solid) {
         ivec3 p = v + shift;
-        vec4 sum = readPrevious(p + ivec3(1, 0, 0), even) + readPrevious(p - ivec3(1, 0, 0), even)
-                 + readPrevious(p + ivec3(0, 1, 0), even) + readPrevious(p - ivec3(0, 1, 0), even)
-                 + readPrevious(p + ivec3(0, 0, 1), even) + readPrevious(p - ivec3(0, 0, 1), even);
-        // Gain < 1 keeps the propagation stable: the field decays roughly like
-        // exp(-r / 6) / r around a source, so nearby emitters dominate the mix.
-        light = sum * (FLOOD_GAIN / 6.0);
+        vec4 n[6] = vec4[6](
+            readPrevious(p + ivec3(1, 0, 0), even), readPrevious(p - ivec3(1, 0, 0), even),
+            readPrevious(p + ivec3(0, 1, 0), even), readPrevious(p - ivec3(0, 1, 0), even),
+            readPrevious(p + ivec3(0, 0, 1), even), readPrevious(p - ivec3(0, 0, 1), even));
+        float top = 0.0;
+        for (int i = 0; i < 6; ++i) top = max(top, maxOf(n[i].rgb));
+        if (top > 1.0 / 15.0) {
+            // The brightest neighbour gives the level, as in vanilla. Its hue wins too:
+            // neighbours only blend in when they are about as bright (weight = ratio^6),
+            // so two lights mix where they meet and nowhere else.
+            vec4 acc = vec4(0.0);
+            float wsum = 0.0;
+            for (int i = 0; i < 6; ++i) {
+                float w = maxOf(n[i].rgb) / top;
+                w *= w; w = w * w * w;
+                acc += n[i] * w;
+                wsum += w;
+            }
+            acc /= wsum;
+            // One level lost per block, hue kept.
+            light = acc * ((top - 1.0 / 15.0) / max(maxOf(acc.rgb), 1e-4));
+        }
+    }
+    if (emission > 0) {
+        float level = float(emission) / 15.0;
+        if (level >= maxOf(light.rgb)) {
+            vec4 e = emitterLight(id > 0 ? id : -1);
+            light.rgb = e.rgb / maxOf(e.rgb) * level;
+            light.a = emitterFlickers(id) ? level : 0.0;
+        }
     }
 
     // Persistent volume: an invalid value would spread and never decay.
     if (any(isnan(light)) || any(isinf(light))) light = vec4(0.0);
-    light = clamp(light, vec4(0.0), vec4(64.0));
+    light = clamp(light, vec4(0.0), vec4(1.0));
 
     if (even) imageStore(floodB, v, light);
     else      imageStore(floodA, v, light);

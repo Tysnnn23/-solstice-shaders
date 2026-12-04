@@ -30,6 +30,7 @@ const float shadowDistance = 160.0; // [64.0 96.0 128.0 160.0 192.0 224.0 256.0]
 #define SHADOW_SOFTNESS 1.0 // [0.25 0.5 1.0 1.5 2.0 3.0]
 #define COLORED_SHADOWS
 #define SSS_STRENGTH 1.0 // [0.0 0.5 1.0 1.5 2.0]
+#define CONTACT_SHADOWS
 #define AO_MODE 2 // [0 1 2 3]
 #define AO_STRENGTH 1.0 // [0.5 0.75 1.0 1.25 1.5 2.0]
 #define AO_RADIUS 1.5 // [0.75 1.0 1.5 2.0 3.0]
@@ -40,6 +41,8 @@ const float shadowDistance = 160.0; // [64.0 96.0 128.0 160.0 192.0 224.0 256.0]
 #define VL_DENSITY 1.0 // [0.25 0.5 0.75 1.0 1.5 2.0 3.0]
 #define VL_MORNING_FOG 1.0 // [0.0 0.5 1.0 1.5 2.0 3.0]
 #define SCREEN_GODRAYS
+#define GODRAY_STRENGTH 1.5 // [0.5 0.75 1.0 1.5 2.0 3.0 4.0]
+#define UNDERWATER_RAYS
 
 // ---------------------------------------------------------------- Water & reflections
 #define WATER_WAVES
@@ -51,6 +54,7 @@ const float shadowDistance = 160.0; // [64.0 96.0 128.0 160.0 192.0 224.0 256.0]
 #define WATER_BIOME_TINT 0.3 // [0.0 0.15 0.3 0.5 0.75 1.0]
 #define WATER_CAUSTICS
 #define CAUSTICS_STRENGTH 1.0 // [0.5 0.75 1.0 1.5 2.0]
+#define CLOUD_REFLECTIONS
 #define SSR_MODE 2 // [0 1 2 3]
 #define SSR_STEPS 20 // [12 16 20 24 32 48]
 #define RAIN_PUDDLES
@@ -61,6 +65,10 @@ const float shadowDistance = 160.0; // [64.0 96.0 128.0 160.0 192.0 224.0 256.0]
 #define LABPBR
 #define NORMAL_MAPPING
 #define NORMAL_MAP_AO 1.0 // [0.0 0.5 1.0]
+#define POM
+#define POM_DEPTH 0.25 // [0.1 0.15 0.2 0.25 0.35 0.5]
+#define POM_STEPS 24 // [8 12 16 24 32 48 64]
+#define POM_DISTANCE 24 // [12 16 24 32 48 64]
 #define WAVING_PLANTS
 #define WAVING_SPEED 1.0 // [0.5 0.75 1.0 1.5 2.0]
 
@@ -85,6 +93,8 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #define CIRRUS_AMOUNT 0.5 // [0.0 0.25 0.5 0.75 1.0]
 #define CLOUD_SHADOWS
 #define LIGHTNING_FLASH
+#define REALISTIC_RAIN
+#define RAIN_AMOUNT 1.0 // [0.5 0.75 1.0 1.5 2.0]
 
 // ---------------------------------------------------------------- Nether & End
 #define NETHER_FOG_DENSITY 1.0 // [0.25 0.5 0.75 1.0 1.5 2.0 3.0]
@@ -122,6 +132,16 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 // "#if defined NAME" does not count. Keep one reference per boolean option here:
 // tools/validate.py fails if one is missing.
 #ifdef COLORED_LIGHTS
+#endif
+#ifdef CONTACT_SHADOWS
+#endif
+#ifdef UNDERWATER_RAYS
+#endif
+#ifdef CLOUD_REFLECTIONS
+#endif
+#ifdef POM
+#endif
+#ifdef REALISTIC_RAIN
 #endif
 #ifdef HAND_LIGHT
 #endif

@@ -180,6 +180,18 @@ def overworld():
     w.set(cx, cy + 5, cz + 5, "glowstone")
     w.set(cx + 2, cy, cz - 5, "iron_block")
     w.set(cx - 2, cy, cz + 5, "amethyst_cluster")
+    # second, unlit room with a pool (cave water test), only a dim amethyst cluster in a corner
+    px0, py0, pz0 = 28, 50, -6
+    for x in range(px0 - 6, px0 + 7):
+        for y in range(py0 - 3, py0 + 5):
+            for z in range(pz0 - 6, pz0 + 7):
+                edge = x in (px0 - 6, px0 + 6) or y in (py0 - 3, py0 + 4) or z in (pz0 - 6, pz0 + 6)
+                w.set(x, y, z, "stone" if edge or y < py0 else "air")
+    for x in range(px0 - 3, px0 + 4):
+        for z in range(pz0 - 4, pz0 + 2):
+            for y in (py0 - 2, py0 - 1):
+                w.set(x, y, z, "water")
+    w.set(px0 + 5, py0, pz0 + 5, "amethyst_cluster")
     # small glass house by the lake
     hx, hz = 14, 22
     hy = int(h[hx - w.origin[0], hz - w.origin[2]]) + 1
@@ -197,6 +209,24 @@ def overworld():
                     w.set(x, y, z, "air")
     w.set(hx, hy + 3, hz, "lantern")
     w.set(hx + 1, hy, hz + 1, "sea_lantern")
+    return w
+
+
+def sea():
+    """Open ocean with a sandy bottom and one small island (sun glint and reflection tests)."""
+    w = World(sx=192, sy=40, sz=192, y0=44)
+    xs = np.arange(w.sx) + w.origin[0]
+    zs = np.arange(w.sz) + w.origin[2]
+    X, Z = np.meshgrid(xs, zs, indexing="ij")
+    h = 52 + 2.0 * np.sin(X * 0.07) * np.cos(Z * 0.06) + 16 * np.exp(-((X - 40) ** 2 + (Z + 30) ** 2) / 260.0)
+    h = np.round(h).astype(int)
+    for i in range(w.sx):
+        for k in range(w.sz):
+            top = h[i, k]
+            w.b[i, :max(top - 2 - w.y0, 0), k] = IDX["stone"]
+            w.b[i, max(top - 2 - w.y0, 0):top + 1 - w.y0, k] = IDX["grass_block"] if top >= 63 else IDX["sand"]
+            if top < 62:
+                w.b[i, top + 1 - w.y0:63 - w.y0, k] = IDX["water"]
     return w
 
 
@@ -279,6 +309,24 @@ def flood_light(w, sky=True):
     skyl = spread(skyl)
     blk = spread(blk)
     return skyl, blk, opaque
+
+
+def make_pbr_normals():
+    """256x256 LabPBR-style normal texture for --pbr: the same brick relief on every tile.
+    rg = normal (DirectX convention: green towards +v), b = AO, a = height (1 = top)."""
+    T = 16
+    y, x = np.mgrid[0:T, 0:T]
+    row = y // 4
+    xs = (x + (row % 2) * 4) % 8
+    mortar = (y % 4 == 0) | (xs == 0)
+    h = np.where(mortar, 0.25, 1.0).astype(np.float32)
+    h = np.where((~mortar) & ((y % 4 == 1) | (y % 4 == 3) | (xs == 1) | (xs == 7)), 0.8, h)
+    dx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * 0.5
+    dy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * 0.5
+    nrm = np.stack([-dx * 2.0, -dy * 2.0, np.ones_like(h)], -1)
+    nrm /= np.linalg.norm(nrm, axis=-1, keepdims=True)
+    tile = np.concatenate([nrm[..., :2] * 0.5 + 0.5, np.ones((T, T, 1), np.float32), h[..., None]], -1)
+    return np.tile(tile, (16, 16, 1))
 
 
 # ----------------------------------------------------------------------------- mesh
@@ -377,6 +425,11 @@ def build_mesh(w):
             else:
                 cuv = [(c[0] * 16, c[2] * 16) for c in corners]
             uv = uvs_for(tile, cuv)
+            # Tangent = world direction of +u; w follows the Iris rule (+1 when +v runs
+            # along cross(tangent, normal)).
+            tan = (0, 0, 1) if n[0] != 0 else (1, 0, 0)
+            vdir = (0, -1, 0) if n[1] == 0 else (0, 0, 1)
+            tan_w = 1.0 if float(np.dot(np.cross(tan, n), vdir)) > 0 else -1.0
             face_tint = tint if (name != "grass_block" or n[1] == 1) else (1, 1, 1)
             for c, t in zip(corners, uv):
                 # vanilla-like corner AO
@@ -394,6 +447,6 @@ def build_mesh(w):
                     ao = 1.0
                 py = c[1] - (drop if c[1] == 1 else 0)
                 out.extend([wx + c[0], wy + py, wz + c[2], t[0], t[1], lm[0], lm[1], *face_tint, ao,
-                            *n, ent, 0, 0, 0, *tan, 1, (tile % 16 + 0.5) / 16, (tile // 16 + 0.5) / 16,
+                            *n, ent, 0, 0, 0, *tan, tan_w, (tile % 16 + 0.5) / 16, (tile // 16 + 0.5) / 16,
                             (0.5 - c[0]) * 64, (0.5 - c[1]) * 64, (0.5 - c[2]) * 64, emit])
     return np.array(opaque_v, np.float32).reshape(-1, STRIDE), np.array(trans_v, np.float32).reshape(-1, STRIDE), (skyl, blk)

@@ -27,9 +27,8 @@ uniform sampler2D colortex4;
 
 #if defined USE_FLOOD && defined FOG_BLOCKLIGHT
 #define FOG_FLOOD
-// Flood values -> in-scattered radiance (the flood has an arbitrary scale, see
-// shadowcomp_flood.glsl; tuned so a torch makes a halo of a few blocks).
-const float FOG_FLOOD_GAIN = 2.0;
+// In-scattered radiance of a level-15 source one block away (the halo of a torch).
+const float FOG_FLOOD_GAIN = 0.3;
 #endif
 
 #ifdef VSH
@@ -71,18 +70,75 @@ layout(location = 0) out vec4 outVolumetric;
 vec3 fogBlockLight(vec3 p) {
 #ifdef FOG_FLOOD
     vec3 f = floodLightAt(p).rgb;
-    // The flood decays like exp(-r/6)/r, slower than real inverse-square light: cut its
-    // weak tail so only the air close to a source glows (no warm veil over a whole night).
-    float l = luminance(f);
-    return f * (saturate((l - 0.012) / max(l, 1e-6)) * FOG_FLOOD_GAIN);
+    float top = maxOf(f);
+    if (top < 0.55) return vec3(0.0);
+    // The flood stores the light level: turn it back into a distance to a full-strength
+    // source and apply an inverse-square falloff, cut after a few blocks so only the air
+    // close to a bright source glows (no warm veil over a whole night, none around
+    // dim sources such as glow lichen).
+    float d = (1.0 - top) * 15.0;
+    float halo = saturate(1.0 - d / 6.0) / (1.0 + d * d);
+    return f / max(luminance(f), 1e-4) * (halo * FOG_FLOOD_GAIN);
 #else
     return vec3(0.0);
 #endif
 }
 
+#if defined UNDERWATER_RAYS && !defined WORLD_NETHER
+// Bright and dark bands of the light refracted by the waves, in a plane across the light
+// direction: constant along a light ray, so the bands read as shafts. Mean ~1.
+float shaftPattern(vec3 worldPos) {
+    vec2 q = worldPos.xz - lightDir.xz * (worldPos.y / max(lightDir.y, 0.2));
+    float t = frameTimeCounter * WATER_WAVE_SPEED;
+    float a = valueNoise2(q * 0.55 + vec2(t * 0.22, -t * 0.13));
+    float b = valueNoise2(q * 1.7 - vec2(t * 0.31, t * 0.19));
+    float s = a * 0.65 + b * 0.35;
+    return 0.3 + 2.4 * smoothstep(0.38, 0.72, s);
+}
+#endif
+
 void main() {
     ivec2 px = ivec2(gl_FragCoord.xy) * 2;
-    if (px.x >= int(viewWidth) || px.y >= int(viewHeight) || isEyeInWater != 0) {
+    if (px.x >= int(viewWidth) || px.y >= int(viewHeight)) {
+        outVolumetric = vec4(0.0, 0.0, 0.0, 1.0);
+        return;
+    }
+#if defined UNDERWATER_RAYS && !defined WORLD_NETHER
+    if (isEyeInWater == 1) {
+        // Under water the pass returns, in r, how much of the sun reaches the water along
+        // the view ray (shadow map + refraction bands). composite uses it to modulate the
+        // light scattered by the water: shafts of light coming down from the surface.
+        float depthW = texelFetch(depthtex0, px, 0).r;
+        vec2 uvW = (vec2(px) + 0.5) / viewSize;
+        vec3 posW = viewToPlayer(screenToView(uvW, depthW));
+        float distW = length(posW);
+        vec3 dirW = posW / max(distW, 1e-4);
+        float maxW = min(depthW >= 1.0 ? 40.0 : distW, 40.0);
+        float jitterW = ignTemporal(gl_FragCoord.xy, frameCounter);
+        vec3 s0 = projectOrtho(shadowProjection, transformPoint(shadowModelView, vec3(0.0)));
+        vec3 s1 = projectOrtho(shadowProjection, transformPoint(shadowModelView, dirW * maxW));
+        const int stepsW = VL_STEPS / 2 + 4;
+        float sum = 0.0, wsum = 0.0;
+        for (int i = 0; i < stepsW; ++i) {
+            float x = (float(i) + jitterW) / float(stepsW);
+            float t = maxW * x;
+            // What reaches the eye from there: the water absorbs the far samples.
+            float w = exp(-t * 0.09);
+            vec3 sc = mix(s0, s1, x);
+            float visible = 1.0;
+            if (max(abs(sc.x), abs(sc.y)) < 1.0) {
+                vec3 coord = distortShadowClip(sc) * 0.5 + 0.5;
+                visible = compareOpaque(vec3(coord.xy, coord.z - 1e-4));
+            }
+            if (visible > 0.0) visible *= shaftPattern(dirW * t + cameraPosition);
+            sum += visible * w;
+            wsum += w;
+        }
+        outVolumetric = vec4(sum / max(wsum, 1e-4), 0.0, 0.0, 1.0);
+        return;
+    }
+#endif
+    if (isEyeInWater != 0) {
         outVolumetric = vec4(0.0, 0.0, 0.0, 1.0);
         return;
     }
@@ -124,7 +180,7 @@ void main() {
     if (maxDist < 0.1) { outVolumetric = vec4(0.0, 0.0, 0.0, 1.0); return; }
 
     float mu = dot(dir, lightDir);
-    vec3 sunScatter = lightColor * vlPhase(mu);
+    vec3 sunScatter = lightColor * vlPhase(mu) * GODRAY_STRENGTH;
   #ifdef WORLD_END
     vec3 albedo = END_FOG_TINT;
     // The flash lights the haze from its direction (no shadows: it is far and diffuse).

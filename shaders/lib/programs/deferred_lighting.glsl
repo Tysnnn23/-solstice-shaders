@@ -114,6 +114,39 @@ vec3 multiBounceAo(float ao, vec3 albedo) {
     return max(vec3(ao), ((ao * a + b) * ao + c) * ao);
 }
 
+#ifdef CONTACT_SHADOWS
+// Short screen-space march towards the light. It catches what the shadow map is too
+// coarse for: the foot of grass and flowers, ledges, items and entities on the ground.
+// Returns the visibility of the light (1 = lit).
+float contactShadow(vec3 viewPos, vec3 lightView, float dither) {
+    float dist = -viewPos.z;
+    if (dist > 96.0) return 1.0;
+    const int steps = 8;
+    // Longer rays far away so they still cover a few pixels.
+    float len = clamp(dist * 0.03, 0.14, 0.9);
+    vec3 stepV = lightView * (len / float(steps));
+    vec3 p = viewPos + stepV * (0.35 + dither);
+    float bias = 0.012 + 0.0025 * dist;
+    float thickness = 0.12 + 0.02 * dist;
+    for (int i = 0; i < steps; ++i) {
+        if (p.z > -near) break;
+        vec3 s = viewToScreen(p);
+        if (any(lessThan(s.xy, vec2(0.0))) || any(greaterThanEqual(s.xy, vec2(1.0)))) break;
+        float d = texelFetch(depthtex0, ivec2(s.xy * viewSize), 0).r;
+        if (!isHand(d)) {
+            float behind = -p.z - linearDepth(d);
+            if (behind > bias && behind < thickness) {
+                // Fade with the distance along the ray (soft tip) and far from the camera.
+                float along = (float(i) + dither) / float(steps);
+                return mix(1.0, smoothstep(0.55, 1.0, along), linearStep(96.0, 64.0, dist));
+            }
+        }
+        p += stepV;
+    }
+    return 1.0;
+}
+#endif
+
 vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao) {
     vec3 worldPos = playerPos + cameraPosition;
     // Rain: darker, glossier materials and puddles (composite repeats this for reflections).
@@ -144,14 +177,24 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao) {
     vec3 shadow = vec3(1.0);
     float thickness = 0.0;
 #ifdef USE_SHADOWS
-    if (maxOf(lightColor) > 1e-5 && (flatNoL > 0.0 || g.sss > 0.0)) {
+    // No sky light at all (caves): the leak guard below would zero the sun anyway,
+    // so the whole shadow lookup is skipped.
+    if (g.lightmap.y < 0.004) {
+        shadow = vec3(0.0);
+    } else if (maxOf(lightColor) > 1e-5 && (flatNoL > 0.0 || g.sss > 0.0)) {
         float dither = ignTemporal(gl_FragCoord.xy, frameCounter);
         ShadowSample sh = sampleShadows(playerPos, g.flatNormal, flatNoL, dither);
         shadow = sh.light;
         thickness = sh.thickness;
 #ifdef WATER_CAUSTICS
         // Light that went through water is focused by the waves.
-        if (sh.waterDepth > 0.0) shadow *= waterCaustics(worldPos + lightDir * sh.waterDepth, sh.waterDepth);
+        if (sh.waterDepth > 0.0 && maxOf(shadow) > 0.004) shadow *= waterCaustics(worldPos + lightDir * sh.waterDepth, sh.waterDepth);
+#endif
+#ifdef CONTACT_SHADOWS
+        // Plants light up by transmission and the hand has its own depth range: skip both.
+        if (g.sss <= 0.0 && g.id != MAT_HAND && maxOf(shadow) > 0.02) {
+            shadow *= contactShadow(playerToView(playerPos), mat3(gbufferModelView) * lightDir, dither);
+        }
 #endif
     } else if (g.sss <= 0.0) {
         shadow = vec3(0.0);

@@ -85,6 +85,28 @@ vec3 reflectedSky(vec3 r) {
 #endif
     return sky;
 }
+
+// Sky seen in the water. Where the reflected direction is on screen and shows the sky,
+// the volumetric clouds already rendered for that direction are reused: the reflection
+// then matches the real clouds instead of the flat stand-in.
+vec3 reflectedSkyWater(vec3 r) {
+    vec3 sky = reflectedSky(r);
+#if defined USE_CLOUDS && defined VOLUMETRIC_CLOUDS && defined CLOUD_REFLECTIONS
+    vec3 rv = mat3(gbufferModelView) * r;
+    if (rv.z < -0.05) {
+        vec2 suv = viewToScreen(rv * (64.0 / -rv.z)).xy;
+        vec2 edge = smoothstep(vec2(0.0), vec2(0.1), suv) * smoothstep(vec2(0.0), vec2(0.1), 1.0 - suv);
+        float w = edge.x * edge.y;
+        if (w > 0.0 && texelFetch(depthtex0, ivec2(suv * viewSize), 0).r >= 1.0) {
+            vec2 cuv = min(suv * CLOUD_PASS_SCALE, vec2(CLOUD_PASS_SCALE) - 1.5 / viewSize);
+            vec4 cl = textureLod(colortex7, cuv, 0.0);
+            sky = mix(sky, sampleSkyView(r) * cl.a + cl.rgb, w);
+        }
+    }
+#endif
+    return sky;
+}
+
 // The volumetric pass needs the shadow map, except in the Nether (no sun).
 #if defined VOLUMETRIC_LIGHT && (defined SHADOWS || defined WORLD_NETHER)
 #define USE_VL
@@ -131,7 +153,7 @@ float sunVisibility(vec3 playerPos, float skyLight) {
 vec3 waterAmbient(float skyLight, float blockLight) {
     return skyIrradiance(vec3(0.0, 1.0, 0.0)) * skylightFalloff(skyLight)
          + blackbody(float(BLOCKLIGHT_TEMP)) * BLOCKLIGHT_INTENSITY * blocklightFalloff(blockLight) * 0.5
-         + minimumLight();
+         + minimumLight() * 0.4;
 }
 
 vec3 shadeWater(GBuffer g, ivec2 px, vec2 uv, float depth0, vec3 viewPos0, vec3 playerPos0, vec3 dir, float dither) {
@@ -147,6 +169,11 @@ vec3 shadeWater(GBuffer g, ivec2 px, vec2 uv, float depth0, vec3 viewPos0, vec3 
     // --- refraction: shift the lookup by the wave tilt, scaled by the depth behind it.
     float depth1 = texelFetch(depthtex1, px, 0).r;
     float waterDepth = depth1 >= 1.0 ? 64.0 : distance(viewPos0, screenToView(uv, depth1));
+    // Only the front face of the water is known. Through a top face the water goes on down
+    // to whatever lies behind; through a side face (waterfall, flowing sheet) it is about
+    // one block thick, however far the wall behind it is.
+    float maxThickness = abs(g.flatNormal.y) > 0.5 ? 64.0 : 1.2;
+    waterDepth = min(waterDepth, maxThickness);
     vec3 tiltView = mat3(gbufferModelView) * (n - g.flatNormal);
     vec2 offsetView = tiltView.xy * min(waterDepth, 6.0) * 0.3 * WATER_REFRACTION;
     vec2 refrUv = uv + offsetView / max(-viewPos0.z, 0.5) * vec2(gbufferProjection[0][0], gbufferProjection[1][1]) * 0.5;
@@ -158,9 +185,15 @@ vec3 shadeWater(GBuffer g, ivec2 px, vec2 uv, float depth0, vec3 viewPos0, vec3 
     vec3 body;
     if (!fromBelow) {
         float d = depthR >= 1.0 ? 64.0 : distance(viewPos0, screenToView(refrUv, depthR));
+        d = min(d, maxThickness);
         body = behind * waterTransmittance(d) + waterInscatter(d, ambient, sun, 0.35, tint);
     } else {
         body = behind;  // air above; the water between the eye and the surface is fogged later
+        // Snell's window: the whole sky is squeezed into a cone of ~97 degrees overhead.
+        vec3 t = refract(dir, -n, 1.33);
+        if (depthR >= 1.0 && dot(t, t) > 0.0) {
+            body = sampleSkyView(t) + sun * pow(saturate(dot(t, lightDir)), 900.0) * 60.0;
+        }
     }
 
     // --- reflection
@@ -171,7 +204,7 @@ vec3 shadeWater(GBuffer g, ivec2 px, vec2 uv, float depth0, vec3 viewPos0, vec3 
         F = fresnelSchlick(NoV, vec3(0.02));
         vec3 r = reflect(-v, n);
         r.y = abs(r.y);  // steep waves must not reflect the water itself
-        refl = reflectedSky(r) * skylightFalloff(g.lightmap.y);
+        refl = reflectedSkyWater(r) * skylightFalloff(g.lightmap.y);
 #if SSR_MODE >= 1
         vec3 hit;
         vec4 ssr = traceScreenSpace(viewPos0, mat3(gbufferModelView) * r, dither, depthtex1, colortex0, hit);
@@ -181,12 +214,24 @@ vec3 shadeWater(GBuffer g, ivec2 px, vec2 uv, float depth0, vec3 viewPos0, vec3 
         // Water -> air: total internal reflection outside Snell's window.
         float sinT2 = 1.33 * 1.33 * (1.0 - NoV * NoV);
         F = sinT2 >= 1.0 ? vec3(1.0) : fresnelSchlick(sqrt(1.0 - sinT2), vec3(0.02));
-        // Mirror of the deep water below (darker than the lit surface layer).
-        refl = waterInscatter(64.0, ambient, sun, 0.35, tint) * 0.45;
+        // Mirror of the water below: the deep-water glow in the reflected direction
+        // (darker straight down), and the lake bed where the ray finds it on screen.
+        vec3 r = reflect(dir, n);
+        r.y = -abs(r.y);
+        refl = waterInscatter(64.0, ambient, sun, 0.35, tint) * mix(0.25, 0.6, saturate(1.0 + r.y * 1.5));
+#if SSR_MODE >= 1
+        vec3 hit;
+        vec4 ssr = traceScreenSpace(viewPos0, mat3(gbufferModelView) * r, dither, depthtex1, colortex0, hit);
+        if (ssr.a > 0.0) {
+            float seg = distance(viewToPlayer(screenToView(hit.xy, hit.z)), playerPos0);
+            vec3 bed = ssr.rgb * waterTransmittance(seg) + waterInscatter(seg, ambient, sun, 0.35, tint);
+            refl = mix(refl, bed, ssr.a);
+        }
+#endif
     }
     vec3 color = mix(body, refl, F);
     // Sun / moon glint.
-    if (!fromBelow) color += sun * specularGGX(n, v, lightDir, 0.02, vec3(0.02));
+    if (!fromBelow) color += sun * specularGGX(n, v, lightDir, roughnessFromSmoothness(g.smoothness), vec3(0.02));
     return color;
 }
 
@@ -229,11 +274,11 @@ vec3 opaqueReflections(vec3 color, ivec2 px, vec3 viewPos, vec3 playerPos, vec3 
 }
 
 // Camera inside water: absorption + scattering between the eye and the scene.
-vec3 underwaterFog(vec3 color, float dist, vec3 dir) {
+vec3 underwaterFog(vec3 color, float dist, vec3 dir, float shafts) {
     float eyeSky = eyeSkyLight();
     float eyeBlock = saturate(float(eyeBrightnessSmooth.x) / 240.0);
     vec3 ambient = waterAmbient(eyeSky, eyeBlock);
-    vec3 sun = lightColor * eyeSky * eyeSky;
+    vec3 sun = lightColor * eyeSky * eyeSky * shafts;
     // Forward scattering makes the water glow towards the sun.
     float phase = min(hgPhase(dot(dir, lightDir), 0.6) * 4.0 * PI, 6.0);
     vec3 tint = waterScatterTint(srgbToLinear(fogColor));
@@ -295,7 +340,13 @@ void main() {
   #endif
 #endif
     if (isEyeInWater == 1) {
-        color = underwaterFog(color, dist, dir);
+        float shafts = 1.0;
+#if defined USE_VL && defined UNDERWATER_RAYS && !defined WORLD_NETHER
+        vec4 rays = upsampleBilateral(colortex5, gl_FragCoord.xy, depth0 >= 1.0 ? 1e4 : linearDepth(depth0), 0.5);
+        // Alpha 2 = the VL pass did not run (see below).
+        if (rays.a < 1.5) shafts = rays.r;
+#endif
+        color = underwaterFog(color, dist, dir, shafts);
     } else if (isEyeInWater == 2) {
         // Lava: thick, self-lit.
         color = mix(color, srgbToLinear(fogColor) * 2.5, 1.0 - exp(-dist * 1.6));

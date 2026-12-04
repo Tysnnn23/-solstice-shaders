@@ -83,7 +83,7 @@ vec3 debugTile(int tile, vec2 uv) {
 #ifdef USE_FLOOD
         // Horizontal slice of the light volume at eye level, player at the center.
         vec3 vp = vec3(uv.x, 0.5, uv.y) * vec3(VOXEL_SIZE);
-        return debugHdr(sampleFlood(vp).rgb * 4.0);
+        return debugHdr(sampleFlood(vp).rgb);
 #else
         return vec3(0.3, 0.0, 0.0);
 #endif

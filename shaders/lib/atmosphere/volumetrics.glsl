@@ -32,9 +32,10 @@ float mediumDensity(Medium m, float worldY) {
     return m.haze * exp(-max(h, -20.0) / 90.0) + m.mist * exp(-max(h, 0.0) / 14.0);
 }
 
-// Two-lobe phase: strong forward scattering (rays towards the sun) + soft back lobe.
+// Three-lobe phase: strong forward scattering (rays towards the sun), a wide lobe that
+// keeps shafts readable when seen from the side, and a soft back lobe.
 float vlPhase(float mu) {
-    return 0.8 * hgPhase(mu, 0.72) + 0.2 * hgPhase(mu, -0.25);
+    return 0.6 * hgPhase(mu, 0.72) + 0.28 * hgPhase(mu, 0.15) + 0.12 * hgPhase(mu, -0.25);
 }
 
 #endif

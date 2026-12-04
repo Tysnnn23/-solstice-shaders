@@ -1,6 +1,7 @@
 // Block light shared by deferred and forward shading.
 //  - Intensity: vanilla light level (it already handles occlusion and distance).
-//  - Color: floodfill volume when COLORED_LIGHTS is on (see shadowcomp_flood.glsl),
+//  - Color: floodfill volume when COLORED_LIGHTS is on (see shadowcomp_flood.glsl;
+//    rgb = hue * light level / 15, a = the same for flames only),
 //    otherwise one blackbody color.
 //  - Direction: gradient of the floodfill, so normal maps and faces turned away from a
 //    source darken a little (DIRECTIONAL_BLOCKLIGHT).
@@ -30,12 +31,14 @@ BlockLight blockLightAt(vec3 playerPos, vec3 flatNormal, vec3 normal) {
     if (all(greaterThan(vp, vec3(1.5))) && all(lessThan(vp, size - 1.5))) {
         vec4 f = sampleFlood(vp);
         float lum = luminance(f.rgb);
-        if (lum > 1e-7) {
+        float top = maxOf(f.rgb);
+        // Below half a light level the volume holds no usable hue.
+        if (top > 0.03) {
             // Fade to the default color near the border of the volume.
             vec3 edgeDist = min(vp, size - vp);
             float edge = saturate(minOf(edgeDist) / 8.0 - 0.2);
             b.color = mix(b.color, f.rgb / lum, edge);
-            b.flame = mix(1.0, saturate(f.a / lum), edge);
+            b.flame = mix(1.0, saturate(f.a / top), edge);
             // Constant-folded away when the option is 0 (float macros cannot go in #if).
             if (DIRECTIONAL_BLOCKLIGHT > 0.0) {
             vec3 grad = vec3(

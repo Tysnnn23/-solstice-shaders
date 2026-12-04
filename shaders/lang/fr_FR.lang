@@ -203,3 +203,23 @@ option.LENS_FLARE.comment=Reflets colorés quand on regarde vers le soleil.
 option.LENS_FLARE_STRENGTH=Force des reflets
 option.DEBUG_VIEW=Vue de diagnostic
 option.DEBUG_VIEW.comment=Affiche 16 vignettes des étapes internes du rendu. Sert à trouver un bug : active-la, fais une capture d'écran, puis désactive-la.
+option.CONTACT_SHADOWS=Ombres de contact
+option.CONTACT_SHADOWS.comment=Petites ombres précises au pied des objets (herbe, rebords, entités), tracées à l'écran en plus de la shadow map.
+option.GODRAY_STRENGTH=Force des rayons
+option.GODRAY_STRENGTH.comment=Intensité de la lumière du soleil diffusée dans l'air. Plus haut = rayons plus marqués à travers les arbres et les nuages.
+option.UNDERWATER_RAYS=Rayons sous l'eau
+option.UNDERWATER_RAYS.comment=Faisceaux de lumière qui descendent de la surface quand on est sous l'eau.
+option.CLOUD_REFLECTIONS=Reflets des nuages
+option.CLOUD_REFLECTIONS.comment=L'eau reflète les vrais nuages volumétriques visibles à l'écran, au lieu d'une version simplifiée.
+option.POM=Relief (POM)
+option.POM.comment=Parallax occlusion mapping : donne du relief aux blocs. Nécessite un pack de ressources LabPBR avec carte de hauteur. Sans pack, aucun coût.
+option.POM_DEPTH=Profondeur du relief
+option.POM_DEPTH.comment=Profondeur maximale du relief, en blocs.
+option.POM_STEPS=Qualité du relief
+option.POM_STEPS.comment=Nombre de pas du tracé. Plus haut = relief plus précis, plus coûteux.
+option.POM_DISTANCE=Distance du relief
+option.POM_DISTANCE.comment=Distance (blocs) au-delà de laquelle le relief n'est plus calculé.
+option.REALISTIC_RAIN=Pluie réaliste
+option.REALISTIC_RAIN.comment=Remplace la texture de pluie de Minecraft par de fines gouttes filées générées par le shader. La neige garde sa texture.
+option.RAIN_AMOUNT=Densité de la pluie
+option.RAIN_AMOUNT.comment=Nombre de gouttes visibles.

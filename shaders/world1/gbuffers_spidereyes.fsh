@@ -3,4 +3,5 @@
 #define WORLD_END
 #define FSH
 #define PROG_EMISSIVE
+#define PROG_EYES
 #include "/lib/programs/gbuffers_forward.glsl"

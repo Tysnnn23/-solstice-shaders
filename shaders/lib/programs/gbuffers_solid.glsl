@@ -11,6 +11,11 @@
 #include "/lib/common/taa_jitter.glsl"
 #include "/lib/common/waving.glsl"
 
+// Parallax occlusion mapping: terrain only, needs the tangent frame.
+#if defined POM && defined NORMAL_MAPPING && defined PROG_TERRAIN
+#define USE_POM
+#endif
+
 #ifdef VSH
 in vec4 mc_Entity;
 in vec4 at_tangent;
@@ -25,6 +30,10 @@ out vec4 vertexColor;
 out vec3 worldNormal;
 out vec4 worldTangent;
 flat out int materialId;
+#ifdef USE_POM
+out vec4 spriteBounds;  // xy = corner of the sprite in the atlas, zw = its size
+out vec3 scenePos;
+#endif
 
 void main() {
     texcoord = (gl_TextureMatrix[0] * gl_MultiTexCoord0).xy;
@@ -59,6 +68,13 @@ void main() {
     vec3 viewTangent = normalize(gl_NormalMatrix * at_tangent.xyz);
     worldTangent = vec4(mat3(gbufferModelViewInverse) * viewTangent, at_tangent.w < 0.0 ? -1.0 : 1.0);
 
+#ifdef USE_POM
+    vec2 mid = (gl_TextureMatrix[0] * vec4(mc_midTexCoord, 0.0, 1.0)).xy;
+    vec2 halfSize = abs(texcoord - mid);
+    spriteBounds = vec4(mid - halfSize, halfSize * 2.0);
+    scenePos = transformPoint(gbufferModelViewInverse, viewPos);
+#endif
+
     gl_Position = gl_ProjectionMatrix * vec4(viewPos, 1.0);
     gl_Position.xy += taaClipOffset(frameCounter, viewSize) * gl_Position.w;
 }
@@ -83,8 +99,60 @@ flat in int materialId;
 layout(location = 0) out vec4 outGbufferA;
 layout(location = 1) out vec4 outGbufferB;
 
+#ifdef USE_POM
+in vec4 spriteBounds;
+in vec3 scenePos;
+
+// Parallax occlusion mapping. LabPBR stores the height in the alpha of the normal
+// texture (1 = top of the surface, 0 = deepest). The view ray is marched down through
+// the height field inside the sprite, wrapping at its borders.
+// viewTs: surface-to-eye direction in tangent space (x along +u, y along +v).
+vec2 parallaxCoord(vec2 uv, vec3 viewTs, vec2 dx, vec2 dy, float strength) {
+    vec2 local = (uv - spriteBounds.xy) / spriteBounds.zw;
+    // One sprite is one block: the offset in sprite units is the offset in blocks.
+    vec2 stepUv = -viewTs.xy / max(viewTs.z, 0.15) * (POM_DEPTH * strength / float(POM_STEPS));
+    float stepH = 1.0 / float(POM_STEPS);
+    float rayH = 1.0;
+    float h = textureGrad(normals, uv, dx, dy).a;
+    float prevH = h;
+    vec2 p = local;
+    for (int i = 0; i < POM_STEPS && rayH > h; ++i) {
+        prevH = h;
+        rayH -= stepH;
+        p += stepUv;
+        h = textureGrad(normals, spriteBounds.xy + fract(p) * spriteBounds.zw, dx, dy).a;
+    }
+    // Refine between the last two samples (secant).
+    float after = h - rayH;
+    float before = prevH - (rayH + stepH);
+    p -= stepUv * saturate(after / max(after - before, 1e-5));
+    return spriteBounds.xy + fract(p) * spriteBounds.zw;
+}
+#endif
+
 void main() {
-    vec4 albedo = texture(gtexture, texcoord);
+    vec2 coord = texcoord;
+#ifdef USE_POM
+    vec2 dx = dFdx(texcoord), dy = dFdy(texcoord);
+    {
+        float dist = length(scenePos);
+        float strength = 1.0 - smoothstep(0.6 * float(POM_DISTANCE), float(POM_DISTANCE), dist);
+        bool plant = materialId >= MAT_GRASS && materialId <= MAT_VINE;
+        // No height map (alpha = 1, also the default without a resource pack): nothing to do.
+        if (strength > 0.0 && !plant && textureGrad(normals, texcoord, dx, dy).a < 0.996) {
+            vec3 fn = normalize(worldNormal);
+            vec3 t = normalize(worldTangent.xyz - fn * dot(worldTangent.xyz, fn));
+            vec3 b = cross(t, fn) * worldTangent.w;
+            vec3 v = normalize(-scenePos);
+            vec3 viewTs = vec3(dot(v, t), dot(v, b), dot(v, fn));
+            if (viewTs.z > 0.0) coord = parallaxCoord(texcoord, viewTs, dx, dy, strength);
+        }
+    }
+    #define SAMPLE_ATLAS(tex) textureGrad(tex, coord, dx, dy)
+#else
+    #define SAMPLE_ATLAS(tex) texture(tex, coord)
+#endif
+    vec4 albedo = SAMPLE_ATLAS(gtexture);
 #if defined PROG_TERRAIN
     // separateAo: rgb = biome tint, a = vanilla ambient occlusion.
     float vanillaAo = vertexColor.a;
@@ -108,12 +176,14 @@ void main() {
     vec3 normal = flatNormal;
 
 #if defined NORMAL_MAPPING && !defined PROG_BASIC
-    vec3 nTex = texture(normals, texcoord).rgb;
+    vec3 nTex = SAMPLE_ATLAS(normals).rgb;
     if (nTex.r + nTex.g > 0.01) {
         vec2 nxy = nTex.rg * 2.0 - 1.0;
         vec3 nTs = vec3(nxy, sqrt(max(1.0 - dot(nxy, nxy), 0.0)));
         vec3 t = normalize(worldTangent.xyz - flatNormal * dot(worldTangent.xyz, flatNormal));
-        vec3 b = cross(flatNormal, t) * worldTangent.w;
+        // Iris: at_tangent.w is +1 when +v runs along cross(tangent, normal). LabPBR
+        // normals are in the DirectX convention (green points towards +v).
+        vec3 b = cross(t, flatNormal) * worldTangent.w;
         vec3 mapped = mat3(t, b, flatNormal) * nTs;
         if (dot(mapped, mapped) > 0.01) normal = normalize(mapped);
         vanillaAo *= mix(1.0, nTex.b, NORMAL_MAP_AO);
@@ -124,7 +194,7 @@ void main() {
 #if defined PROG_BASIC
     Material mat = Material(0.0, 0.0, 0.0, 0.0, 0.0);
 #else
-    Material mat = readMaterial(texture(specular, texcoord), id, albedo.rgb);
+    Material mat = readMaterial(SAMPLE_ATLAS(specular), id, albedo.rgb);
 #endif
 
     // Lightmap with a tiny dither to avoid banding from the 8-bit storage.

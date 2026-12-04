@@ -12,7 +12,9 @@ struct Material {
 };
 
 // Emissive mask for vanilla textures: only the bright part of the texture glows
-// (torch flame, lantern core), not the stick or the metal frame.
+// (torch flame, lantern core), not the stick or the metal frame. Dim sources (glow
+// lichen, sculk, amethyst...) glow in proportion to the little light they give, or eye
+// adaptation in a dark cave would burn them to white.
 float emitterMask(int id, vec3 albedo) {
     float l = maxOf(albedo);
     float lum = luminance(albedo);
@@ -20,22 +22,22 @@ float emitterMask(int id, vec3 albedo) {
      || id == MAT_FROG_OCHRE || id == MAT_FROG_VERDANT || id == MAT_FROG_PEARL || id == MAT_REDSTONE_LAMP
      || id == MAT_BEACON || id == MAT_END_PORTAL || id == MAT_NETHER_PORTAL_LIGHT)
         return 0.6 + 0.4 * smoothstep(0.2, 0.8, lum);
-    if (id == MAT_MAGMA)            return smoothstep(0.35, 0.75, l) * 0.8;
-    if (id == MAT_CRYING_OBSIDIAN)  return smoothstep(0.35, 0.8, albedo.b) * 0.8;
-    if (id == MAT_AMETHYST)         return smoothstep(0.5, 0.9, l) * 0.5;
-    if (id == MAT_SCULK)            return smoothstep(0.35, 0.7, albedo.g + albedo.b - albedo.r) * 0.6;
-    if (id == MAT_GLOW_LICHEN)      return smoothstep(0.45, 0.8, l) * 0.6;
-    if (id == MAT_REDSTONE_TORCH)   return smoothstep(0.5, 0.8, albedo.r - albedo.g * 0.5);
+    if (id == MAT_MAGMA)            return smoothstep(0.35, 0.75, l) * 0.3;
+    if (id == MAT_CRYING_OBSIDIAN)  return smoothstep(0.35, 0.8, albedo.b) * 0.4;
+    if (id == MAT_AMETHYST)         return smoothstep(0.5, 0.9, l) * 0.12;
+    if (id == MAT_SCULK)            return smoothstep(0.35, 0.7, albedo.g + albedo.b - albedo.r) * 0.15;
+    if (id == MAT_GLOW_LICHEN)      return smoothstep(0.45, 0.8, l) * 0.1;
+    if (id == MAT_REDSTONE_TORCH)   return smoothstep(0.5, 0.8, albedo.r - albedo.g * 0.5) * 0.4;
     if (id == MAT_SOUL_FIRE)        return smoothstep(0.45, 0.8, albedo.b + albedo.g * 0.3 - albedo.r * 0.3);
     if (id == MAT_COPPER_FIRE)      return smoothstep(0.5, 0.85, albedo.g);
     if (id == MAT_FIREFLY_BUSH || id == MAT_EYEBLOSSOM || id == MAT_CREAKING_HEART)
-        return smoothstep(0.55, 0.85, l) * 0.7;
+        return smoothstep(0.55, 0.85, l) * 0.2;
     if (id == MAT_GLOW_BERRIES)     return smoothstep(0.6, 0.9, albedo.r) * smoothstep(0.3, 0.6, albedo.g);
-    if (id == MAT_SEA_PICKLE)       return smoothstep(0.5, 0.8, l) * 0.6;
+    if (id == MAT_SEA_PICKLE)       return smoothstep(0.5, 0.8, l) * 0.3;
     if (id == MAT_FURNACE_LIT || id == MAT_RESPAWN_ANCHOR || id == MAT_COPPER_BULB || id == MAT_TRIAL_SPAWNER || id == MAT_VAULT)
         return smoothstep(0.6, 0.9, l) * smoothstep(0.1, 0.4, albedo.r - albedo.b);
     if (id == MAT_BREWING_STAND || id == MAT_ENCHANTING || id == MAT_DRAGON_EGG)
-        return smoothstep(0.7, 0.95, l) * 0.5;
+        return smoothstep(0.7, 0.95, l) * 0.2;
     // Flames (torch, lantern, fire, campfire, candle, jack o'lantern): bright warm pixels.
     return smoothstep(0.55, 0.85, l) * smoothstep(0.05, 0.3, albedo.r - albedo.b + 0.15);
 }
