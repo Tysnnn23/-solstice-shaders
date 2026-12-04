@@ -93,3 +93,23 @@ option.AO_RADIUS=Occlusion radius
 option.AO_RADIUS.comment=Size (in blocks) of the area that casts ambient occlusion.
 option.PURKINJE=Night vision shift
 option.PURKINJE.comment=In very dark places colors fade and turn slightly blue, like the human eye at night.
+
+screen.VOLUMETRICS=Volumetric light
+option.VOLUMETRIC_LIGHT=Volumetric light
+option.VOLUMETRIC_LIGHT.comment=Real light shafts through leaves and windows, computed in the air from the shadow map.
+option.VL_STEPS=Volumetric quality
+option.VL_STEPS.comment=Samples per ray. More = smoother, sharper rays but slower.
+option.VL_DENSITY=Air density
+option.VL_DENSITY.comment=How hazy the air is. Raises the visibility of light shafts.
+option.VL_MORNING_FOG=Morning mist
+option.VL_MORNING_FOG.comment=Ground mist when the sun is low, stronger in humid biomes and after rain.
+option.SCREEN_GODRAYS=Screen-space god rays
+option.SCREEN_GODRAYS.comment=Cheap rays around the sun when volumetric light is off.
+option.TAA=Temporal anti-aliasing
+option.TAA.comment=Smooths jagged edges and noise by accumulating frames. Strongly recommended.
+option.TAA_SHARPNESS=Sharpening
+option.TAA_SHARPNESS.comment=Restores the fine detail softened by anti-aliasing.
+option.AUTO_EXPOSURE=Eye adaptation
+option.AUTO_EXPOSURE.comment=Exposure follows the scene brightness: caves look dark, then the eye slowly adjusts.
+option.EXPOSURE_SPEED=Adaptation speed
+option.EXPOSURE_SPEED.comment=How fast the eye adjusts to light changes.

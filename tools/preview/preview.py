@@ -421,7 +421,7 @@ class Renderer:
             isEyeInWater=sc.get("eyeInWater", 0), heldItemId=-1, heldItemId2=-1, heldBlockLightValue=sc.get("held", 0),
             heldBlockLightValue2=0, renderStage=0, eyeBrightness=(bl * 16, sl * 16), eyeBrightnessSmooth=(bl * 16, sl * 16),
             fogColor=fog, skyColor=(0.5, 0.7, 1.0), entityColor=(0, 0, 0, 0), entityId=-1, blockEntityId=-1,
-            lightningBoltPosition=(0, 0, 0, 0), temperature=0.8, rainfall=0.4, biome_precipitation=1)
+            lightningBoltPosition=(0, 0, 0, 0), temperature=0.8, rainfall=0.4, humiditySmooth=0.4, biome_precipitation=1)
         self.view, self.proj, self.smv, self.sproj = view, proj, smv, sproj
         # Iris feeds camera-relative vertices: fold the translation into gl_ModelViewMatrix.
         tr = np.eye(4); tr[:3, 3] = -cam
@@ -612,6 +612,13 @@ class Renderer:
                     glCopyImageSubData(self.tex[i][1], GL_TEXTURE_2D, 0, 0, 0, 0, self.tex[i][0], GL_TEXTURE_2D, 0, 0, 0, 0, self.W, self.H, 1)
                 self.read[i] = 0
 
+    def reset_history(self):
+        """Clear persistent buffers so each scene starts like a fresh world load."""
+        for i in range(16):
+            if not self.clears.get(i, True):
+                for t in self.tex[i]:
+                    self.fbo_bind([t]); glClearColor(0, 0, 0, 0); glClear(GL_COLOR_BUFFER_BIT)
+
     def read_output(self):
         glBindFramebuffer(GL_FRAMEBUFFER, self.fbo)
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, self.out_tex, 0)
@@ -634,6 +641,7 @@ SCENES = {
     "noon":        dict(world="overworld", cam=(-8, 72, 40), target=(10, 64, 10), time=6000),
     "morning_forest": dict(world="overworld", cam=(-6, 76, -44), target=(-30, 70, -16), time=700),
     "forest_close": dict(world="overworld", cam=(-22, 70, -12), target=(-30, 68, -24), time=1000),
+    "godrays":     dict(world="overworld", cam=(-40, 68.5, -14), target=(-12, 74, -16), time=1000),
     "sunset":      dict(world="overworld", cam=(-10, 70, 44), target=(-40, 68, 30), time=12300),
     "night":       dict(world="overworld", cam=(-8, 72, 40), target=(10, 64, 10), time=18000),
     "cave":        dict(world="overworld", cam=(25, 60.6, -3), target=(32, 59.5, -8), time=6000),
@@ -690,6 +698,7 @@ def main():
             worlds[wname] = WORLD_BUILDERS[wname]()
             renderers[wname].set_scene(worlds[wname])
         r = renderers[wname]
+        r.reset_history()
         t0 = time.time()
         for f in range(args.frames):
             r.render_frame(sc, f)

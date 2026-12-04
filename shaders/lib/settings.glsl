@@ -28,6 +28,13 @@ const float shadowDistance = 160.0; // [64.0 96.0 128.0 160.0 192.0 224.0 256.0]
 #define AO_STRENGTH 1.0 // [0.5 0.75 1.0 1.25 1.5 2.0]
 #define AO_RADIUS 1.5 // [0.75 1.0 1.5 2.0 3.0]
 
+// ---------------------------------------------------------------- Volumetrics
+#define VOLUMETRIC_LIGHT
+#define VL_STEPS 12 // [6 8 12 16 20 24 32]
+#define VL_DENSITY 1.0 // [0.25 0.5 0.75 1.0 1.5 2.0 3.0]
+#define VL_MORNING_FOG 1.0 // [0.0 0.5 1.0 1.5 2.0 3.0]
+#define SCREEN_GODRAYS
+
 // ---------------------------------------------------------------- Materials
 #define LABPBR
 #define NORMAL_MAPPING
@@ -45,6 +52,10 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 //#define VANILLA_CLOUDS
 
 // ---------------------------------------------------------------- Post-process
+#define TAA
+#define TAA_SHARPNESS 0.4 // [0.0 0.2 0.4 0.6 0.8 1.0]
+#define AUTO_EXPOSURE
+#define EXPOSURE_SPEED 1.0 // [0.5 1.0 2.0 4.0]
 #define TONEMAP 0 // [0 1]
 #define AGX_LOOK 1 // [0 1 2]
 #define EXPOSURE_BIAS 0.0 // [-2.0 -1.5 -1.0 -0.5 0.0 0.5 1.0 1.5 2.0]

@@ -7,6 +7,7 @@
 #include "/lib/common/noise.glsl"
 #include "/lib/post/tonemap.glsl"
 
+uniform sampler2D colortex3;
 uniform sampler2D colortex4;
 #define SKY_LUT_SAMPLER colortex4
 #include "/lib/atmosphere/atmosphere.glsl"
@@ -20,16 +21,9 @@ void main() {
     gl_Position = ftransform();
     texcoord = gl_MultiTexCoord0.xy;
 
-    // Manual exposure from the scene illumination (the AUTO_EXPOSURE option replaces it).
-    float eyeSky = saturate(float(eyeBrightnessSmooth.y) / 240.0);
-    vec3 skyUp = skyConstant(SKYC_SH0) + skyConstant(SKYC_SH2);
-    float outdoor = luminance(skyConstant(SKYC_LIGHT)) + luminance(skyUp);
-    // Indoors the eye adapts to nearby block light instead of the sky.
-    float eyeBlock = saturate(float(eyeBrightnessSmooth.x) / 240.0);
-    float indoor = 0.02 + 0.5 * BLOCKLIGHT_INTENSITY * pow(eyeBlock, 3.0);
-    float illum = max(mix(indoor, outdoor, eyeSky * eyeSky), indoor) + 1e-5;
-    // Partial adaptation: dark scenes stay darker than bright ones.
-    exposure = clamp(0.9 * pow(illum, -0.8), 0.3, 30.0) * exp2(EXPOSURE_BIAS);
+    // Exposure computed by composite2 (automatic eye adaptation or manual estimate).
+    exposure = texelFetch(colortex3, ivec2(0), 0).a * exp2(EXPOSURE_BIAS);
+    if (!(exposure > 0.0 && exposure < 1e4)) exposure = 1.0;
 
     // Von Kries-like white balance in RGB: neutralize the chosen scene white.
     vec3 wb = blackbody(6500.0) / blackbody(float(WHITE_BALANCE));
@@ -49,6 +43,23 @@ layout(location = 0) out vec4 outColor;
 void main() {
     ivec2 px = ivec2(gl_FragCoord.xy);
     vec3 color = texelFetch(colortex0, px, 0).rgb;
+#ifdef TAA
+    // Contrast-adaptive sharpening to recover the detail TAA blurs away.
+    if (TAA_SHARPNESS > 0.0) {
+        ivec2 maxPx = ivec2(viewSize) - 1;
+        vec3 n = texelFetch(colortex0, clamp(px + ivec2(0, 1), ivec2(0), maxPx), 0).rgb;
+        vec3 s = texelFetch(colortex0, clamp(px - ivec2(0, 1), ivec2(0), maxPx), 0).rgb;
+        vec3 e = texelFetch(colortex0, clamp(px + ivec2(1, 0), ivec2(0), maxPx), 0).rgb;
+        vec3 w = texelFetch(colortex0, clamp(px - ivec2(1, 0), ivec2(0), maxPx), 0).rgb;
+        vec3 mn = min(color, min(min(n, s), min(e, w)));
+        vec3 mx = max(color, max(max(n, s), max(e, w)));
+        // Unsharp mask, weaker where local contrast is already high (avoids halos),
+        // clamped to the neighborhood range.
+        float contrast = (luminance(mx) - luminance(mn)) / (luminance(mx) + 1e-5);
+        vec3 detail = color - 0.25 * (n + s + e + w);
+        color = clamp(color + detail * TAA_SHARPNESS * 0.9 * (1.0 - contrast), mn, mx);
+    }
+#endif
 
     // Purkinje shift: in very dim light the eye relies on rods, which see no color
     // and peak in the blue-green. Applied on absolute scene luminance.

@@ -12,7 +12,8 @@ float heightFogOpticalDepth(float startY, float dirY, float dist, float density,
 
 #ifdef SKY_LUT_SAMPLER
 // Overworld atmospheric fog. playerPos: position relative to the camera.
-vec3 applyAtmosphericFog(vec3 color, vec3 playerPos, bool isSky) {
+// startDist: the haze before this distance is already handled by volumetric light.
+vec3 applyAtmosphericFog(vec3 color, vec3 playerPos, bool isSky, float startDist) {
     float dist = length(playerPos);
     vec3 dir = playerPos / max(dist, 1e-4);
     if (isSky) return color;
@@ -26,7 +27,8 @@ vec3 applyAtmosphericFog(vec3 color, vec3 playerPos, bool isSky) {
     // Haze thickens with rain; altitude relative to sea level (y=63).
     float density = 0.00028 * FOG_DENSITY * (1.0 + 3.0 * rainStrength + 2.0 * thunderStrength);
     float startY = cameraPosition.y - 63.0;
-    float od = heightFogOpticalDepth(startY, dir.y, dist, density, 1.0 / 180.0);
+    float od = heightFogOpticalDepth(startY, dir.y, dist, density, 1.0 / 180.0)
+             - heightFogOpticalDepth(startY, dir.y, min(startDist, dist), density, 1.0 / 180.0);
     float fogAmount = 1.0 - exp(-od);
 
     vec3 hazeDir = normalize(vec3(dir.x, max(dir.y, 0.0) * 0.6 + 0.03, dir.z));

@@ -38,5 +38,8 @@ Techniques publiques, réimplémentées pour Solstice :
 - **Encodage octaédrique des normales** — Cigolle et al., *A Survey of Efficient Representations for Independent Unit Vectors* (JCGT 2014).
 - **PCSS** — R. Fernando, *Percentage-Closer Soft Shadows* (NVIDIA, 2005) ; disque de Vogel pour l'échantillonnage.
 - **GTAO** — J. Jimenez, X. Wu, A. Pesce, A. Jarabo, *Practical Real-Time Strategies for Accurate Indirect Occlusion* (2016), y compris l'approximation multi-rebond.
+- **Lumière volumétrique** — intégration par segments homogènes (S. Hillaire, *Physically Based and Unified Volumetric Rendering in Frostbite*, 2015).
+- **TAA** — B. Karis, *High Quality Temporal Supersampling* (SIGGRAPH 2014) ; clipping de variance (M. Salvi, 2016) ; historique Catmull-Rom 5 taps.
+- **Netteté adaptative** — inspirée de *Contrast Adaptive Sharpening* (AMD FidelityFX, T. Lottes), réimplémentation simplifiée.
 - **Effet Purkinje** — réponse des bâtonnets (vision scotopique), approximation empirique en sRGB linéaire.
 - **Harmoniques sphériques pour l'irradiance** — R. Ramamoorthi, P. Hanrahan, *An Efficient Representation for Irradiance Environment Maps* (2001).

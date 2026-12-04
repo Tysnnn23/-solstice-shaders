@@ -40,6 +40,8 @@ uniform float blindness;
 uniform float darknessFactor;
 uniform float nightVision;
 uniform float screenBrightness;
+uniform float rainfall;
+uniform float temperature;
 
 uniform int worldTime;
 uniform int worldDay;

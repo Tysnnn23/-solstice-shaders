@@ -45,7 +45,9 @@ PROGRAMS = {
     "deferred":               ("deferred_ao.glsl", [], "vf", "410", None),
     "deferred1":              ("deferred_lighting.glsl", [], "vf", "410", None),
     # --- composite
+    "composite":              ("composite_vl.glsl", [], "vf", "410", ["world0", "world1"]),
     "composite1":             ("composite_main.glsl", [], "vf", "410", None),
+    "composite2":             ("composite_taa.glsl", [], "vf", "410", None),
     "final":                  ("final.glsl", [], "vf", "410", None),
 }
 

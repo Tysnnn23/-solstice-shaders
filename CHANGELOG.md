@@ -2,6 +2,15 @@
 
 Format : une section par version, la plus récente en haut.
 
+## [0.3.0] — Phase 3 : godrays, brouillard volumétrique, TAA
+- Lumière volumétrique raymarchée dans l'espace de la carte d'ombres (rayons découpés par les feuilles), demi-résolution, pas jitterés, suréchantillonnage bilatéral.
+- Milieu physique : brume d'altitude + brume matinale au sol, plus dense par temps de pluie et dans les biomes humides (`humiditySmooth`, lissé).
+- Phase de Henyey-Greenstein à deux lobes : rayons surtout visibles face au soleil.
+- Godrays écran légers en repli (profil Performance).
+- TAA : reprojection caméra, historique Catmull-Rom, clipping de variance en YCoCg, domaine tonemappé anti-ghosting ; netteté adaptative.
+- Adaptation de l'œil : exposition automatique (log-moyenne pondérée au centre), plus rapide vers la lumière que vers l'obscurité.
+- Profils : volumétrique off/8/12/20 pas.
+
 ## [0.2.0] — Phase 2 : ombres et lumière du soleil
 - Carte d'ombres distordue (résolution concentrée autour du joueur, profondeur étendue ×5 pour les reliefs lointains).
 - Ombres douces PCSS (nettes au contact, floues au loin) ou PCF, filtrage matériel quand Iris le permet.

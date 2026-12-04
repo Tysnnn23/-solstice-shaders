@@ -93,3 +93,23 @@ option.AO_RADIUS=Rayon de l'occlusion
 option.AO_RADIUS.comment=Taille (en blocs) de la zone qui projette l'occlusion ambiante.
 option.PURKINJE=Vision nocturne
 option.PURKINJE.comment=Dans le noir, les couleurs s'effacent et bleuissent légèrement, comme l'œil humain la nuit.
+
+screen.VOLUMETRICS=Lumière volumétrique
+option.VOLUMETRIC_LIGHT=Lumière volumétrique
+option.VOLUMETRIC_LIGHT.comment=Vrais rayons de lumière à travers les feuilles et les fenêtres, calculés dans l'air avec la carte d'ombres.
+option.VL_STEPS=Qualité volumétrique
+option.VL_STEPS.comment=Échantillons par rayon. Plus = rayons plus lisses et nets, mais plus lent.
+option.VL_DENSITY=Densité de l'air
+option.VL_DENSITY.comment=Quantité de brume dans l'air. Rend les rayons plus visibles.
+option.VL_MORNING_FOG=Brume matinale
+option.VL_MORNING_FOG.comment=Brume au sol quand le soleil est bas, plus forte dans les biomes humides et après la pluie.
+option.SCREEN_GODRAYS=Rayons à l'écran
+option.SCREEN_GODRAYS.comment=Rayons légers autour du soleil quand la lumière volumétrique est désactivée.
+option.TAA=Anticrénelage temporel
+option.TAA.comment=Lisse les bords crénelés et le bruit en accumulant les images. Fortement conseillé.
+option.TAA_SHARPNESS=Netteté
+option.TAA_SHARPNESS.comment=Récupère les détails adoucis par l'anticrénelage.
+option.AUTO_EXPOSURE=Adaptation de l'œil
+option.AUTO_EXPOSURE.comment=L'exposition suit la luminosité : les grottes paraissent sombres, puis l'œil s'habitue doucement.
+option.EXPOSURE_SPEED=Vitesse d'adaptation
+option.EXPOSURE_SPEED.comment=Vitesse à laquelle l'œil s'adapte aux changements de lumière.
