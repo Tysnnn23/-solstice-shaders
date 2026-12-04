@@ -33,6 +33,8 @@ BLOCKS = [
     ("end_stone", (21, 21, 21), 1, "solid"),
     ("obsidian", (22, 22, 22), 37, "solid"),
     ("amethyst_cluster", (23, 23, 23), 51, "emitter_partial"),
+    ("nether_portal", (24, 24, 24), 26, "translucent"),
+    ("end_portal", (22, 22, 22), 65, "solid_emitter"),
 ]
 IDX = {b[0]: i for i, b in enumerate(BLOCKS)}
 LIGHT_EMIT = {"torch": 14, "lantern": 15, "soul_lantern": 10, "glowstone": 15, "sea_lantern": 15, "lava": 15,
@@ -96,6 +98,7 @@ def make_atlas():
     tile(21, (0.86, 0.86, 0.62), 0.1)            # end stone
     tile(22, (0.08, 0.05, 0.12), 0.2)            # obsidian
     tile(23, (0.70, 0.50, 0.90), 0.2, (rng.random((T, T)) > 0.5).astype(np.float32))
+    tile(24, (0.45, 0.15, 0.85), 0.3, np.full((T, T), 0.8, np.float32))  # nether portal
     return atlas
 
 
@@ -209,6 +212,17 @@ def overworld():
                     w.set(x, y, z, "air")
     w.set(hx, hy + 3, hz, "lantern")
     w.set(hx + 1, hy, hz + 1, "sea_lantern")
+    # free-standing sheet of water (waterfall test: side faces) and a nether portal
+    for y in range(64, 70):
+        for x in (7, 8, 9):
+            w.set(x, y, 27, "water")
+    for y in range(64, 69):
+        for x in range(11, 15):
+            frame = y in (64, 68) or x in (11, 14)
+            w.set(x, y, 28, "obsidian" if frame else "nether_portal")
+    for x in (7, 8, 9):
+        for z in (30, 31, 32):
+            w.set(x, 65, z, "end_portal")
     return w
 
 

@@ -14,6 +14,7 @@ uniform sampler2D colortex4;
 #define SKY_LUT_SAMPLER colortex4
 #include "/lib/atmosphere/atmosphere.glsl"
 #include "/lib/atmosphere/celestial.glsl"
+#include "/lib/atmosphere/sky_extras.glsl"
 #include "/lib/atmosphere/dimension_fog.glsl"
 #include "/lib/atmosphere/end_sky.glsl"
 
@@ -24,9 +25,16 @@ flat out vec3 lightDir;
 flat out vec3 lightColor;
 flat out vec3 sunTransmittance;
 flat out vec3 zenithTransmittance;
+flat out float emissionScale;
+uniform sampler2D colortex3;
 
 void main() {
     gl_Position = ftransform();
+    // Glowing surfaces follow the eye adaptation only halfway: a lamp must not burn to
+    // white because the cave around it is dark, nor look dead in full daylight.
+    float exposureNow = texelFetch(colortex3, ivec2(0), 0).a;
+    if (!(exposureNow > 0.01 && exposureNow < 100.0)) exposureNow = 4.0;
+    emissionScale = EMISSION_STRENGTH * clamp(sqrt(4.0 / exposureNow), 0.6, 2.0);
     sunDir   = normalize(mat3(gbufferModelViewInverse) * sunPosition);
     moonDir  = normalize(mat3(gbufferModelViewInverse) * moonPosition);
     lightDir = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
@@ -63,11 +71,12 @@ flat in vec3 lightDir;
 flat in vec3 lightColor;
 flat in vec3 sunTransmittance;
 flat in vec3 zenithTransmittance;
+flat in float emissionScale;
 
 /* RENDERTARGETS: 0 */
 layout(location = 0) out vec4 outColor;
 
-vec3 renderSky(vec3 dir) {
+vec3 renderSky(vec3 dir, float dither) {
 #if defined WORLD_NETHER
     return sampleSkyLut(dir);
 #elif defined WORLD_END
@@ -77,9 +86,24 @@ vec3 renderSky(vec3 dir) {
     float horizonFade = smoothstep(-0.02, 0.02, dir.y);
     // Approximate view transmittance from the zenith one (plane-parallel air mass).
     vec3 viewT = pow(zenithTransmittance, vec3(1.0 / max(dir.y, 0.035))) * horizonFade;
+    sky *= twilightTint(dir, sunDir);
     sky += sunDisk(dir, sunDir, sunTransmittance * horizonFade);
+    sky += sunGlare(dir, sunDir, sunTransmittance * horizonFade) * (1.0 - 0.8 * rainStrength);
     sky += moonDisk(dir, moonDir, viewT);
+    // Soft halo of the moon in the haze.
+    sky += viewT * moonIlluminance * 0.02 * exp((dot(dir, moonDir) - 1.0) * 180.0);
+    vec3 night = viewT * (1.0 - rainStrength) * smoothstep(0.06, -0.14, sunDir.y);
     sky += starField(dir, sunDir) * viewT * (1.0 - rainStrength);
+    if (maxOf(night) > 1e-4) {
+#ifdef NIGHT_SKY
+        vec3 c = toCelestialFrame(dir, sunDir);
+        sky += (milkyWay(c) + shootingStars(dir)) * night;
+#endif
+#if AURORA > 0
+        float amount = auroraAmount();
+        if (amount > 0.01) sky += aurora(dir, dither) * night * amount;
+#endif
+    }
     return sky;
 }
 
@@ -147,6 +171,33 @@ float contactShadow(vec3 viewPos, vec3 lightView, float dither) {
 }
 #endif
 
+#if defined HAND_LIGHT && defined HAND_LIGHT_SHADOWS
+// Shadows cast by the light held in hand: a screen-space march from the surface to the
+// hand. The light sits beside the eyes, so objects get a thin shadow on their far side,
+// like under a real torch. Returns the visibility of the held light.
+float handLightShadow(vec3 viewPos, float dither) {
+    vec3 lightView = mat3(gbufferModelView) * heldLightPosition(heldBlockLightValue >= heldBlockLightValue2 ? 1.0 : -1.0);
+    vec3 toLight = lightView - viewPos;
+    float len = length(toLight);
+    if (len < 0.6 || len > 14.0) return 1.0;
+    const int steps = 10;
+    vec3 stepV = toLight * (0.92 / float(steps));
+    vec3 p = viewPos + stepV * (0.3 + dither);
+    for (int i = 0; i < steps - 1; ++i) {
+        if (p.z > -near * 2.0) break;
+        vec3 s = viewToScreen(p);
+        if (any(lessThan(s.xy, vec2(0.0))) || any(greaterThanEqual(s.xy, vec2(1.0)))) break;
+        float d = texelFetch(depthtex0, ivec2(s.xy * viewSize), 0).r;
+        if (!isHand(d)) {
+            float behind = -p.z - linearDepth(d);
+            if (behind > 0.03 - 0.012 * p.z && behind < 1.5) return 0.15;
+        }
+        p += stepV;
+    }
+    return 1.0;
+}
+#endif
+
 vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao) {
     vec3 worldPos = playerPos + cameraPosition;
     // Rain: darker, glossier materials and puddles (composite repeats this for reflections).
@@ -170,6 +221,8 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao) {
     float ao = aoScalar;
 
     if (g.id == MAT_UNLIT) return g.albedo * 0.5;
+    // End portal / gateway: a window on space, it takes no light from the world.
+    if (g.id == MAT_END_PORTAL) return g.albedo * g.emission * emissionScale * 0.45;
 
     // Direct light (sun or moon) with soft colored shadows.
     float NoL = dot(n, lightDir);
@@ -229,7 +282,13 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao) {
     // plus the light held in hand.
     vec3 blockLight = blockLighting(g.lightmap.x, playerPos, g.flatNormal, n);
 #ifdef HAND_LIGHT
-    blockLight += handLighting(playerPos, n);
+    vec3 held = handLighting(playerPos, n);
+  #ifdef HAND_LIGHT_SHADOWS
+    if (maxOf(held) > 1e-4 && g.id != MAT_HAND) {
+        held *= handLightShadow(playerToView(playerPos), ignTemporal(gl_FragCoord.xy + 31.0, frameCounter));
+    }
+  #endif
+    blockLight += held;
 #endif
     blockLight *= aoColor;
     diffuse += blockLight;
@@ -256,7 +315,7 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao) {
     color += (blockLight + minimumLight() * ao) * specAlbedo;
 
     // Emission.
-    color += g.albedo * g.emission * EMISSION_STRENGTH;
+    color += g.albedo * g.emission * emissionScale;
     return color;
 }
 
@@ -271,7 +330,7 @@ void main() {
     GBuffer g = decodeGBuffer(texelFetch(colortex1, px, 0), texelFetch(colortex2, px, 0));
     vec3 color;
     if (g.id == 0 || depth >= 1.0) {
-        color = renderSky(dir);
+        color = renderSky(dir, ignTemporal(gl_FragCoord.xy, frameCounter));
     } else {
         float ssao = isHand(depth) ? 1.0 : upsampleAo(gl_FragCoord.xy, linearDepth(depth));
         color = shadeOpaque(g, playerPos, dir, ssao);

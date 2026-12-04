@@ -449,7 +449,7 @@ class Renderer:
             sunPosition=v3 @ sun * 100, moonPosition=v3 @ -sun * 100, shadowLightPosition=v3 @ light * 100,
             upPosition=v3 @ np.array([0, 100, 0]), sunAngle=sun_angle, shadowAngle=shadow_angle,
             frameTimeCounter=frame / 60.0 + sc.get("t0", 10.0), frameTime=1 / 60.0, viewWidth=W, viewHeight=H,
-            aspectRatio=W / H, near=0.05, far=far, rainStrength=sc.get("rain", 0.0), wetness=sc.get("rain", 0.0),
+            aspectRatio=W / H, near=0.05, far=far, rainStrength=sc.get("rain", 0.0), wetness=sc.get("wet", sc.get("rain", 0.0)),
             thunderStrength=sc.get("thunder", 0.0), eyeAltitude=cam[1], blindness=0, darknessFactor=0, nightVision=0,
             screenBrightness=1.0, worldTime=wt, worldDay=0, moonPhase=sc.get("moonPhase", 0), frameCounter=frame,
             isEyeInWater=sc.get("eyeInWater", 0), heldItemId=sc.get("heldId", -1), heldItemId2=-1, heldBlockLightValue=sc.get("held", 0),
@@ -457,7 +457,7 @@ class Renderer:
             fogColor=fog, skyColor=(0.5, 0.7, 1.0), entityColor=(0, 0, 0, 0), entityId=-1, blockEntityId=-1,
             lightningBoltPosition=(0, 0, 0, 0), endFlashIntensity=sc.get("endFlash", 0.0),
             endFlashPosition=v3 @ (np.array(sc.get("flashDir", (0.0, 1.0, 0.0))) / np.linalg.norm(sc.get("flashDir", (0.0, 1.0, 0.0)))) * 100,
-            temperature=0.8, rainfall=0.4, humiditySmooth=0.4, biome_precipitation=1)
+            temperature=0.8, rainfall=0.4, humiditySmooth=0.4, coldSmooth=sc.get("cold", 0.0), biome_precipitation=1)
         self.view, self.proj, self.smv, self.sproj = view, proj, smv, sproj
         # Iris feeds camera-relative vertices: fold the translation into gl_ModelViewMatrix.
         tr = np.eye(4); tr[:3, 3] = -cam
@@ -688,6 +688,13 @@ SCENES = {
                         fogColor=(0.05, 0.25, 0.45)),
     "underwater_up": dict(world="overworld", cam=(-7, 60.5, 27), target=(-4, 66, 21), time=4500, eyeInWater=1,
                         fogColor=(0.1, 0.3, 0.6)),
+    "waterfall":   dict(world="overworld", cam=(5, 67, 34), target=(10, 66, 27), time=4000),
+    "night_sky":   dict(world="overworld", cam=(-8, 74, 40), target=(20, 120, 0), time=18000, cold=1.0),
+    "night_wide":  dict(world="overworld", cam=(-8, 74, 40), target=(30, 92, -20), time=20000, cold=1.0),
+    "sunset_sky":  dict(world="overworld", cam=(-8, 74, 40), target=(-60, 84, 20), time=12600),
+    "sunrise":     dict(world="overworld", cam=(-8, 74, 40), target=(60, 80, 30), time=23300),
+    "rainbow":     dict(world="overworld", cam=(-8, 74, 40), target=(-60, 86, 20), time=2200, wet=1.0),
+    "end_portal":  dict(world="overworld", cam=(4, 68.5, 36), target=(8.5, 65.5, 31), time=4000),
     "rain_ground": dict(world="overworld", cam=(12, 68.5, 44), target=(2, 64, 30), time=6000, rain=1.0),
     "sky_day":     dict(world="overworld", cam=(-8, 74, 40), target=(30, 110, -20), time=4000),
     "sky_evening": dict(world="overworld", cam=(-8, 74, 40), target=(-60, 90, 20), time=11800),

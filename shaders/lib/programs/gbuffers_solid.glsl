@@ -7,6 +7,7 @@
 #include "/lib/common/buffers.glsl"
 #include "/lib/common/encoding.glsl"
 #include "/lib/common/color.glsl"
+#include "/lib/common/noise.glsl"
 #include "/lib/common/materials.glsl"
 #include "/lib/common/taa_jitter.glsl"
 #include "/lib/common/waving.glsl"
@@ -14,6 +15,11 @@
 // Parallax occlusion mapping: terrain only, needs the tangent frame.
 #if defined POM && defined NORMAL_MAPPING && defined PROG_TERRAIN
 #define USE_POM
+#endif
+// End portal effect: block entities in game (the terrain variant only serves the bench).
+#if defined PROG_BLOCK || defined PROG_TERRAIN
+#define END_PORTAL_FX
+#define USE_SCENE_POS
 #endif
 
 #ifdef VSH
@@ -32,6 +38,8 @@ out vec4 worldTangent;
 flat out int materialId;
 #ifdef USE_POM
 out vec4 spriteBounds;  // xy = corner of the sprite in the atlas, zw = its size
+#endif
+#ifdef USE_SCENE_POS
 out vec3 scenePos;
 #endif
 
@@ -72,6 +80,8 @@ void main() {
     vec2 mid = (gl_TextureMatrix[0] * vec4(mc_midTexCoord, 0.0, 1.0)).xy;
     vec2 halfSize = abs(texcoord - mid);
     spriteBounds = vec4(mid - halfSize, halfSize * 2.0);
+#endif
+#ifdef USE_SCENE_POS
     scenePos = transformPoint(gbufferModelViewInverse, viewPos);
 #endif
 
@@ -99,9 +109,44 @@ flat in int materialId;
 layout(location = 0) out vec4 outGbufferA;
 layout(location = 1) out vec4 outGbufferB;
 
+#ifdef USE_SCENE_POS
+in vec3 scenePos;
+#endif
+
+#ifdef END_PORTAL_FX
+// End portal / gateway: a window on deep space. Several layers of stars and drifting
+// veils, each one further behind the surface, so they slide against each other as the
+// camera moves (the vanilla effect, rebuilt procedurally). Returns a linear color.
+vec3 endPortalColor(vec3 worldPos, vec3 viewDir, vec3 n) {
+    // Coordinates in the plane of the face, and the slope of the view ray through it.
+    vec2 uv, slope;
+    if (abs(n.y) > 0.5)      { uv = worldPos.xz; slope = viewDir.xz / max(abs(viewDir.y), 0.08); }
+    else if (abs(n.x) > 0.5) { uv = worldPos.zy; slope = viewDir.zy / max(abs(viewDir.x), 0.08); }
+    else                     { uv = worldPos.xy; slope = viewDir.xy / max(abs(viewDir.z), 0.08); }
+    float t = frameTimeCounter;
+    vec3 col = vec3(0.004, 0.012, 0.02);
+    for (int i = 0; i < 6; ++i) {
+        float fi = float(i);
+        float depth = 0.35 + fi * 0.55;
+        float ang = fi * 2.4 + 0.7;
+        mat2 rot = mat2(cos(ang), sin(ang), -sin(ang), cos(ang));
+        vec2 p = rot * (uv + slope * depth) * (1.6 + fi * 0.9) + vec2(t * 0.012 * (fi + 1.0), fi * 7.3);
+        // Stars: one per cell, a few of them bright.
+        vec2 cell = floor(p);
+        vec3 h = hash33(uvec3(ivec3(ivec2(cell) + 4096, i + 3)));
+        vec2 d = fract(p) - (0.2 + 0.6 * h.xy);
+        float star = exp(-dot(d, d) * (220.0 - fi * 20.0)) * (0.3 + 2.5 * h.z * h.z * h.z);
+        vec3 hue = mix(vec3(0.15, 0.95, 0.75), vec3(0.45, 0.35, 1.0), fract(h.x * 5.3 + fi * 0.31));
+        // Veils between the star layers.
+        float veil = valueNoise2(p * 0.35 + fi * 3.1) * valueNoise2(p * 0.8 - t * 0.02);
+        col += hue * (star + veil * veil * 0.12) / (1.0 + fi * 0.35);
+    }
+    return col;
+}
+#endif
+
 #ifdef USE_POM
 in vec4 spriteBounds;
-in vec3 scenePos;
 
 // Parallax occlusion mapping. LabPBR stores the height in the alpha of the normal
 // texture (1 = top of the surface, 0 = deepest). The view ray is marched down through
@@ -195,6 +240,17 @@ void main() {
     Material mat = Material(0.0, 0.0, 0.0, 0.0, 0.0);
 #else
     Material mat = readMaterial(SAMPLE_ATLAS(specular), id, albedo.rgb);
+#endif
+#ifdef END_PORTAL_FX
+    if (id == MAT_END_PORTAL) {
+        vec3 portal = endPortalColor(scenePos + cameraPosition, normalize(scenePos), flatNormal);
+        // Stored as a pure emitter: the g-buffer keeps the hue, the emission the strength.
+        float peak = max(maxOf(portal), 1e-4);
+        albedo.rgb = linearToSrgb(portal / max(peak, 1.0));
+        mat = Material(0.0, 0.04, saturate(0.25 + 0.75 * min(peak, 1.0)), 0.0, 0.0);
+        normal = flatNormal;
+        vanillaAo = 1.0;
+    }
 #endif
 
     // Lightmap with a tiny dither to avoid banding from the 8-bit storage.

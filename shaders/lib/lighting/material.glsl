@@ -18,7 +18,10 @@ struct Material {
 float emitterMask(int id, vec3 albedo) {
     float l = maxOf(albedo);
     float lum = luminance(albedo);
-    if (id == MAT_LAVA_LIGHT || id == MAT_SEA_LANTERN || id == MAT_GLOWSTONE || id == MAT_SHROOMLIGHT
+    // Lava: the hot veins glow, the cooler crust much less, so it keeps its texture and
+    // its orange instead of burning to a white sheet.
+    if (id == MAT_LAVA_LIGHT) return (0.2 + 0.55 * smoothstep(0.3, 0.85, lum)) * 0.75;
+    if (id == MAT_SEA_LANTERN || id == MAT_GLOWSTONE || id == MAT_SHROOMLIGHT
      || id == MAT_FROG_OCHRE || id == MAT_FROG_VERDANT || id == MAT_FROG_PEARL || id == MAT_REDSTONE_LAMP
      || id == MAT_BEACON || id == MAT_END_PORTAL || id == MAT_NETHER_PORTAL_LIGHT)
         return 0.6 + 0.4 * smoothstep(0.2, 0.8, lum);

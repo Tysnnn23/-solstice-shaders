@@ -69,23 +69,34 @@ vec3 blockLighting(float lmBlock, vec3 playerPos, vec3 flatNormal, vec3 normal) 
 }
 
 #ifdef HAND_LIGHT
-// Light held by the player (either hand), treated as a point light at the camera.
-// No occlusion: like vanilla dynamic-light mods, it goes through walls.
-vec3 handLighting(vec3 playerPos, vec3 normal) {
-    int level = max(heldBlockLightValue, heldBlockLightValue2);
+// Where a held light is, in player space: beside and below the eyes, a little forward.
+// side = +1 main hand (right), -1 off hand.
+vec3 heldLightPosition(float side) {
+    vec3 right = gbufferModelViewInverse[0].xyz;
+    vec3 forward = -gbufferModelViewInverse[2].xyz;
+    return right * (0.34 * side) + vec3(0.0, -0.3, 0.0) + forward * 0.3;
+}
+
+// One held light: a point source at the hand, its own color and flicker.
+vec3 heldLight(vec3 playerPos, vec3 normal, int level, int id, float side) {
     if (level <= 0) return vec3(0.0);
-    int id = heldBlockLightValue >= heldBlockLightValue2 ? heldItemId : heldItemId2;
-    // Held slightly below and in front of the eyes.
-    vec3 toLight = vec3(0.0, -0.3, 0.0) - playerPos;
+    vec3 toLight = heldLightPosition(side) - playerPos;
     float dist = length(toLight);
     float lm = saturate((float(level) - dist) / 15.0);
     float intensity = blocklightFalloff(lm) * HAND_LIGHT_INTENSITY * BLOCKLIGHT_INTENSITY;
     if (intensity <= 0.0) return vec3(0.0);
     vec3 l = toLight / max(dist, 1e-3);
-    float lambert = mix(saturate(dot(normal, l)), 1.0, 0.25);
+    float lambert = mix(saturate(dot(normal, l)), 1.0, 0.2);
     vec4 e = isEmitter(id) ? emitterLight(id) : vec4(blackbody(float(BLOCKLIGHT_TEMP)), 1.0);
-    float flicker = emitterFlickers(id) ? flameFlicker(3.0) : 1.0;
+    float flicker = emitterFlickers(id) ? flameFlicker(3.0 + side) : 1.0;
     return e.rgb * intensity * lambert * flicker;
+}
+
+// Lights held by the player: each hand is its own source (a torch and a soul lantern
+// give two colors). No occlusion here; deferred adds screen-space shadows.
+vec3 handLighting(vec3 playerPos, vec3 normal) {
+    return heldLight(playerPos, normal, heldBlockLightValue, heldItemId, 1.0)
+         + heldLight(playerPos, normal, heldBlockLightValue2, heldItemId2, -1.0);
 }
 #endif
 

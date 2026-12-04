@@ -21,6 +21,14 @@
 #include "/lib/lighting/voxel.glsl"
 #endif
 
+#if defined COLORED_LIGHTS && defined ENTITY_LIGHTS && defined IRIS_FEATURE_CUSTOM_IMAGES && defined PROG_SHADOW_ENTITIES
+// Light carried around: glowing mobs, and whatever players, mobs or item frames hold
+// (and items lying on the ground). Written into the same voxel volume as the blocks,
+// so it spreads, takes its color and is stopped by walls like any other light.
+#define VOXELIZE_ENTITY
+#include "/lib/lighting/voxel.glsl"
+#endif
+
 #ifdef VSH
 in vec4 mc_Entity;
 in vec2 mc_midTexCoord;
@@ -42,6 +50,35 @@ void voxelize(vec3 playerPos, int id) {
 }
 #endif
 
+#ifdef VOXELIZE_ENTITY
+layout(r32ui) uniform uimage3D voxelMap;
+uniform int entityId;
+uniform int currentRenderedItemId;
+
+// Vanilla light level of an emitter id carried as an item or worn as a body.
+int carriedLightLevel(int id) {
+    if (id == MAT_SOUL_FIRE) return 10;
+    if (id == MAT_REDSTONE_TORCH || id == MAT_ENCHANTING) return 7;
+    if (id == MAT_MAGMA || id == MAT_SEA_PICKLE || id == MAT_AMETHYST) return 6;
+    if (id == MAT_GLOW_LICHEN || id == MAT_SCULK || id == MAT_FIREFLY_BUSH) return 4;
+    if (id == MAT_FIRE) return 13;
+    return 14;
+}
+
+void voxelizeEntity(vec3 playerPos) {
+    int id = currentRenderedItemId;
+    if (id < MAT_EMITTER_FIRST || id > MAT_EMITTER_LAST) id = entityId;
+    if (id < MAT_EMITTER_FIRST || id > MAT_EMITTER_LAST) return;
+    // First person: the player's own light is the hand light.
+    if (dot(playerPos.xz, playerPos.xz) < 0.8 && playerPos.y > -2.2 && playerPos.y < 0.6) return;
+    ivec3 v = ivec3(floor(playerToVoxel(playerPos)));
+    if (!insideVoxelVolume(v)) return;
+    // Never replace a wall: a vertex on a block boundary would open a hole in it.
+    if ((imageLoad(voxelMap, v).r & VOXEL_SOLID_BIT) != 0u) return;
+    imageStore(voxelMap, v, uvec4(encodeVoxel(id, carriedLightLevel(id), false)));
+}
+#endif
+
 out vec2 texcoord;
 out vec3 tint;
 flat out int materialId;
@@ -54,6 +91,9 @@ void main() {
     vec3 shadowViewPos = (gl_ModelViewMatrix * gl_Vertex).xyz;
 #ifdef VOXELIZE
     voxelize(transformPoint(shadowModelViewInverse, shadowViewPos), materialId);
+#endif
+#ifdef VOXELIZE_ENTITY
+    voxelizeEntity(transformPoint(shadowModelViewInverse, shadowViewPos));
 #endif
 #if defined WORLD_NETHER || !defined SHADOWS
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0); // voxelization only: clip everything

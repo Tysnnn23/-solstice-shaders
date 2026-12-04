@@ -22,7 +22,7 @@ PROGRAMS = {
     # load/store extension keeps them compiling on GL 4.1 drivers (feature then off).
     "shadow":                 ("shadow.glsl", [], "vf", "410+img", None),
     "shadow_water":           ("shadow.glsl", ["PROG_SHADOW_WATER"], "vf", "410+img", None),
-    "shadow_entities":        ("shadow.glsl", ["PROG_SHADOW_ENTITY"], "vf", "410", None),
+    "shadow_entities":        ("shadow.glsl", ["PROG_SHADOW_ENTITY", "PROG_SHADOW_ENTITIES"], "vf", "410+img", None),
     "shadow_block":           ("shadow.glsl", ["PROG_SHADOW_ENTITY"], "vf", "410", None),
     # --- colored light propagation (compute, after the shadow pass)
     "shadowcomp":             ("shadowcomp_flood.glsl", [], "c", "430", None),
@@ -36,7 +36,9 @@ PROGRAMS = {
     "gbuffers_basic":         ("gbuffers_solid.glsl", ["PROG_BASIC"], "vf", "410", None),
     # --- forward / translucent
     "gbuffers_water":         ("gbuffers_forward.glsl", ["PROG_TRANSLUCENT", "TERRAIN_VERTEX"], "vf", "410", None),
-    "gbuffers_hand_water":    ("gbuffers_forward.glsl", ["PROG_TRANSLUCENT"], "vf", "410", None),
+    "gbuffers_hand_water":    ("gbuffers_forward.glsl", ["PROG_ENTITY_FORWARD", "PROG_HAND_FORWARD"], "vf", "410", None),
+    "gbuffers_entities_translucent": ("gbuffers_forward.glsl", ["PROG_ENTITY_FORWARD"], "vf", "410", None),
+    "gbuffers_block_translucent":    ("gbuffers_forward.glsl", ["PROG_ENTITY_FORWARD"], "vf", "410", None),
     "gbuffers_textured":      ("gbuffers_forward.glsl", ["PROG_PARTICLES"], "vf", "410", None),
     "gbuffers_textured_lit":  ("gbuffers_forward.glsl", ["PROG_PARTICLES"], "vf", "410", None),
     "gbuffers_weather":       ("gbuffers_forward.glsl", ["PROG_WEATHER"], "vf", "410", None),

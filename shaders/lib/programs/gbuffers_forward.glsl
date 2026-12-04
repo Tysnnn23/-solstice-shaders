@@ -2,6 +2,9 @@
 // (water, glass, ice...), particles, weather, emissive overlays.
 // Variants: PROG_TRANSLUCENT, PROG_PARTICLES, PROG_WEATHER, PROG_EMISSIVE, PROG_LIGHTNING,
 //           PROG_GLINT, PROG_DAMAGE, PROG_CLOUDS, PROG_SKY. PROG_EYES refines PROG_EMISSIVE.
+//           PROG_ENTITY_FORWARD: entities, block entities and hand items drawn in the
+//           translucent phase (players, piglins, slimes, banners...). They come after
+//           the deferred lighting, so they are lit here (PROG_HAND_FORWARD: held items).
 #include "/lib/settings.glsl"
 #include "/lib/common/uniforms.glsl"
 #include "/lib/common/math.glsl"
@@ -54,6 +57,10 @@ void main() {
     if (materialId < MAT_WATER || materialId > MAT_TINTED_GLASS) {
         materialId = (materialId == MAT_NETHER_PORTAL_LIGHT) ? MAT_NETHER_PORTAL : MAT_GLASS;
     }
+#elif defined PROG_HAND_FORWARD
+    materialId = MAT_HAND;
+#elif defined PROG_ENTITY_FORWARD
+    materialId = MAT_ENTITY;
 #else
     materialId = MAT_PARTICLE;
 #endif
@@ -86,8 +93,16 @@ void main() {
 #include "/lib/lighting/lighting.glsl"
 #include "/lib/lighting/blocklight.glsl"
 #include "/lib/water/waves.glsl"
+#if defined PROG_ENTITY_FORWARD && defined SHADOWS && !defined WORLD_NETHER
+#define FORWARD_SHADOWS
+#include "/lib/lighting/shadow_space.glsl"
+#include "/lib/lighting/shadows.glsl"
+#endif
 
 uniform sampler2D gtexture;
+#ifdef PROG_ENTITY_FORWARD
+uniform vec4 entityColor;
+#endif
 
 in vec2 texcoord;
 in vec2 lmcoord;
@@ -98,7 +113,7 @@ flat in int materialId;
 flat in vec3 lightDir;
 flat in vec3 lightColor;
 
-#ifdef PROG_TRANSLUCENT
+#if defined PROG_TRANSLUCENT || defined PROG_ENTITY_FORWARD
 /* RENDERTARGETS: 6,1,2 */
 layout(location = 0) out vec4 outColor;
 layout(location = 1) out vec4 outGbufferA;
@@ -219,6 +234,31 @@ void main() {
     vec3 light = lightColor * 0.6 + ambientAndBlock(vec3(0.0, 1.0, 0.0), lmcoord);
     outColor = vec4(c * light, albedo.a);
 
+  #elif defined PROG_ENTITY_FORWARD
+    if (albedo.a < 0.1) discard;
+    albedo.rgb = mix(albedo.rgb, entityColor.rgb, entityColor.a);  // hurt / creeper flash
+    vec3 n = normalize(worldNormal);
+    vec3 c = srgbToLinear(albedo.rgb);
+    float sunVis = linearStep(0.0, 0.25, lmcoord.y);
+    #ifdef FORWARD_SHADOWS
+    if (sunVis > 0.0) sunVis *= shadowSimple(playerPos + n * 0.06);
+    #elif defined WORLD_NETHER
+    sunVis = 0.0;
+    #else
+    sunVis = linearStep(0.6, 0.95, lmcoord.y);
+    #endif
+    // Wrapped diffuse: these models are small and round, a hard terminator looks wrong.
+    float NoL = saturate(dot(n, lightDir) * 0.8 + 0.2);
+    vec3 diffuse = lightColor * NoL * sunVis + ambientAndBlock(n, lmcoord);
+    outColor = vec4(c * diffuse, albedo.a);
+    outGbufferA = vec4(
+        pack2x8(albedo.r, albedo.g),
+        pack2x8(albedo.b, float(materialId) / 255.0),
+        pack2x8(lmcoord),
+        pack2x8(1.0, encodeNormalByte(n))
+    );
+    outGbufferB = vec4(encodeNormal(n), pack2x8(0.1, 0.04), pack2x8(0.0, 0.0));
+
   #elif defined PROG_TRANSLUCENT
     if (albedo.a < 0.01) discard;
     int id = materialId;
@@ -230,10 +270,30 @@ void main() {
     float alpha = albedo.a;
     vec3 flatN = n;
     float waterAlpha = 0.045;
+    float foam = 0.0;   // white water (0..1), flowing faces only
+    float flow = 0.0;   // 0 = still surface, 1 = falling sheet
     if (id == MAT_WATER) {
         // Water is fully shaded in composite (refraction, absorption, reflections).
         alpha = 0.0;
-        if (abs(n.y) > 0.5) {
+        flow = 1.0 - smoothstep(0.93, 0.998, abs(n.y));
+        if (flow > 0.0) {
+            // Flowing water: sloped surfaces and the sides of falling sheets. Streaks
+            // run with the current, break the reflection and whiten where it churns.
+            vec3 wp = playerPos + cameraPosition;
+            bool side = abs(n.y) < 0.5;
+            vec2 downhill = side ? vec2(0.0) : normalize(n.xz + vec2(1e-4));
+            vec3 acrossDir = side ? normalize(vec3(-n.z, 0.0, n.x)) : vec3(-downhill.y, 0.0, downhill.x);
+            float across = dot(wp, acrossDir);
+            float t = frameTimeCounter * WATER_WAVE_SPEED;
+            float along = side ? wp.y + t * 3.2 : dot(wp.xz, downhill) - t * 1.8;
+            vec2 q = vec2(across * 7.0, along * 0.6);
+            const float e = 0.08;
+            float s0 = valueNoise2(q) * 0.6 + valueNoise2(q * vec2(2.3, 2.6) + 7.1) * 0.4;
+            float s1 = valueNoise2(q + vec2(e, 0.0)) * 0.6 + valueNoise2((q + vec2(e, 0.0)) * vec2(2.3, 2.6) + 7.1) * 0.4;
+            foam = smoothstep(0.5, 0.85, s0) * flow * (side ? 0.5 : 0.3);
+            n = normalize(n + acrossDir * ((s1 - s0) / e) * 0.5 * flow);
+        }
+        if (abs(flatN.y) > 0.5) {
             float exposed = linearStep(0.87, 0.97, lmcoord.y);
             // Size of this pixel on the water: grows with distance and at grazing angles.
             float dist = length(playerPos);
@@ -241,12 +301,29 @@ void main() {
             float footprint = dist * pixelAngle / sqrt(max(abs(playerPos.y) / dist, 0.02));
             vec3 wn = waterNormal(playerPos + cameraPosition, footprint, exposed, waterAlpha);
             // Tilt the face normal by the waves: flowing water keeps its slope.
-            n = normalize(n + vec3(wn.x, 0.0, wn.z) * sign(n.y));
+            n = normalize(n + vec3(wn.x, 0.0, wn.z) * sign(flatN.y));
         }
+        // Churning water is rough: a wide, soft reflection instead of a mirror.
+        waterAlpha = mix(waterAlpha, 0.3, flow);
     } else {
         vec3 diffuse = lightColor * saturate(dot(n, lightDir)) + ambientAndBlock(n, lmcoord);
         forward = c * diffuse;
-        if (id == MAT_NETHER_PORTAL) forward += c * EMISSION_STRENGTH * 0.6;
+        if (id == MAT_NETHER_PORTAL) {
+            // Portal: slow violet swirls, glowing by themselves (no lighting).
+            vec3 wp = playerPos + cameraPosition;
+            vec2 q = vec2(dot(wp.xz, abs(flatN.zx)), wp.y) * 1.4;
+            float t = frameTimeCounter;
+            q += 0.3 * vec2(sin(q.y * 2.1 + t * 0.9), cos(q.x * 1.7 - t * 0.7));
+            float a = valueNoise2(q * 1.2 + vec2(0.0, t * 0.22));
+            float b = valueNoise2(q * 3.3 - vec2(t * 0.18, 0.0) + a * 2.5);
+            float swirl = a * 0.55 + b * 0.45;
+            vec3 col = mix(vec3(0.07, 0.0, 0.25), vec3(0.42, 0.07, 0.95), smoothstep(0.25, 0.62, swirl));
+            col = mix(col, vec3(0.95, 0.62, 1.0), smoothstep(0.7, 0.9, swirl));
+            // Keep a little of the vanilla animation (and of resource packs).
+            col *= 0.7 + 0.6 * luminance(c);
+            forward = col * EMISSION_STRENGTH * 0.45;
+            alpha = mix(0.72, 0.96, smoothstep(0.3, 0.8, swirl));
+        }
         // Glass transmits most light: the visible "body" color is weaker than its alpha.
         if (id == MAT_GLASS || id == MAT_STAINED_GLASS || id == MAT_ICE) alpha *= 0.45;
     }
@@ -255,13 +332,15 @@ void main() {
     // G-buffer data for composite (blending disabled for these buffers).
     // Water: GGX alpha of the unresolved ripples (roughness = (1 - smoothness)^2).
     float smoothness = id == MAT_WATER ? 1.0 - sqrt(waterAlpha) : 0.95;
+    // Fourth slot: texture alpha (glass coverage), or the foam amount for water.
     outGbufferA = vec4(
         pack2x8(albedo.r, albedo.g),
         pack2x8(albedo.b, float(id) / 255.0),
         pack2x8(lmcoord),
-        pack2x8(albedo.a, encodeNormalByte(flatN))
+        pack2x8(id == MAT_WATER ? foam : albedo.a, encodeNormalByte(flatN))
     );
-    outGbufferB = vec4(encodeNormal(n), pack2x8(smoothness, 0.04), pack2x8(0.0, 0.0));
+    // Water stores its flow factor in the emission slot.
+    outGbufferB = vec4(encodeNormal(n), pack2x8(smoothness, 0.04), pack2x8(flow, 0.0));
   #else
     discard;
   #endif

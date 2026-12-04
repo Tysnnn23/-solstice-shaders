@@ -20,6 +20,8 @@
 #define BLOCKLIGHT_FLICKER 0.06 // [0.0 0.03 0.06 0.1 0.15]
 #define HAND_LIGHT
 #define HAND_LIGHT_INTENSITY 1.0 // [0.5 0.75 1.0 1.5 2.0]
+#define HAND_LIGHT_SHADOWS
+#define ENTITY_LIGHTS
 
 // ---------------------------------------------------------------- Shadows & occlusion
 #define SHADOWS
@@ -77,6 +79,11 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #define SUN_SIZE 1.0 // [0.5 0.75 1.0 1.5 2.0 3.0]
 #define STARS
 #define STAR_AMOUNT 1.0 // [0.5 1.0 1.5 2.0 3.0]
+#define NIGHT_SKY
+#define AURORA 1 // [0 1 2]
+#define SUN_GLARE 1.0 // [0.0 0.5 1.0 1.5 2.0]
+#define TWILIGHT_COLORS 1.0 // [0.0 0.5 1.0 1.5]
+#define RAINBOW
 #define FOG_DENSITY 1.0 // [0.0 0.25 0.5 0.75 1.0 1.5 2.0 3.0]
 #define BORDER_FOG
 //#define VANILLA_CLOUDS
@@ -100,6 +107,7 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #define NETHER_FOG_DENSITY 1.0 // [0.25 0.5 0.75 1.0 1.5 2.0 3.0]
 #define NETHER_LAVA_GLOW 1.0 // [0.0 0.5 1.0 1.5 2.0]
 #define NETHER_SMOKE
+#define NETHER_EMBERS
 #define HEAT_HAZE
 #define HEAT_HAZE_STRENGTH 1.0 // [0.5 1.0 1.5 2.0 3.0]
 #define END_FOG_DENSITY 1.0 // [0.25 0.5 0.75 1.0 1.5 2.0 3.0]
@@ -132,6 +140,16 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 // "#if defined NAME" does not count. Keep one reference per boolean option here:
 // tools/validate.py fails if one is missing.
 #ifdef COLORED_LIGHTS
+#endif
+#ifdef HAND_LIGHT_SHADOWS
+#endif
+#ifdef ENTITY_LIGHTS
+#endif
+#ifdef NETHER_EMBERS
+#endif
+#ifdef NIGHT_SKY
+#endif
+#ifdef RAINBOW
 #endif
 #ifdef CONTACT_SHADOWS
 #endif

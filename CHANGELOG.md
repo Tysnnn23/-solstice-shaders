@@ -2,6 +2,20 @@
 
 Format : une section par version, la plus récente en haut.
 
+## [1.2.0] — Créatures, portails, ciel, lumières dynamiques
+Corrections (retours du joueur) :
+- **Piglins invisibles** (et bras du joueur blanc, texte des pancartes et des noms) : Minecraft dessine ces modèles dans la passe « translucide », après l'éclairage du pack ; ils retombaient sur un programme qui n'écrit que des données et n'étaient donc jamais éclairés. Nouveaux programmes `gbuffers_entities_translucent`, `gbuffers_block_translucent` et `gbuffers_hand_water` qui les éclairent directement (soleil avec ombre, ciel, lumières des blocs, lumière en main).
+- **Eau qui coule moche** (triangles bleus, plaques blanches, vitres) : les nappes en pente étaient traitées comme de l'eau profonde (bleu saturé) et comme un miroir (plaques blanches du ciel ou du soleil). L'eau qui coule est maintenant fine, agitée (reflet large et doux, jamais miroir) et porte des filets d'écume qui suivent le courant.
+- **Lave blanche dans le Nether** : seules les veines chaudes brillent fort, la croûte moins ; les surfaces lumineuses ne suivent plus qu'à moitié l'adaptation de l'œil (ni brûlées dans le noir, ni éteintes en plein jour).
+
+Nouveautés (toutes dans le menu, désactivables) :
+- **Portail du Nether** : volutes violettes animées, lumineuses. **Portail et passerelle de l'End** : fenêtre sur l'espace, six couches d'étoiles et de voiles qui glissent les unes sur les autres quand on bouge.
+- **Ciel selon l'heure** : halo du soleil, couleurs du crépuscule (orangé au-dessus du soleil, rose à l'opposé), halo de la lune, **voie lactée**, **étoiles filantes**, **aurores boréales** (toujours dans les biomes froids, une nuit sur trois ailleurs), **arc-en-ciel** à l'opposé du soleil quand la pluie s'arrête.
+- **Lumières dynamiques** : chaque main est une source à part entière, placée à la main (deux couleurs possibles), et la torche tenue projette de fines **ombres** derrière les objets. **Lumière des entités** : blazes, cubes de magma, poulpes luisants, boules de feu, et les objets lumineux tenus par les autres joueurs et créatures ou posés au sol éclairent autour d'eux, en couleur et arrêtés par les murs (nécessite les lumières colorées).
+- **Nether** : braises qui montent dans l'air. **End** : nébuleuse et étoiles plus présentes.
+
+Vérifié hors jeu uniquement (compilation, banc de test : 37 scènes sans valeur invalide). Le banc n'a ni créatures ni objets tenus : la correction des piglins et la lumière des entités sont **déduites du code d'Iris, pas vues**. Rien n'a encore été vu en jeu.
+
 ## [1.1.0] — Eau, grottes, pluie, relief
 Corrections (retours du joueur) :
 - **Reflet du soleil en « cubes » sur la mer** : les vagues formaient un quadrillage de facettes plates. Nouveau modèle de vagues (profil lisse, directions en éventail, crêtes qui ondulent), et les rides trop fines pour l'écran deviennent de la rugosité : au loin le reflet s'élargit en traînée douce au lieu de scintiller.

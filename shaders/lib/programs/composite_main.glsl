@@ -20,6 +20,7 @@ uniform sampler2D colortex4;
 #include "/lib/atmosphere/fog.glsl"
 #include "/lib/atmosphere/celestial.glsl"
 #include "/lib/atmosphere/end_sky.glsl"
+#include "/lib/atmosphere/sky_extras.glsl"
 
 #ifdef VSH
 flat out vec3 lightDir;
@@ -172,7 +173,10 @@ vec3 shadeWater(GBuffer g, ivec2 px, vec2 uv, float depth0, vec3 viewPos0, vec3 
     // Only the front face of the water is known. Through a top face the water goes on down
     // to whatever lies behind; through a side face (waterfall, flowing sheet) it is about
     // one block thick, however far the wall behind it is.
-    float maxThickness = abs(g.flatNormal.y) > 0.5 ? 64.0 : 1.2;
+    // The same holds for flowing sheets on slopes (flow factor in the emission slot).
+    float flow = g.emission;
+    float foam = g.ao;
+    float maxThickness = abs(g.flatNormal.y) > 0.5 ? mix(64.0, 1.2, flow) : 1.2;
     waterDepth = min(waterDepth, maxThickness);
     vec3 tiltView = mat3(gbufferModelView) * (n - g.flatNormal);
     vec2 offsetView = tiltView.xy * min(waterDepth, 6.0) * 0.3 * WATER_REFRACTION;
@@ -201,14 +205,19 @@ vec3 shadeWater(GBuffer g, ivec2 px, vec2 uv, float depth0, vec3 viewPos0, vec3 
     vec3 F;
     vec3 refl;
     if (!fromBelow) {
-        F = fresnelSchlick(NoV, vec3(0.02));
+        // Flowing water is churned: it never turns into a mirror at grazing angles.
+        F = fresnelSchlick(NoV, vec3(0.02)) * mix(1.0, 0.35, flow);
         vec3 r = reflect(-v, n);
         r.y = abs(r.y);  // steep waves must not reflect the water itself
-        refl = reflectedSkyWater(r) * skylightFalloff(g.lightmap.y);
+        refl = reflectedSkyWater(r);
+        if (flow > 0.0) refl = mix(refl, skyIrradiance(r), flow * 0.85);
+        refl *= skylightFalloff(g.lightmap.y);
 #if SSR_MODE >= 1
-        vec3 hit;
-        vec4 ssr = traceScreenSpace(viewPos0, mat3(gbufferModelView) * r, dither, depthtex1, colortex0, hit);
-        if (ssr.a > 0.0) refl = mix(refl, fogReflection(ssr.rgb, hit, playerPos0, r), ssr.a);
+        if (flow < 0.9) {
+            vec3 hit;
+            vec4 ssr = traceScreenSpace(viewPos0, mat3(gbufferModelView) * r, dither, depthtex1, colortex0, hit);
+            if (ssr.a > 0.0) refl = mix(refl, fogReflection(ssr.rgb, hit, playerPos0, r), ssr.a * (1.0 - flow));
+        }
 #endif
     } else {
         // Water -> air: total internal reflection outside Snell's window.
@@ -232,6 +241,8 @@ vec3 shadeWater(GBuffer g, ivec2 px, vec2 uv, float depth0, vec3 viewPos0, vec3 
     vec3 color = mix(body, refl, F);
     // Sun / moon glint.
     if (!fromBelow) color += sun * specularGGX(n, v, lightDir, roughnessFromSmoothness(g.smoothness), vec3(0.02));
+    // White water: diffuse, lit like a bright matte surface.
+    if (foam > 0.0) color = mix(color, vec3(0.85) * (ambient + sun * 0.6), foam);
     return color;
 }
 
@@ -338,6 +349,45 @@ void main() {
   #ifdef LIGHTNING_FLASH
     if (depth0 >= 1.0) color += LIGHTNING_COLOR * lightningFlash(vec3(0.0)) * 0.004 * saturate(dir.y * 4.0 + 0.3);
   #endif
+#endif
+#if defined NETHER_EMBERS && defined WORLD_NETHER
+    // Embers: glowing specks rising in the hot air. Three shells around the camera,
+    // each cut into cells holding one ember that drifts up and sways.
+    if (isEyeInWater == 0) {
+        vec3 embers = vec3(0.0);
+        float t = frameTimeCounter;
+        for (int i = 0; i < 3; ++i) {
+            float shell = 2.5 + 3.5 * float(i);
+            if (shell > dist) break;
+            vec3 p = cameraPosition + dir * shell;
+            p.y -= t * (0.35 + 0.12 * float(i));
+            p.xz += 0.25 * vec2(sin(t * 0.7 + p.y * 1.3), cos(t * 0.6 + p.y * 1.1));
+            vec3 q = p / 0.5;
+            vec3 cell = floor(q);
+            vec3 h = hash33(uvec3(ivec3(cell) + 8192));
+            if (h.z > 0.22) continue;
+            vec3 dlt = fract(q) - (0.2 + 0.6 * h);
+            // Size of a few pixels whatever the shell.
+            float r = 0.0032 * shell / 0.5;
+            float glow = exp(-dot(dlt, dlt) / (r * r));
+            float blink = 0.6 + 0.4 * sin(t * (2.0 + 4.0 * h.x) + h.y * TAU);
+            embers += blackbody(mix(1500.0, 2300.0, h.x)) * (glow * blink);
+        }
+        color += embers * 0.35;
+    }
+#endif
+#if defined RAINBOW && defined WORLD_OVERWORLD
+    // Rainbow: while the rain thins out and just after it, with the sun low behind the
+    // viewer. Drawn over the sky, the clouds and the far landscape (the drops are in
+    // the air between them and the eye).
+    {
+        float drops = wetness * (1.0 - rainStrength) * step(sunAngle, 0.5) * eyeSkyLight();
+        float far0 = depth0 >= 1.0 ? 1.0 : linearStep(60.0, 160.0, dist);
+        if (drops * far0 > 0.01 && isEyeInWater == 0) {
+            vec3 tintBow = rainbowTint(dir, lightDir);
+            color += tintBow * lightColor * (0.22 * drops * far0 * smoothstep(-0.05, 0.08, dir.y));
+        }
+    }
 #endif
     if (isEyeInWater == 1) {
         float shafts = 1.0;

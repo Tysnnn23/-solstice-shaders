@@ -20,11 +20,13 @@ vec3 endSky(vec3 dir) {
         float nebula = smoothstep(0.38, 0.85, n) * band;
         float dust = smoothstep(0.5, 0.72, valueNoise3(q * 6.0 + w * 3.0));
         vec3 hue = mix(vec3(0.55, 0.22, 1.0), vec3(0.18, 0.5, 0.95), smoothstep(0.35, 0.75, valueNoise3(q * 0.8 + 3.0)));
-        sky += hue * nebula * (1.0 - 0.65 * dust) * 0.012 * END_NEBULA;
+        sky += hue * nebula * (1.0 - 0.65 * dust) * 0.03 * END_NEBULA;
+        // Wide, faint glow around the band: the sky is never a flat black.
+        sky += mix(vec3(0.4, 0.2, 0.9), vec3(0.15, 0.4, 0.8), n) * band * 0.004 * END_NEBULA;
     }
 
     // No atmosphere: stars are brighter than in the Overworld, more of them in the band.
-    sky += starField(dir, vec3(0.0, 1.0, 0.0)) * (1.0 + 1.5 * band);
+    sky += starField(dir, vec3(0.0, 1.0, 0.0)) * (1.8 + 2.5 * band);
 
     // End flash: a bright violet bloom in the sky, with a wide halo.
     float flash = endFlash();
