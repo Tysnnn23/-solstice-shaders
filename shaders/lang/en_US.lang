@@ -137,6 +137,10 @@ option.EXPOSURE_SPEED.comment=How fast the eye adjusts to light changes.
 screen.WATER=Water & reflections
 option.WATER_WAVES=Waves
 option.WATER_WAVES.comment=Animated waves on the water surface.
+option.WATER_WAVE_STYLE=Wave style
+option.WATER_WAVE_STYLE.comment=Natural: long swells carrying dense choppy ripples, rougher in drifting gusts. Classic: the long regular swells of earlier versions.
+value.WATER_WAVE_STYLE.0=Classic
+value.WATER_WAVE_STYLE.1=Natural
 option.WATER_WAVE_HEIGHT=Wave height
 option.WATER_WAVE_SPEED=Wave speed
 option.WATER_OCTAVES=Wave detail
@@ -146,7 +150,7 @@ option.WATER_REFRACTION.comment=How much the waves distort what is under the wat
 option.WATER_CLARITY=Water clarity
 option.WATER_CLARITY.comment=Higher = you see deeper before the water turns blue-green.
 option.WATER_BIOME_TINT=Biome water color
-option.WATER_BIOME_TINT.comment=How much the biome water color (swamps...) tints the water.
+option.WATER_BIOME_TINT.comment=How much the biome water color changes the water: murky green-brown swamps, turquoise warm oceans, deep blue cold oceans. 0 = the same water everywhere.
 option.WATER_TYPE=Water type
 option.WATER_TYPE.comment=Color and clarity of the water, from measurements of natural waters.
 value.WATER_TYPE.0=Clear (tropical)

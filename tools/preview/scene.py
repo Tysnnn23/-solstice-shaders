@@ -105,6 +105,18 @@ def make_atlas():
 TINTS = {"grass_block": (0.48, 0.74, 0.32), "oak_leaves": (0.36, 0.62, 0.22), "short_grass": (0.48, 0.74, 0.32),
          "water": (0.25, 0.42, 0.85)}
 
+# Vanilla biome water colors (sRGB vertex tint of the water), for the biome water scenes.
+WATER_TINTS = {
+    "plains": (0.247, 0.463, 0.894),       # #3F76E4, most biomes
+    "swamp": (0.380, 0.482, 0.392),        # #617B64
+    "mangrove": (0.227, 0.478, 0.416),     # #3A7A6A
+    "warm_ocean": (0.263, 0.835, 0.933),   # #43D5EE
+    "lukewarm_ocean": (0.271, 0.678, 0.949),  # #45ADF2
+    "cold_ocean": (0.239, 0.341, 0.839),   # #3D57D6
+    "frozen": (0.224, 0.220, 0.788),       # #3938C9
+    "savanna_be": (0.173, 0.545, 0.612),   # #2C8B9C (Bedrock-style teal, resource packs)
+}
+
 
 # ----------------------------------------------------------------------------- worlds
 class World:
@@ -382,6 +394,8 @@ def build_mesh(w):
         name, tiles, ent, kind = BLOCKS[bid]
         wx, wy, wz = i + w.origin[0], j + w.origin[1], k + w.origin[2]
         tint = TINTS.get(name, (1, 1, 1))
+        if name == "water" and getattr(w, "water_tint", None) is not None:
+            tint = w.water_tint
         emit = LIGHT_EMIT.get(name, 0)  # at_midBlock.w
         out = trans_v if kind == "translucent" else opaque_v
         if kind == "cross" or kind == "emitter_partial":

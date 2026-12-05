@@ -137,6 +137,10 @@ option.EXPOSURE_SPEED.comment=Vitesse à laquelle l'œil s'adapte aux changement
 screen.WATER=Eau et reflets
 option.WATER_WAVES=Vagues
 option.WATER_WAVES.comment=Vagues animées à la surface de l'eau.
+option.WATER_WAVE_STYLE=Style des vagues
+option.WATER_WAVE_STYLE.comment=Naturel : longue houle portant un clapot serré, plus agité par rafales qui dérivent. Classique : la longue houle régulière des versions précédentes.
+value.WATER_WAVE_STYLE.0=Classique
+value.WATER_WAVE_STYLE.1=Naturel
 option.WATER_WAVE_HEIGHT=Hauteur des vagues
 option.WATER_WAVE_SPEED=Vitesse des vagues
 option.WATER_OCTAVES=Détail des vagues
@@ -146,7 +150,7 @@ option.WATER_REFRACTION.comment=À quel point les vagues déforment ce qui est s
 option.WATER_CLARITY=Clarté de l'eau
 option.WATER_CLARITY.comment=Plus haut = on voit plus profond avant que l'eau ne devienne bleu-vert.
 option.WATER_BIOME_TINT=Couleur de l'eau des biomes
-option.WATER_BIOME_TINT.comment=À quel point la couleur d'eau du biome (marais...) teinte l'eau.
+option.WATER_BIOME_TINT.comment=À quel point la couleur d'eau du biome change l'eau : marais troubles vert-brun, océans chauds turquoise, océans froids bleu profond. 0 = la même eau partout.
 option.WATER_TYPE=Type d'eau
 option.WATER_TYPE.comment=Couleur et clarté de l'eau, d'après des mesures d'eaux naturelles.
 value.WATER_TYPE.0=Claire (tropicale)

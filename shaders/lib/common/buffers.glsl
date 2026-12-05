@@ -10,7 +10,8 @@
  colortex1  RGBA16          full   no          G-buffer A (packed 2x8 per channel):
                                                r = albedo.rg, g = albedo.b | material id,
                                                b = blocklight | skylight, a = vanilla AO | flat normal (4+4 oct).
-                                               Translucent programs overwrite it (blending off).
+                                               Translucent programs overwrite it (blending off);
+                                               water stores its biome water color (vertex tint) as albedo.
  colortex2  RGBA16          full   no          G-buffer B: rg = mapped normal (16-bit octahedral),
                                                b = smoothness | F0, a = emission | (SSS 4 bits + porosity 4 bits).
  colortex3  RGBA16F         full   yes         TAA history (rgb). Texel (0,0).a stores the
