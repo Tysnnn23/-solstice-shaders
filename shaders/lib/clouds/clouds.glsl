@@ -589,7 +589,7 @@ vec4 renderClouds(vec3 dir, float maxDist, float dither, vec3 lightDir, vec3 lig
 #endif
 #ifdef STORM_LIGHTNING
             // A discharge inside the deck: the cloud glows from within around it.
-            if (storm.w > 0.0) S += LIGHTNING_COLOR * storm.w * 2.4 * exp(-distance(wp, storm.xyz) / 110.0);
+            if (storm.w > 0.0) S += stormDischargeLight(storm, wp, od); // lib/atmosphere/lightning.glsl
 #endif
             float stepT = exp(-sigma * marchLen);
             scatter += T * S * (1.0 - stepT);  // albedo ~ 1: (S * sigma) * (1 - e) / sigma

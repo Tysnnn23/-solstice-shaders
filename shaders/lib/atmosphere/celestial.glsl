@@ -83,4 +83,66 @@ vec3 starField(vec3 dir, vec3 sunDir) {
 #endif
 }
 
+#if NIGHT_STYLE == 1
+// Star field of NIGHT_STYLE 1. Each star carries a flux (radiance x solid angle) drawn
+// from the counts of the real sky: the number of stars brighter than a flux F grows as
+// F^-1.25 (three times more stars per magnitude), so a few bright ones stand among many
+// faint ones. Each star is drawn as a Gaussian at least one pixel wide that keeps its flux
+// whatever the resolution: fine points that neither shimmer nor vanish between pixels.
+// Scintillation grows near the horizon (more air crossed). pixelAngle: angular size of a
+// pixel (radians). Stars a brighter sky hides fade by themselves: they are added to it.
+vec3 starFieldNight(vec3 dir, vec3 sunDir, float pixelAngle) {
+#ifdef STARS
+    const float cells = 150.0;                       // grid cells per radian
+    vec3 p = toCelestialFrame(dir, sunDir) * cells;
+    vec3 cell = floor(p);
+    uvec3 c = uvec3(ivec3(cell) + 4096);
+    if (hash13(c + 17u) > 0.075 * STAR_AMOUNT) return vec3(0.0);
+    vec3 h = hash33(c);
+    // Kept in the middle of its cell so its blur is never cut by the cell edge.
+    vec3 starPos = cell + 0.3 + h * 0.4;
+    float d = length(p - starPos) / cells;           // angular distance (rad)
+    float sigma = max(0.55 * pixelAngle, 2.5e-4);
+    if (d > 3.5 * sigma) return vec3(0.0);
+    // Flux: power law F = Fmin u^-0.8, the brightest clamped.
+    float u = max(hash13(c + 31u), 1e-4);
+    float flux = min(2.2e-9 * pow(u, -0.8), 1.2e-6);
+    float star = flux / (TAU * sigma * sigma) * exp(-0.5 * d * d / (sigma * sigma));
+    // Scintillation: irregular, faster and deeper low in the sky.
+    float low = 1.0 - saturate(dir.y);
+    float amp = 0.12 + 0.45 * low * low * low * low;
+    float t = frameTimeCounter;
+    float tw = sin(t * (3.0 + h.x * 5.0) + h.y * TAU) * 0.6 + sin(t * (7.0 + h.z * 6.0) + h.x * 17.0) * 0.4;
+    star *= max(1.0 + amp * tw, 0.0);
+    // Colour: blackbody from cool orange giants to hot blue stars, most of them white.
+    vec3 color = blackbody(mix(3400.0, 12000.0, pow(hash13(c + 53u), 0.7)));
+    return color / max(luminance(color), 1e-4) * star;
+#else
+    return vec3(0.0);
+#endif
+}
+
+// Radiance of the brightest part of the moon disk (moonDisk above).
+float moonDiskPeak() {
+    float r = moonAngularRadius * SUN_SIZE;
+    return moonIlluminance * 2.5 / (TAU * (1.0 - cos(r)));
+}
+
+// Glow of the moon as the eye sees it at night. Right around the disk, the light
+// scattered in the eye: it follows the disk as the eye sees it (discScale, its local
+// adaptation), a third of it at the limb. Then the light scattered by the haze: a soft
+// glow of a few degrees and a faint aureole of about ten (forward scattering by the
+// aerosols, more of it in humid air), relative to the true moonlight like the sky around.
+// All follow the lit share of the moon (phase), dimmed by the air in front of it.
+vec3 moonGlowNight(vec3 dir, vec3 moonDir, vec3 transmittance, float phaseLight, float haze, float discScale) {
+    float x = 1.0 - dot(dir, moonDir);
+    if (x > 0.12) return vec3(0.0);
+    float flux = moonIlluminance * 2.5 * phaseLight;  // what the disk sends (moonDisk)
+    float eye = moonDiskPeak() * discScale * phaseLight * 0.35 * exp(-9000.0 * x);
+    float halo = 0.0012 * (0.5 + 2.0 * haze) * (900.0 / TAU) * exp(-900.0 * x);
+    float aureole = 0.0016 * (1.0 + 3.0 * haze) * (70.0 / TAU) * exp(-70.0 * x);
+    return transmittance * (eye + flux * (halo + aureole));
+}
+#endif
+
 #endif

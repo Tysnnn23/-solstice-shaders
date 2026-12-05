@@ -24,6 +24,8 @@ PROGRAMS = {
     "shadow_water":           ("shadow.glsl", ["PROG_SHADOW_WATER"], "vf", "410+img", None),
     "shadow_entities":        ("shadow.glsl", ["PROG_SHADOW_ENTITY", "PROG_SHADOW_ENTITIES"], "vf", "410+img", None),
     "shadow_block":           ("shadow.glsl", ["PROG_SHADOW_ENTITY"], "vf", "410", None),
+    # Lightning bolt and dragon rays (Iris falls back to shadow_entities without it).
+    "shadow_lightning":       ("shadow.glsl", ["PROG_SHADOW_ENTITY", "PROG_SHADOW_ENTITIES", "PROG_SHADOW_LIGHTNING"], "vf", "410+img", None),
     # --- colored light propagation (compute, after the shadow pass)
     "shadowcomp":             ("shadowcomp_flood.glsl", [], "c", "430", None),
     # --- sky LUT and per-frame constants

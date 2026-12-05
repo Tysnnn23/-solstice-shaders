@@ -24,6 +24,12 @@ uniform sampler2D colortex4;
 #endif
 #include "/lib/clouds/clouds.glsl"
 #include "/lib/lighting/flood.glsl"
+#if defined UNDERWATER_RAYS && UNDERWATER_STYLE == 1 && !defined WORLD_NETHER
+// Deep underwater look: shafts along the refracted sun (lib/water/underwater.glsl).
+#define USE_SHADOWS
+#define USE_UNDERWATER
+#include "/lib/water/underwater.glsl"
+#endif
 #if defined INDOOR_SHAFTS && defined WORLD_OVERWORLD
 // Dust in the air of a room by day (lib/lighting/indoor.glsl): denser than the haze
 // outside, near the eye only, so the landscape seen through a window keeps its own air.
@@ -191,6 +197,45 @@ void main() {
     }
 #if defined UNDERWATER_RAYS && !defined WORLD_NETHER
     if (isEyeInWater == 1) {
+  #ifdef USE_UNDERWATER
+        // Share of the sunlight reaching the view ray: shadow map and shaft pattern along
+        // the refracted sun, each step weighted as in the in-scatter integral of composite
+        // (underwaterInscatter): the water in front, the light growing towards the surface.
+        float depthU = texelFetch(depthtex0, px, 0).r;
+        vec2 uvU = (vec2(px) + 0.5) / viewSize;
+        vec3 posU = viewToPlayer(screenToView(uvU, depthU));
+        float distU = length(posU);
+        vec3 dirU = posU / max(distU, 1e-4);
+        vec3 sunR = underwaterLightDir(lightDir);
+        float eyeDepth = underwaterEye(lightDir).x;
+        float toSurface = dirU.y > 1e-3 ? eyeDepth / dirU.y : 1e9;
+        float maxU = min(min(depthU >= 1.0 ? 48.0 : distU, toSurface), 48.0);
+        float a = waterExtinction(underwaterMedium()).g - waterExtinction().g / max(sunR.y, 0.3) * dirU.y;
+        float jitterU = ignTemporal(gl_FragCoord.xy, frameCounter);
+        vec3 s0 = projectOrtho(shadowProjection, transformPoint(shadowModelView, vec3(0.0)));
+        vec3 s1 = projectOrtho(shadowProjection, transformPoint(shadowModelView, dirU * maxU));
+        const int stepsU = VL_STEPS / 2 + 6;
+        vec3 sum = vec3(0.0);
+        float wsum = 0.0;
+        for (int i = 0; i < stepsU; ++i) {
+            float x = (float(i) + jitterU) / float(stepsU);
+            float t = maxU * x;
+            float w = exp(-clamp(a * t, -30.0, 30.0));
+            vec3 sc = mix(s0, s1, x);
+            vec3 visible = vec3(1.0);
+            if (max(abs(sc.x), abs(sc.y)) < 1.0) {
+                vec3 coord = distortShadowClip(sc) * 0.5 + 0.5;
+                // The water we are in is handled in composite: glass only.
+                visible = shadowColoredPoint(vec3(coord.xy, coord.z - 1e-4), false);
+            }
+            vec3 p = dirU * t;
+            if (maxOf(visible) > 0.0) visible *= underwaterShaftPattern(p + cameraPosition, sunR, eyeDepth - p.y, 7);
+            sum += visible * w;
+            wsum += w;
+        }
+        outVolumetric = vec4(sum / max(wsum, 1e-6), 1.0);
+        return;
+  #else
         // Under water the pass returns, in r, how much of the sun reaches the water along
         // the view ray (shadow map + refraction bands). composite uses it to modulate the
         // light scattered by the water: shafts of light coming down from the surface.
@@ -224,6 +269,7 @@ void main() {
         }
         outVolumetric = vec4(sum / max(wsum, 1e-4), 1.0);
         return;
+  #endif
     }
 #endif
     if (isEyeInWater != 0) {

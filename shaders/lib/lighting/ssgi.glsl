@@ -55,7 +55,10 @@ float ssgiFade(float dist) {
 }
 
 #ifdef SSGI_GATHER
+#ifndef SOLSTICE_COLORTEX3 // also declared by lib/atmosphere/lightning.glsl
+#define SOLSTICE_COLORTEX3
 uniform sampler2D colortex3;
+#endif
 
 // Sectors [ua, ub] (0-1, equal cosine weight) of a slice as 32 bits. A sector is taken
 // when at least a quarter of it is covered: a sample in the surface's own plane (ua = ub

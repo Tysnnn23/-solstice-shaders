@@ -53,6 +53,16 @@ void main() {
 #include "/lib/lighting/shadow_space.glsl"
 #include "/lib/lighting/shadows.glsl"
 #endif
+#if UNDERWATER_STYLE == 1 && !defined WORLD_NETHER
+#define USE_UNDERWATER
+  #ifdef USE_SHADOWS
+  // With the camera under water, deferred lighting already faded the daylight of the
+  // submerged surfaces it found under open water (submergedDepth): composite only dims
+  // the others.
+  #define USE_UNDERWATER_LIGHT
+  #endif
+#include "/lib/water/underwater.glsl"
+#endif
 
 uniform sampler2D colortex0;
 uniform sampler2D colortex1;
@@ -300,6 +310,102 @@ const float WATER_SUN_PHASE = 0.12;
 // comes down at a slant: more than the vertical depth, but the sun part is already dimmed).
 const float WATER_DOWNWELLING = 0.8;
 
+#ifdef USE_UNDERWATER
+// Light field around the eye when the camera is under water (UNDERWATER_STYLE 1, set by
+// underwaterSetup() in main()).
+WaterMedium uwMed;     // the water seen from inside (UNDERWATER_FOG)
+float uwEyeDepth;      // blocks of water above the eye
+float uwDaylit;        // 1 = open water lit by the sky from above, 0 = under cover (cave)
+vec3 uwAmbientEye;     // diffuse light at the eye (radiance, /pi convention)
+vec3 uwSunEye;         // sunlight at the eye (irradiance / pi), before shadows and shafts
+vec3 uwSunDir;         // refracted direction towards the sun
+vec3 uwTint;           // biome nudge of the scattered color (fog color)
+
+void underwaterSetup() {
+    uwMed = underwaterMedium();
+    vec2 eye = underwaterEye(lightDir);
+    uwEyeDepth = eye.x;
+    float eyeSky = eyeSkyLight();
+    float eyeBlock = saturate(float(eyeBrightnessSmooth.x) / 240.0);
+    uwDaylit = max(eye.y, eyeSky);
+    // Daylight fades with depth at the rate of the plain water (the floor is lit the same
+    // whatever UNDERWATER_FOG); under cover the sky light of the eye stands in for it.
+    vec3 sky = skyIrradiance(vec3(0.0, 1.0, 0.0));
+    vec3 open = sky * exp(-waterExtinction() * (UNDERWATER_KD * uwEyeDepth));
+    uwAmbientEye = mix(sky * skylightFalloff(eyeSky), open, eye.y)
+                 + blackbody(float(BLOCKLIGHT_TEMP)) * BLOCKLIGHT_INTENSITY * blocklightFalloff(eyeBlock) * 0.5
+                 + minimumLight() * 0.4;
+    uwSunDir = underwaterLightDir(lightDir);
+    // The direct beam crosses the water along its refracted direction.
+    uwSunEye = lightColor * exp(-waterExtinction() * (uwEyeDepth / max(uwSunDir.y, 0.3)));
+#ifndef USE_SHADOWS
+    uwSunEye *= eyeSky * eyeSky;
+#endif
+    // The vanilla fog colors are deep, saturated blues: only a nudge of their hue, at
+    // constant brightness (the water medium already gives the blue).
+    vec3 fogTint = waterScatterTint(srgbToLinear(fogColor));
+    uwTint = mix(vec3(1.0), fogTint / max(luminance(fogTint), 1e-3), 0.15);
+}
+
+// Daylight on a submerged surface `below` blocks under the surface came down through
+// that water: the same dimming as for the lake bed seen from above (shadeWater). Skipped
+// where deferred lighting already did it (surface at playerPos found under open water;
+// the voxel-traced reflections pass vec3(0.0): their light is computed here, undimmed).
+vec3 underwaterDownwelling(float below, vec3 playerPos) {
+#ifdef USE_UNDERWATER_LIGHT
+    if (playerPos != vec3(0.0) && submergedDepth(playerPos, lightDir) > 0.0) return vec3(1.0);
+#endif
+    return exp(-waterExtinction() * (WATER_DOWNWELLING * max(below, 0.0) * uwDaylit));
+}
+
+// Radiance of the water itself seen along dir from a point `depth` blocks under the
+// surface, over dist blocks (no surface behind).
+vec3 underwaterGlow(vec3 dir, float dist, float depth) {
+    // Light at that depth, from the light at the eye.
+    vec3 k = waterExtinction();
+    float dz = depth - uwEyeDepth;
+    vec3 amb = (uwAmbientEye - minimumLight() * 0.4) * exp(-clamp(k * (UNDERWATER_KD * dz), -30.0, 30.0)) + minimumLight() * 0.4;
+    vec3 sun = uwSunEye * exp(-clamp(k * (dz / max(uwSunDir.y, 0.3)), -30.0, 30.0));
+    return underwaterInscatter(uwMed, dist, dir, depth, amb, sun, uwSunDir, vec3(1.0)) * uwTint;
+}
+
+  #if defined UNDERWATER_RAYS && !(defined USE_VL)
+// Cheap shafts (no volumetric pass): share of the sunlight reaching the view ray, a few
+// steps of shadow map and shaft pattern (its 4 longest waves) weighted like the
+// in-scatter integral; the temporal filter smooths the dithered steps.
+vec3 underwaterShaftsCheap(vec3 dir, float dist, float dither) {
+    const int steps = 4;
+    float toSurface = dir.y > 1e-3 ? uwEyeDepth / dir.y : 1e9;
+    float len = min(min(dist, toSurface), 32.0);
+    float a = waterExtinction(uwMed).g - waterExtinction().g / max(uwSunDir.y, 0.3) * dir.y;
+    #ifdef USE_SHADOWS
+    // The shadow projection is affine: project the two ends once, step in clip space.
+    vec3 c0 = projectOrtho(shadowProjection, transformPoint(shadowModelView, vec3(0.0)));
+    vec3 c1 = projectOrtho(shadowProjection, transformPoint(shadowModelView, dir * len));
+    #endif
+    float sum = 0.0, wsum = 0.0;
+    for (int i = 0; i < steps; ++i) {
+        float x = (float(i) + dither) / float(steps);
+        float t = len * x;
+        float w = exp(-clamp(a * t, -30.0, 30.0));
+        vec3 p = dir * t;
+        float vis = 1.0;
+    #ifdef USE_SHADOWS
+        vec3 clip = mix(c0, c1, x);
+        if (max(abs(clip.x), abs(clip.y)) < 1.0) {
+            vec3 coord = distortShadowClip(clip) * 0.5 + 0.5;
+            vis = compareOpaque(vec3(coord.xy, coord.z - 1e-4));
+        }
+    #endif
+        if (vis > 0.0) vis *= underwaterShaftPattern(p + cameraPosition, uwSunDir, uwEyeDepth - p.y, 4);
+        sum += vis * w;
+        wsum += w;
+    }
+    return vec3(sum / max(wsum, 1e-6));
+}
+  #endif
+#endif
+
 vec3 shadeWater(GBuffer g, ivec2 px, vec2 uv, float depth0, vec3 viewPos0, vec3 playerPos0, vec3 dir, float dither) {
     bool fromBelow = isEyeInWater == 1;
     vec3 n = g.normal;
@@ -351,7 +457,12 @@ vec3 shadeWater(GBuffer g, ivec2 px, vec2 uv, float depth0, vec3 viewPos0, vec3 
         // Snell's window: the whole sky is squeezed into a cone of ~97 degrees overhead.
         vec3 t = refract(dir, -n, 1.33);
         if (depthR >= 1.0 && dot(t, t) > 0.0) {
+#ifdef USE_UNDERWATER
+            // The sky as it is above the water, clouds included.
+            body = reflectedSkyWater(t) + sun * pow(saturate(dot(t, lightDir)), 900.0) * 60.0;
+#else
             body = sampleSkyView(t) + sun * pow(saturate(dot(t, lightDir)), 900.0) * 60.0;
+#endif
         }
     }
 
@@ -406,15 +517,28 @@ vec3 shadeWater(GBuffer g, ivec2 px, vec2 uv, float depth0, vec3 viewPos0, vec3 
         // (darker straight down), and the lake bed where the ray finds it on screen.
         vec3 r = reflect(dir, n);
         r.y = -abs(r.y);
+#ifdef USE_UNDERWATER
+        // The depths seen from the surface: the glow of the water below, dark looking down.
+        float surfDepth = max(uwEyeDepth - playerPos0.y, 0.0);
+        refl = underwaterGlow(r, 64.0, surfDepth);
+#else
         refl = waterInscatter(med, 64.0, ambient, sun, WATER_SUN_PHASE) * mix(0.25, 0.6, saturate(1.0 + r.y * 1.5));
+#endif
         float ssrA = 0.0;
 #if SSR_MODE >= 1
         vec3 hit;
         vec4 ssr = traceScreenSpace(viewPos0, mat3(gbufferModelView) * r, dither, depthtex1, colortex0, hit);
         ssrA = ssr.a;
         if (ssr.a > 0.0) {
-            float seg = distance(viewToPlayer(screenToView(hit.xy, hit.z)), playerPos0);
+            vec3 hitPlayer = viewToPlayer(screenToView(hit.xy, hit.z));
+            float seg = distance(hitPlayer, playerPos0);
+  #ifdef USE_UNDERWATER
+            // Lit through the water above it, then seen through seg blocks of water.
+            vec3 bed = ssr.rgb * underwaterDownwelling(uwEyeDepth - hitPlayer.y, hitPlayer) * waterTransmittance(uwMed, seg)
+                     + underwaterGlow(r, seg, surfDepth);
+  #else
             vec3 bed = ssr.rgb * waterTransmittance(med, seg) + waterInscatter(med, seg, ambient, sun, WATER_SUN_PHASE);
+  #endif
             refl = mix(refl, bed, ssr.a);
         }
 #endif
@@ -424,7 +548,12 @@ vec3 shadeWater(GBuffer g, ivec2 px, vec2 uv, float depth0, vec3 viewPos0, vec3 
             vec4 rt = rtReflection(playerPos0 - g.flatNormal * 0.02, r, dist0, smoothstep(0.0, 0.55, g.lightmap.y), 0.0, seg);
             if (rt.a > 0.0) {
                 // The block is seen through water: same absorption as the lake bed.
+  #ifdef USE_UNDERWATER
+                vec3 bed = rt.rgb * underwaterDownwelling(uwEyeDepth - playerPos0.y - r.y * seg, vec3(0.0)) * waterTransmittance(uwMed, seg)
+                         + underwaterGlow(r, seg, surfDepth);
+  #else
                 vec3 bed = rt.rgb * waterTransmittance(med, seg) + waterInscatter(med, seg, ambient, sun, WATER_SUN_PHASE);
+  #endif
                 refl = mix(refl, bed, rt.a * (1.0 - ssrA));
             }
         }
@@ -816,6 +945,13 @@ void main() {
 
     vec3 color = texelFetch(colortex0, px, 0).rgb;
     vec4 forward = texelFetch(colortex6, px, 0);
+#ifdef USE_UNDERWATER
+    if (isEyeInWater == 1) {
+        underwaterSetup();
+        // A submerged surface in plain view: its daylight came down through the water.
+        if (!sky && depth0 >= depth1 && !isHand(depth0)) color *= underwaterDownwelling(uwEyeDepth - playerPos0.y, playerPos0);
+    }
+#endif
 
     // Glass reflection, laid over the glass body after the forward blend.
     vec3 glassRefl = vec3(0.0);
@@ -933,7 +1069,7 @@ void main() {
     }
   #endif
     color = color * clouds.a + clouds.rgb;
-  #ifdef LIGHTNING_FLASH
+  #if defined LIGHTNING_FLASH && LIGHTNING_STYLE == 0
     if (sky) color += LIGHTNING_COLOR * lightningFlash(vec3(0.0)) * 0.004 * saturate(dir.y * 4.0 + 0.3);
   #endif
 #endif
@@ -1006,7 +1142,21 @@ void main() {
         // Alpha 2 = the VL pass did not run (see below).
         if (rays.a < 1.5) shafts = rays.rgb;
 #endif
+#ifdef USE_UNDERWATER
+  #if defined UNDERWATER_RAYS && !defined USE_VL
+        shafts = underwaterShaftsCheap(dir, dist, dither);
+  #elif defined USE_SHADOWS
+        // No shafts (or the volumetric pass did not run): the sun is seen or not from the eye.
+    #if defined USE_VL && defined UNDERWATER_RAYS
+        if (rays.a > 1.5)
+    #endif
+        shafts = vec3(shadowSimple(vec3(0.0)));
+  #endif
+        color = color * waterTransmittance(uwMed, dist)
+              + underwaterInscatter(uwMed, dist, dir, uwEyeDepth, uwAmbientEye, uwSunEye, uwSunDir, shafts) * uwTint;
+#else
         color = underwaterFog(color, dist, dir, shafts);
+#endif
     } else if (isEyeInWater == 2) {
         // Lava: thick, self-lit.
         color = mix(color, srgbToLinear(fogColor) * 2.5, 1.0 - exp(-dist * 1.6));
@@ -1038,7 +1188,22 @@ void main() {
 #endif
         color = applyAtmosphericFog(color, playerPos0, sky, vlStart);
     }
-#if defined LIGHTNING_FLASH && defined WORLD_OVERWORLD
+#if LIGHTNING_STYLE == 1 && defined WORLD_OVERWORLD
+    // The bolt: its channel, its glow and the halo of the rain around it, dimmed by the
+    // haze in front (lib/atmosphere/lightning.glsl). The sky behind brightens with the
+    // flash, most towards the bolt.
+    if (lightningBoltPosition.w > 0.5 && isEyeInWater == 0) {
+        float sceneDist = sky ? 1e5 : length(viewPos0);
+        color += lightningBoltLight(dir, sceneDist);
+  #ifdef LIGHTNING_FLASH
+        if (sky) {
+            vec3 toBolt = normalize(lightningBoltPosition.xyz + vec3(0.0, 60.0, 0.0));
+            float around = 0.25 + 0.75 * pow(saturate(dot(dir, toBolt) * 0.5 + 0.5), 4.0);
+            color += LIGHTNING_COLOR * (lightningFlash(vec3(0.0)) * 0.004 * around * saturate(dir.y * 4.0 + 0.3));
+        }
+  #endif
+    }
+#elif defined LIGHTNING_FLASH && defined WORLD_OVERWORLD
     if (lightningBoltPosition.w > 0.5 && isEyeInWater == 0) {
         // Glow of the channel: the air, the rain and the mist around the bolt scatter its
         // light. Distance from the view ray to the vertical line the bolt follows.
