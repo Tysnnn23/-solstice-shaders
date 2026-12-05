@@ -38,6 +38,7 @@ void main() {
 #ifdef FSH
 #include "/lib/lighting/brdf.glsl"
 #include "/lib/lighting/lighting.glsl"
+#include "/lib/lighting/specular.glsl"
 #include "/lib/water/water_optics.glsl"
 #include "/lib/water/waves.glsl"
 #define WETNESS_SHORE_VOXELS
@@ -75,29 +76,54 @@ layout(location = 0) out vec4 outColor;
 #define VOXEL_RT_TEXTURED
 #include "/lib/lighting/flood.glsl"
 #include "/lib/lighting/voxel_rt.glsl"
-#elif defined WATER_REFLECTION_OCCLUSION && defined COLORED_LIGHTS && defined IRIS_FEATURE_CUSTOM_IMAGES
-// Light version for the water only: a short untextured ray (average block colors).
+#elif (defined WATER_REFLECTION_OCCLUSION || defined GLOSSY_REFLECTION_OCCLUSION) && defined COLORED_LIGHTS && defined IRIS_FEATURE_CUSTOM_IMAGES
+// Light version for the water, and the glossy blocks and the glass (GLOSSY_REFLECTION_
+// OCCLUSION): a short untextured ray (average block colors).
 #include "/lib/lighting/flood.glsl"
 #include "/lib/lighting/voxel_rt.glsl"
 #endif
 #if defined USE_VOXEL_RT && defined RT_REFLECTIONS
 #define USE_RT_REFLECTIONS
-#elif defined USE_VOXEL_RT && defined WATER_REFLECTION_OCCLUSION
-#define USE_WATER_OCCLUSION
+#else
+  #if defined USE_VOXEL_RT && defined WATER_REFLECTION_OCCLUSION
+    #define USE_WATER_OCCLUSION
+  #endif
+  #if defined USE_VOXEL_RT && defined GLOSSY_REFLECTION_OCCLUSION
+    #define USE_GLOSSY_OCCLUSION
+  #endif
 #endif
-#if defined USE_RT_REFLECTIONS || defined USE_WATER_OCCLUSION
+#if defined USE_RT_REFLECTIONS || defined USE_WATER_OCCLUSION || defined USE_GLOSSY_OCCLUSION
 
 // rgb = radiance leaving the block hit along -r (not fogged), a = 1 if a block was hit,
 // 0 if the ray found nothing (the caller keeps its sky); hitDist = length of the
 // reflected segment. skyAccess: sky light of the reflecting surface. roughness widens
 // the texture filtering.
-vec4 rtReflection(vec3 originPlayer, vec3 r, float viewDist, float skyAccess, float roughness, out float hitDist) {
+// openSky (wantOpen only): when the ray met nothing, 1 if it came out under the open sky
+// (out of a window or a door, past the eaves: the sky seen there is not occluded), 0
+// when that is unknown (a long room, a ray leaving the volume right away).
+vec4 rtReflection(vec3 originPlayer, vec3 r, float viewDist, float skyAccess, float roughness, out float hitDist,
+                  bool wantOpen, out float openSky) {
     hitDist = 0.0;
+    openSky = 0.0;
     vec3 origin = playerToVoxel(originPlayer);
     ivec3 start = ivec3(floor(origin));
     if (!insideVoxelVolume(start)) return vec4(0.0);
     VoxelHit h = traceVoxels(origin, r, RT_STEPS, 2, 0.0, 0.0);
-    if (!h.hit) return vec4(0.0);
+    if (!h.hit) {
+        if (wantOpen) {
+            // Open sky above the last cell the ray reached (leaves count as a cover).
+            ivec3 c = ivec3(floor(origin + r * max(h.t - 0.5, 0.0)));
+            float open = smoothstep(2.0, 6.0, h.t);
+            for (int i = 1; i <= 12 && open > 0.0; ++i) {
+                ivec3 q = c + ivec3(0, i, 0);
+                if (!insideVoxelVolume(q)) break;
+                uint v = texelFetch(voxelSampler, q, 0).r;
+                if (v != 0u && (voxelBlocksRays(v) || int(v & 255u) == MAT_LEAVES)) open = 0.0;
+            }
+            openSky = open;
+        }
+        return vec4(0.0);
+    }
     vec3 hitVoxel = origin + r * h.t;
     vec3 hitPlayer = voxelToPlayer(hitVoxel);
     // Size of one screen pixel at the end of the reflected path, in blocks.
@@ -110,6 +136,18 @@ vec4 rtReflection(vec3 originPlayer, vec3 r, float viewDist, float skyAccess, fl
     vec3 edgeDist = min(hitVoxel, vec3(VOXEL_SIZE) - hitVoxel);
     float edge = saturate(minOf(edgeDist) / 6.0);
     return vec4(color, edge);
+}
+
+// The open-sky test is only used by the specular occlusion.
+#ifdef SPECULAR_OCCLUSION
+const bool RT_WANT_OPEN_SKY = true;
+#else
+const bool RT_WANT_OPEN_SKY = false;
+#endif
+
+vec4 rtReflection(vec3 originPlayer, vec3 r, float viewDist, float skyAccess, float roughness, out float hitDist) {
+    float unusedOpen;
+    return rtReflection(originPlayer, r, viewDist, skyAccess, roughness, hitDist, false, unusedOpen);
 }
 #endif
 
@@ -634,7 +672,9 @@ vec3 glassReflection(GBuffer g, vec3 viewPos0, vec3 playerPos0, vec3 dir, float 
     F = ice ? R : 2.0 * R / (1.0 + R);
     vec3 r = reflect(dir, n);
     float skyLight = g.lightmap.y;
-    vec3 refl = reflectedSkyWater(r) * skylightFalloff(skyLight);
+    vec3 skyR = reflectedSkyWater(r);
+    // Occluded by the sky light of the side the viewer stands on (lib/lighting/specular.glsl).
+    vec3 refl = skyR * glassSkyVisibility(skyLight, length(viewPos0));
     float ssrA = 0.0;
 #if SSR_MODE >= 1
     vec3 hit;
@@ -642,15 +682,20 @@ vec3 glassReflection(GBuffer g, vec3 viewPos0, vec3 playerPos0, vec3 dir, float 
     ssrA = ssr.a;
     if (ssr.a > 0.0) refl = mix(refl, fogReflection(ssr.rgb, hit, playerPos0, r), ssr.a);
 #endif
-#ifdef USE_RT_REFLECTIONS
+#if defined USE_RT_REFLECTIONS || defined USE_GLOSSY_OCCLUSION
+    // Without RT_REFLECTIONS (USE_GLOSSY_OCCLUSION) the same ray, untextured.
     if (ssrA < 0.99) {
-        float seg;
-        vec4 rt = rtReflection(playerPos0 + n * 0.02, r, length(viewPos0), smoothstep(0.0, 0.55, skyLight), 0.0, seg);
+        float seg, open;
+        vec4 rt = rtReflection(playerPos0 + n * 0.02, r, length(viewPos0), smoothstep(0.0, 0.55, skyLight), 0.0, seg, RT_WANT_OPEN_SKY, open);
         if (rt.a > 0.0) refl = mix(refl, applyAtmosphericFog(rt.rgb, r * seg, false, 0.0), rt.a * (1.0 - ssrA));
+  #ifdef SPECULAR_OCCLUSION
+        // Nothing in the way, open sky out there: the sky is seen in full.
+        else if (open > 0.0) refl = mix(refl, skyR, open * (1.0 - ssrA));
+  #endif
     }
 #endif
     // Sun / moon glint: radiance of the mirror image, divided by F (mixed with weight F).
-    vec3 glint = lightColor * sunVisibility(playerPos0, skyLight) * specularGGX(n, v, lightDir, 0.03, f0);
+    vec3 glint = lightColor * sunVisibility(playerPos0, skyLight) * sunSpecular(n, v, lightDir, 0.03, f0, 0.0, vec3(1.0), 0.0);
     return refl + glint * (ice ? 1.0 : 2.0) / max(F, vec3(1e-3));
 }
 #endif
@@ -679,7 +724,9 @@ vec3 opaqueReflections(vec3 color, ivec2 px, vec3 viewPos, vec3 playerPos, vec3 
     vec3 f0 = materialF0(g.f0, g.albedo);
     float NoV = max(dot(n, v), 1e-4);
     vec2 envBrdf = envBrdfApprox(NoV, roughness);
-    vec3 specAlbedo = f0 * envBrdf.x + envBrdf.y;
+    vec3 specAlbedo = (f0 * envBrdf.x + envBrdf.y) * specularTint(NoV, g.f0, g.albedo);
+    // Ambient and horizon occlusion of the lobe, before the ray is jittered (specular.glsl).
+    float specAo = envSpecularAo(g.ao, n, g.flatNormal, v, roughness);
 
     vec3 r = reflect(-v, n);
     // Glossy surfaces: jitter the ray inside the lobe, TAA averages the samples.
@@ -688,21 +735,34 @@ vec3 opaqueReflections(vec3 color, ivec2 px, vec3 viewPos, vec3 playerPos, vec3 
     r = normalize(r + (jitter.x * normalize(cross(r, vec3(0.0, 1.0, 0.1))) + jitter.y * normalize(cross(r, vec3(1.0, 0.0, 0.0)))) * roughness * 1.5);
     if (dot(r, g.flatNormal) < 0.0) r = reflect(r, g.flatNormal);
 
-    vec3 refl = mix(reflectedSky(r), skyIrradiance(r), sqrt(roughness)) * skylightFalloff(g.lightmap.y) * g.ao;
+    vec3 sky = mix(reflectedSky(r), skyIrradiance(r), sqrt(roughness));
+#ifdef SPECULAR_OCCLUSION
+    // Hidden sky: the room around instead (its diffuse sky light, as in deferred lighting).
+    float skyVis = skyReflectionVisibility(g.lightmap.y);
+    vec3 refl = (sky * skyVis + occludedSkyFill(skyIrradiance(n) * skylightFalloff(g.lightmap.y) * g.ao, skyVis)) * specAo;
+#else
+    vec3 refl = sky * skyReflectionVisibility(g.lightmap.y) * specAo;
+#endif
     vec3 hit;
     vec4 ssr = traceScreenSpace(viewPos, mat3(gbufferModelView) * r, dither, depthtex1, colortex0, hit);
     if (ssr.a > 0.0) refl = mix(refl, fogReflection(ssr.rgb, hit, playerPos, r), ssr.a);
-#ifdef USE_RT_REFLECTIONS
+#if defined USE_RT_REFLECTIONS || defined USE_GLOSSY_OCCLUSION
     // Rays only where the reflection shows (and, in the light mode, on smooth surfaces).
-  #ifdef RT_ROUGH_REFLECTIONS
+    // Without RT_REFLECTIONS (USE_GLOSSY_OCCLUSION), the same ray untextured, light mode.
+  #if defined RT_ROUGH_REFLECTIONS && defined USE_RT_REFLECTIONS
     const float rtMaxRoughness = 1.0;
   #else
     const float rtMaxRoughness = 0.3;
   #endif
     if (ssr.a < 0.99 && maxOf(specAlbedo) * share > 0.02 && roughness <= rtMaxRoughness) {
-        float seg;
-        vec4 rt = rtReflection(playerPos + g.flatNormal * 0.03, r, length(viewPos), smoothstep(0.0, 0.55, g.lightmap.y), roughness, seg);
+        float seg, open;
+        vec4 rt = rtReflection(playerPos + g.flatNormal * 0.03, r, length(viewPos), smoothstep(0.0, 0.55, g.lightmap.y), roughness, seg, RT_WANT_OPEN_SKY, open);
         if (rt.a > 0.0) refl = mix(refl, applyAtmosphericFog(rt.rgb, r * seg, false, 0.0) * g.ao, rt.a * (1.0 - ssr.a));
+  #ifdef SPECULAR_OCCLUSION
+        // Nothing in the way, open sky out there (a window, a door): the sky is seen in full
+        // by the smooth surfaces (openSkyWeight).
+        else if (open > 0.0) refl = mix(refl, sky * specAo, open * openSkyWeight(roughness) * (1.0 - ssr.a));
+  #endif
     }
 #endif
     return color + refl * specAlbedo * share;

@@ -118,6 +118,14 @@ const float shadowDistance = 160.0; // [64.0 96.0 128.0 160.0 192.0 224.0 256.0]
 // volume of the colored lights: the shore and the trees are mirrored instead of the
 // bright sky. Needs COLORED_LIGHTS; RT_REFLECTIONS already does it (with textures).
 #define WATER_REFLECTION_OCCLUSION
+// The same for glossy blocks (polished stone, metal, ice, puddles) and glass: where
+// screen-space reflections miss, a short untextured ray through the block volume mirrors
+// what stands there instead of the sky. Needs COLORED_LIGHTS; RT_REFLECTIONS already does it.
+#define GLOSSY_REFLECTION_OCCLUSION
+// Glossy surfaces mirror the sky only where they can see it: under a roof a polished
+// floor mirrors the ceiling, not the bright sky (sky light, ambient occlusion and the
+// horizon of the block; with ray-traced reflections, the sky out of the windows).
+#define SPECULAR_OCCLUSION
 #define SSR_MODE 2 // [0 1 2 3]
 // Glass and ice reflect the scene (screen space, then RT_REFLECTIONS) and the sun.
 #define GLASS_REFLECTIONS
@@ -131,6 +139,14 @@ const float shadowDistance = 160.0; // [64.0 96.0 128.0 160.0 192.0 224.0 256.0]
 
 // ---------------------------------------------------------------- Materials
 #define LABPBR
+// LabPBR predefined metals (iron, gold, copper...): their measured reflectance, tinted by
+// the albedo, with the darker edge of real metals (F82). Off: the albedo is their F0.
+#define LABPBR_METALS
+// The sun and the moon mirrored as the small disks they are (sharp glint on smooth blocks,
+// glass and puddles). Off: a soft glint three times wider.
+#define SUN_DISK_SPECULAR
+// Less shimmering of the sun glints on bumpy shiny blocks far away (geometric specular AA).
+#define SPECULAR_AA
 #define NORMAL_MAPPING
 #define NORMAL_MAP_AO 1.0 // [0.0 0.5 1.0]
 #define AUTO_MATERIALS
@@ -332,6 +348,16 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #ifdef CLOUD_REFLECTIONS
 #endif
 #ifdef WATER_REFLECTION_OCCLUSION
+#endif
+#ifdef GLOSSY_REFLECTION_OCCLUSION
+#endif
+#ifdef SPECULAR_OCCLUSION
+#endif
+#ifdef LABPBR_METALS
+#endif
+#ifdef SUN_DISK_SPECULAR
+#endif
+#ifdef SPECULAR_AA
 #endif
 #ifdef POM
 #endif
