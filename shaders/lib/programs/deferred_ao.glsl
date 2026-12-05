@@ -1,7 +1,7 @@
 // Ground-truth ambient occlusion (GTAO, Jimenez et al. 2016), half resolution.
 // Runs as `deferred` with `scale.deferred = 0.5`: only the bottom-left quarter of
 // colortex5 is written. r = visibility, g = linear depth of the source texel (for
-// the depth-aware upsample in deferred lighting).
+// the depth-aware upsample in deferred lighting), b = canopy cover (CANOPY_SHADE).
 // AO_MODE 1 = cheap (1 slice, 4 steps), 2 = GTAO (2 slices, 6 steps), 3 = GTAO high (3 x 8).
 #include "/lib/settings.glsl"
 #include "/lib/common/uniforms.glsl"
@@ -39,6 +39,45 @@ const int AO_SLICES = 3;
 const int AO_STEPS = 8;
 #endif
 
+#if defined CANOPY_SHADE && defined SHADOWS && !defined WORLD_NETHER
+#define USE_CANOPY_SHADE
+#include "/lib/lighting/shadow_space.glsl"
+uniform sampler2D shadowtex1;
+
+// How much of the sky above a point is hidden by nearby casters (foliage, roofs,
+// overhangs): the share of a disk 2 blocks in radius, centred 1.2 blocks out along the
+// normal (so a wall does not count itself), seen from the light in the shadow map, that
+// has something above it (up to ~16 blocks). Vanilla sky light hardly drops
+// under a tree, and the screen-space AO is too short to see a canopy: this gives the
+// broad soft shade of a forest floor or a porch. The shadow map only looks along the
+// light, so the estimate fades out with a low sun (the casters are then far to the side).
+float canopyCover(vec3 playerPos, vec3 n, float noise) {
+    vec3 toLight = normalize(transpose(mat3(shadowModelView)) * vec3(0.0, 0.0, 1.0));
+    float elevation = smoothstep(0.15, 0.5, toLight.y);
+    if (elevation <= 0.0) return 0.0;
+    vec3 sv = transformPoint(shadowModelView, playerPos + n * 1.2);
+    vec3 clip = projectOrtho(shadowProjection, sv);
+    if (max(abs(clip.x), abs(clip.y)) > 0.95) return 0.0;
+    vec2 blocksToClip = vec2(shadowProjection[0][0], shadowProjection[1][1]);
+    // Receiver depth in the map, and map depth units -> blocks along the light.
+    float z0 = 0.5 * SHADOW_DEPTH_SCALE * clip.z + 0.5;
+    float blocksPerDepth = 2.0 / (SHADOW_DEPTH_SCALE * abs(shadowProjection[2][2]));
+    const int taps = 8;
+    float cover = 0.0;
+    for (int i = 0; i < taps; ++i) {
+        float r = sqrt((float(i) + 0.5) / float(taps)) * 2.0;
+        float theta = float(i) * 2.39996323 + noise * TAU;
+        vec2 c = clip.xy + r * vec2(cos(theta), sin(theta)) * blocksToClip;
+        vec2 uv = c / shadowDistortFactor(c) * 0.5 + 0.5;
+        float d = textureLod(shadowtex1, uv, 0.0).r;
+        // Height of the caster above the receiver.
+        float h = (z0 - d) * blocksPerDepth * toLight.y;
+        cover += smoothstep(0.2, 1.2, h) * (1.0 - smoothstep(12.0, 18.0, h));
+    }
+    return cover / float(taps) * elevation;
+}
+#endif
+
 vec3 viewPosAt(ivec2 px) {
     vec2 uv = (vec2(px) + 0.5) / viewSize;
     return screenToView(uv, texelFetch(depthtex0, px, 0).r);
@@ -66,9 +105,16 @@ void main() {
     float radius = AO_RADIUS;
     // Screen radius in full-res pixels, capped to keep the cache happy.
     float radiusPx = min(radius * gbufferProjection[1][1] / dist * 0.5 * viewHeight, 0.12 * viewHeight);
-    if (radiusPx < 1.5) { outAo = vec4(1.0, dist, 0.0, AO_TAG); return; }
-
     float noiseA = ignTemporal(gl_FragCoord.xy, frameCounter);
+    if (radiusPx < 1.5) {
+        float coverFar = 0.0;
+#ifdef USE_CANOPY_SHADE
+        coverFar = canopyCover(viewToPlayer(vp), nWorld, fract(noiseA + 0.37));
+#endif
+        outAo = vec4(1.0, dist, coverFar, AO_TAG);
+        return;
+    }
+
     float noiseB = fract(ign(gl_FragCoord.xy + 37.0) + r1(frameCounter & 63));
 
     float visibility = 0.0;
@@ -112,7 +158,11 @@ void main() {
         visibility += projLen * 0.25 * (arc0 + arc1);
     }
     visibility = saturate(visibility / float(AO_SLICES));
-    outAo = vec4(visibility, dist, 0.0, AO_TAG);
+    float cover = 0.0;
+#ifdef USE_CANOPY_SHADE
+    cover = canopyCover(viewToPlayer(vp), nWorld, fract(noiseA + 0.37));
+#endif
+    outAo = vec4(visibility, dist, cover, AO_TAG);
 #endif
 }
 #endif

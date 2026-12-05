@@ -95,13 +95,14 @@ option.shadowMapResolution.comment=Netteté des ombres. Plus haut = plus de mém
 option.shadowDistance=Distance des ombres
 option.shadowDistance.comment=Distance (en blocs) jusqu'à laquelle les ombres sont dessinées. Plus court = plus net et plus rapide.
 option.SHADOW_FILTER=Filtrage des ombres
-option.SHADOW_FILTER.comment=PCSS : nettes au contact, plus floues avec la distance, comme en vrai. PCF : flou uniforme, moins cher.
+option.SHADOW_FILTER.comment=Réaliste : pénombres à la taille du vrai soleil et de son halo, nettes au contact, sans acné sur les pentes et dans les coins. PCSS : les anciennes ombres douces (pénombres plus larges). PCF : flou uniforme, le moins cher.
 value.SHADOW_FILTER.0=PCF
 value.SHADOW_FILTER.1=PCSS
+value.SHADOW_FILTER.2=Réaliste
 option.SHADOW_SAMPLES=Qualité des ombres
 option.SHADOW_SAMPLES.comment=Échantillons par pixel pour les ombres douces. Plus = pénombres plus lisses.
 option.SHADOW_SOFTNESS=Douceur des ombres
-option.SHADOW_SOFTNESS.comment=Taille du soleil utilisée pour les pénombres. 1.0 est un bon compromis.
+option.SHADOW_SOFTNESS.comment=Taille du soleil utilisée pour les pénombres. Avec le filtrage réaliste, 1.0 est le vrai soleil ; augmenter pour des ombres plus douces.
 option.COLORED_SHADOWS=Ombres colorées
 option.COLORED_SHADOWS.comment=Les vitraux et l'eau teintent la lumière qui les traverse.
 option.SSS_STRENGTH=Diffusion sous-surface
@@ -245,6 +246,8 @@ option.DEBUG_VIEW=Vue de diagnostic
 option.DEBUG_VIEW.comment=Affiche 16 vignettes des étapes internes du rendu. Sert à trouver un bug : active-la, fais une capture d'écran, puis désactive-la.
 option.CONTACT_SHADOWS=Ombres de contact
 option.CONTACT_SHADOWS.comment=Petites ombres précises au pied des objets (herbe, rebords, entités), tracées à l'écran en plus de la shadow map.
+option.CANOPY_SHADE=Ombre des feuillages
+option.CANOPY_SHADE.comment=Assombrit doucement la lumière du ciel sous les feuillages, les toits et les surplombs, d'après la shadow map. Demande l'occlusion ambiante.
 option.GODRAY_STRENGTH=Force des rayons
 option.GODRAY_STRENGTH.comment=Intensité de la lumière du soleil diffusée dans l'air. Plus haut = rayons plus marqués à travers les arbres et les nuages.
 option.UNDERWATER_RAYS=Rayons sous l'eau

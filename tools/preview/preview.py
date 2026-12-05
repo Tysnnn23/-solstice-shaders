@@ -1054,9 +1054,28 @@ SCENES = {
     "waves_grazing": dict(world="sea", cam=(-60, 63.6, 20), target=(40, 64.5, -10), time=5000, far=256.0),
     # Glass at a grazing angle: the pane must mirror the sky and the clouds.
     "glass_grazing": dict(world="overworld", cam=(23.0, 66.4, 29.4), target=(12.5, 66.2, 26.2), time=5000),
+    # Shadow lab (world "lab"): penumbra growth along a 24-block tower, a fence (thin casters),
+    # block steps and contact at the foot of posts, an inside corner (acne), a round tree
+    # (dappled light, backlit leaves), a cave mouth (light leaks), stained glass tint.
+    "lab_tower":   dict(world="lab", cam=(-8, 76, 4), target=(14, 68, -14), time=11000),
+    "lab_fence_top": dict(world="lab", cam=(9.0, 73.5, -17.5), target=(9.5, 69, -14.6), time=9000),
+    "lab_contact": dict(world="lab", cam=(9, 71.2, 1.5), target=(10, 69.5, -6), time=9000),
+    "lab_wall_am": dict(world="lab", cam=(5, 72.5, -14), target=(-2, 69.5, -22), time=2000),
+    "lab_noon":    dict(world="lab", cam=(9, 72.0, 2.5), target=(10, 69, -6), time=6000),
+    "lab_sunset":  dict(world="lab", cam=(-8, 74, 4), target=(14, 68, -14), time=12100),
+    "lab_tree":    dict(world="lab", cam=(10, 72, -12), target=(18, 68.5, -22), time=9000),
+    "lab_tree_back": dict(world="lab", cam=(21, 70.5, -14), target=(16, 72, -20), time=11500),
+    "lab_cave_mouth": dict(world="lab", cam=(33, 67.6, -25), target=(47, 67.2, -25), time=1000),
+    # Straight down on the shadow of the 24-block tower, 4 to 18 blocks from its foot
+    # (penumbra growth; 6 blocks above the ground: ~0.0117 block per pixel at 720p).
+    "lab_pen04": dict(world="lab", cam=(4.052, 75.0, -7.136), target=(4.052, 69.0, -7.336), time=10000),
+    "lab_pen10": dict(world="lab", cam=(9.380, 75.0, -9.890), target=(9.380, 69.0, -10.090), time=10000),
+    "lab_pen14": dict(world="lab", cam=(12.932, 75.0, -11.726), target=(12.932, 69.0, -11.926), time=10000),
+    "lab_pen18": dict(world="lab", cam=(16.484, 75.0, -13.562), target=(16.484, 69.0, -13.762), time=10000),
+    "lab_glass_tint": dict(world="lab", cam=(12.6, 67.2, 23.6), target=(15.5, 65, 21.5), time=1500),
 }
-WORLD_DIRS = {"leakhouse": "world0", "leakdark": "world0", "overworld": "world0", "sea": "world0", "nether": "world-1", "end": "world1"}
-WORLD_BUILDERS = {"leakhouse": S.leakhouse, "leakdark": lambda: S.leakhouse(False), "overworld": S.overworld, "sea": S.sea, "nether": S.nether, "end": S.end}
+WORLD_DIRS = {"leakhouse": "world0", "leakdark": "world0", "overworld": "world0", "sea": "world0", "lab": "world0", "nether": "world-1", "end": "world1"}
+WORLD_BUILDERS = {"leakhouse": S.leakhouse, "leakdark": lambda: S.leakhouse(False), "overworld": S.overworld, "sea": S.sea, "lab": S.lab, "nether": S.nether, "end": S.end}
 
 
 def main():
