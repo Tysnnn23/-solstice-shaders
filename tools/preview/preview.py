@@ -955,6 +955,22 @@ SCENES = {
     "sea_dawn":    dict(world="sea", cam=(-60, 64.5, 20), target=(-160, 62, 26), time=450, far=256.0),
     "sea_sunset":  dict(world="sea", cam=(-60, 64.5, 20), target=(-160, 62, 26), time=11900, far=256.0),
     "end_void":    dict(world="end", cam=(30, 66, 30), target=(75, 40, 75), time=6000, fogColor=(0.06, 0.04, 0.08)),
+    # Biome water colors: the lake seen from its shore (shallow steps down to ~9 blocks),
+    # and the sea from a cliff, under the vanilla water tints of a few biomes.
+    "biome_plains": dict(world="overworld", cam=(-12, 69, 36), target=(2, 60, 20), time=5000, waterTint="plains"),
+    "biome_swamp":  dict(world="overworld", cam=(-12, 69, 36), target=(2, 60, 20), time=5000, waterTint="swamp"),
+    "biome_warm":   dict(world="overworld", cam=(-12, 69, 36), target=(2, 60, 20), time=5000, waterTint="warm_ocean"),
+    "biome_cold":   dict(world="overworld", cam=(-12, 69, 36), target=(2, 60, 20), time=5000, waterTint="cold_ocean"),
+    "biome_mangrove": dict(world="overworld", cam=(-12, 69, 36), target=(2, 60, 20), time=5000, waterTint="mangrove"),
+    "biome_savanna": dict(world="overworld", cam=(-12, 69, 36), target=(2, 60, 20), time=5000, waterTint="savanna_be"),
+    "sea_cliff_plains": dict(world="sea", cam=(-20, 82, 30), target=(20, 58, -10), time=5000, far=256.0, waterTint="plains"),
+    "sea_cliff_warm": dict(world="sea", cam=(-20, 82, 30), target=(20, 58, -10), time=5000, far=256.0, waterTint="warm_ocean"),
+    "sea_cliff_cold": dict(world="sea", cam=(-20, 82, 30), target=(20, 58, -10), time=5000, far=256.0, waterTint="cold_ocean"),
+    # Waves: close up looking down at a shallow shore, and at a grazing angle (swell + clouds).
+    "waves_close": dict(world="overworld", cam=(-4, 64.0, 28), target=(2, 61.9, 23), time=5000),
+    "waves_grazing": dict(world="sea", cam=(-60, 63.6, 20), target=(40, 64.5, -10), time=5000, far=256.0),
+    # Glass at a grazing angle: the pane must mirror the sky and the clouds.
+    "glass_grazing": dict(world="overworld", cam=(23.0, 66.4, 29.4), target=(12.5, 66.2, 26.2), time=5000),
 }
 WORLD_DIRS = {"overworld": "world0", "sea": "world0", "nether": "world-1", "end": "world1"}
 WORLD_BUILDERS = {"overworld": S.overworld, "sea": S.sea, "nether": S.nether, "end": S.end}
@@ -1002,13 +1018,21 @@ def main():
     for name in names:
         sc = SCENES[name]
         wname = sc["world"]
+        # waterTint: biome water color of the scene (name in scene.WATER_TINTS); the mesh is
+        # rebuilt for each tint.
+        tint = sc.get("waterTint")
         key = (wname, sc.get("lod") or None)
+        wkey = (wname, tint)
         if key not in renderers:
             renderers[key] = Renderer(WORLD_DIRS[wname], args.width, args.height, overrides, lod=key[1])
-            if wname not in worlds:
-                worlds[wname] = WORLD_BUILDERS[wname]()
-            renderers[key].set_scene(worlds[wname])
         r = renderers[key]
+        if getattr(r, "world_key", None) != wkey:
+            if wkey not in worlds:
+                worlds[wkey] = WORLD_BUILDERS[wname]()
+                if tint:
+                    worlds[wkey].water_tint = S.WATER_TINTS[tint]
+            r.set_scene(worlds[wkey])
+            r.world_key = wkey
         r.reset_history()
         t0 = time.time()
         for f in range(args.frames):

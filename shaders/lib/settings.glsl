@@ -63,12 +63,14 @@ const float shadowDistance = 160.0; // [64.0 96.0 128.0 160.0 192.0 224.0 256.0]
 
 // ---------------------------------------------------------------- Water & reflections
 #define WATER_WAVES
+// 0 = classic (long regular swells), 1 = natural (swell + choppy ripples in gusty patches).
+#define WATER_WAVE_STYLE 1 // [0 1]
 #define WATER_WAVE_HEIGHT 1.0 // [0.0 0.25 0.5 0.75 1.0 1.5 2.0]
 #define WATER_WAVE_SPEED 1.0 // [0.5 0.75 1.0 1.5 2.0]
 #define WATER_OCTAVES 6 // [3 4 6 8]
 #define WATER_REFRACTION 1.0 // [0.0 0.5 1.0 1.5 2.0]
 #define WATER_CLARITY 1.0 // [0.5 0.75 1.0 1.5 2.0 3.0]
-#define WATER_BIOME_TINT 0.3 // [0.0 0.15 0.3 0.5 0.75 1.0]
+#define WATER_BIOME_TINT 1.0 // [0.0 0.25 0.5 0.75 1.0 1.25 1.5 2.0]
 #define WATER_TYPE 1 // [0 1 2 3]
 #define WATER_STORM_WAVES
 #define WATER_SSS

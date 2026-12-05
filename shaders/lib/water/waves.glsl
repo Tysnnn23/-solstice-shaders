@@ -68,6 +68,90 @@ vec3 waterWaves(vec2 p, float t, int octaves, float minWavelength, vec4 warp, ou
     return sum / total;
 }
 
+#if WATER_WAVE_STYLE == 1
+// ---------------------------------------------------------------- Natural sea state
+// A few long swells (4.5 to 1.3 blocks) running with the wind, carrying a dense field of
+// short choppy ripples (1 to 0.11 block) that run in all directions. The ripples are
+// stronger in drifting patches (gusts, "cat's paws") and calmer in between, so the
+// water never shows one regular pattern.
+// Every wave vector lies on the lattice of a 240-block tile: the surface repeats exactly
+// every 240 blocks, which lets the position be wrapped into the tile (precise sines far
+// from the world origin, no seam). 240 divides 30000, the step by which Iris shifts the
+// camera position, so such a shift never makes the waves jump.
+const float WAVE_TILE = 240.0;
+const int NATURAL_WAVES = 16;
+const ivec2 NATURAL_K[NATURAL_WAVES] = ivec2[NATURAL_WAVES](
+    ivec2(53, 3), ivec2(47, 50), ivec2(82, 30), ivec2(111, -13), ivec2(115, 85), ivec2(181, 31),
+    ivec2(-17, -235), ivec2(202, 224), ivec2(297, -247), ivec2(-106, 483), ivec2(613, 158),
+    ivec2(232, -777), ivec2(376, 968), ivec2(1257, -435), ivec2(-930, 1428), ivec2(1782, 1258));
+const float NATURAL_PHASE[NATURAL_WAVES] = float[NATURAL_WAVES](
+    0.808, 3.137, 3.779, 0.180, 0.929, 5.832, 0.442, 0.815, 5.959, 3.907, 2.318, 3.213, 4.165, 1.730, 0.867, 4.951);
+// Slope of each wave (amplitude x wave number) before normalization: a little less for
+// the longest swell and the finest ripples, most in the 0.2-0.6 block chop.
+const float NATURAL_SLOPE[NATURAL_WAVES] = float[NATURAL_WAVES](
+    0.8, 0.9, 1.0, 1.0, 1.0, 1.0, 1.0, 1.05, 1.1, 1.15, 1.15, 1.1, 1.0, 0.9, 0.75, 0.6);
+// RMS slope of the whole surface at WATER_WAVE_HEIGHT = 1.
+const float NATURAL_RMS_SLOPE = 0.045;
+
+// Value noise that tiles over `cells` cells (q in cells).
+float tiledNoise(vec2 q, int cells) {
+    vec2 i = floor(q);
+    vec2 f = q - i;
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    ivec2 c0 = ivec2(mod(i, float(cells)));
+    ivec2 c1 = (c0 + 1) % cells;
+    float a = hash12(uvec2(c0));
+    float b = hash12(uvec2(c1.x, c0.y));
+    float d = hash12(uvec2(c0.x, c1.y));
+    float e = hash12(uvec2(c1));
+    return mix(mix(a, b, u.x), mix(d, e, u.x), u.y);
+}
+
+// Returns vec3(height, d height / dx, d height / dz) (blocks, slopes). Waves shorter
+// than `minWavelength` are filtered out and their slope variance returned in `lostVar`.
+// `count` waves are used out of the 16 (fewer on small presets: spread over the whole
+// spectrum, denser among the long swells so that the few waves left at a distance never
+// line up, each one stronger so the surface keeps its roughness).
+vec3 waterWavesNatural(vec2 worldXZ, float t, int count, float minWavelength, out float lostVar) {
+    vec2 p = mod(worldXZ, WAVE_TILE);
+    vec2 q = p / WAVE_TILE;
+    // Gusts drift with the wind; the phase warp bends the crests.
+    vec2 drift = vec2(0.012, 0.004) * t;
+    float gust = 0.6 * tiledNoise(q * 12.0 + drift * 12.0, 12) + 0.4 * tiledNoise(q * 40.0 + drift * 40.0 + 7.3, 40);
+    gust = 0.25 + 1.5 * smoothstep(0.3, 0.8, gust);
+    vec2 warp = vec2(tiledNoise(q * 16.0 + 3.1, 16), tiledNoise(q * 48.0 + 11.7, 48)) - 0.5;
+
+    float norm = NATURAL_RMS_SLOPE * sqrt(float(NATURAL_WAVES) / float(count)) / sqrt(WAVE_SLOPE_VAR * 15.35);
+    vec3 sum = vec3(0.0);
+    lostVar = 0.0;
+    int i = -1;
+    for (int j = 0; j < count; ++j) {
+        float f = float(j) / float(max(count - 1, 1));
+        i = max(int(pow(f, 1.25) * float(NATURAL_WAVES - 1) + 0.5), i + 1);
+        vec2 kv = vec2(NATURAL_K[i]) * (TAU / WAVE_TILE);
+        float k = length(kv);
+        vec2 d = kv / k;
+        float wavelength = TAU / k;
+        bool ripple = wavelength < 1.2;
+        float slope = NATURAL_SLOPE[i] * norm * (ripple ? gust : 1.0);
+        float amp = slope / k;
+        float vis = smoothstep(minWavelength, 2.0 * minWavelength, wavelength);
+        if (vis > 0.0) {
+            // Deep-water dispersion, slowed down a little (a lake, not a stormy sea).
+            float omega = sqrt(9.8 * k) * 0.55;
+            float x = dot(kv, p) + omega * t + NATURAL_PHASE[i] + (ripple ? warp.y * 4.0 : warp.x * 2.5);
+            float w = exp(sin(x) - 1.0);
+            float dw = w * cos(x);
+            sum += vis * vec3(amp * w, d * (dw * slope));
+            // Choppy: the next waves are sampled pushed along this one's slope.
+            p += d * (dw * amp * vis * 0.6);
+        }
+        lostVar += (1.0 - vis * vis) * slope * slope * WAVE_SLOPE_VAR;
+    }
+    return sum;
+}
+#endif
+
 // Expanding rings of rain drops. p in blocks; returns the slope (d/dx, d/dz).
 vec2 rainRipples(vec2 p, float t) {
     p *= 2.2;
@@ -140,8 +224,13 @@ vec3 waterNormal(vec3 worldPos, float footprint, float exposedToRain, out float 
     float variance = mix(0.0010, 0.0050, saturate(footprint * 6.0));
 #ifdef WATER_WAVES
     float lostVar;
+  #if WATER_WAVE_STYLE == 1
+    vec3 w = waterWavesNatural(worldPos.xz, waveTime(), min(2 * WATER_OCTAVES + 2, NATURAL_WAVES), 2.0 * footprint, lostVar);
+    float amp = WATER_WAVE_HEIGHT * waveWeather();
+  #else
     vec3 w = waterWaves(worldPos.xz, waveTime(), WATER_OCTAVES, 2.0 * footprint, waveWarp(worldPos.xz), lostVar);
     float amp = WAVE_AMPLITUDE * WATER_WAVE_HEIGHT * waveWeather();
+  #endif
     slope = w.yz * amp;
     variance += lostVar * amp * amp;
 #endif

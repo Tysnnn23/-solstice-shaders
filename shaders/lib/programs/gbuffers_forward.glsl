@@ -395,8 +395,23 @@ void main() {
             float dist = length(playerPos);
             float pixelAngle = 2.0 / (gbufferProjection[1][1] * viewHeight);
             float footprint = dist * pixelAngle / sqrt(max(abs(playerPos.y) / dist, 0.02));
-            vec3 wn = waterNormal(playerPos + cameraPosition, footprint, exposed, waterAlpha);
+  #if WATER_WAVE_STYLE == 1
+            // A pixel is stretched along the view on the water: at a grazing angle the
+            // ripples it covers in depth average out. Filter the waves with a footprint
+            // closer to that stretched length (the far water turns into a soft, steady
+            // mirror instead of flickering).
+            float waveFootprint = dist * pixelAngle * pow(max(abs(playerPos.y) / dist, 0.02), -0.8);
+  #else
+            float waveFootprint = footprint;
+  #endif
+            vec3 wn = waterNormal(playerPos + cameraPosition, waveFootprint, exposed, waterAlpha);
             // Tilt the face normal by the waves: flowing water keeps its slope.
+  #if WATER_WAVE_STYLE == 1
+            // At a grazing angle the eye only sees the faces of the waves turned towards
+            // it (the others hide behind the crests): the visible slopes are gentler, and
+            // the clouds are mirrored as long wobbling shapes rather than broken up.
+            wn.xz *= mix(0.45, 1.0, smoothstep(0.03, 0.35, abs(playerPos.y) / dist));
+  #endif
             n = normalize(n + vec3(wn.x, 0.0, wn.z) * sign(flatN.y));
     #ifdef RAIN_SPLASHES
             // Rain drops slapping the water. Nothing is painted on the surface: each
@@ -443,9 +458,12 @@ void main() {
     // Water: GGX alpha of the unresolved ripples (roughness = (1 - smoothness)^2).
     float smoothness = id == MAT_WATER ? 1.0 - sqrt(waterAlpha) : 0.95;
     // Fourth slot: texture alpha (glass coverage), or the foam amount for water.
+    // Water keeps its biome water color (the vertex tint, without the grey animated
+    // texture): composite derives the absorption and scattering of the water body from it.
+    vec3 stored = id == MAT_WATER ? vertexColor.rgb : albedo.rgb;
     outGbufferA = vec4(
-        pack2x8(albedo.r, albedo.g),
-        pack2x8(albedo.b, float(id) / 255.0),
+        pack2x8(stored.r, stored.g),
+        pack2x8(stored.b, float(id) / 255.0),
         pack2x8(lmcoord),
         pack2x8(id == MAT_WATER ? foam : albedo.a, encodeNormalByte(flatN))
     );
