@@ -5,7 +5,10 @@
 //    (faster towards bright scenes than towards dark ones). Stored in colortex3 texel (0,0).a.
 //  - DOF area autofocus: the focus of this frame is kept in colortex3 texel (1,0).a for the
 //    next one (see lib/post/dof.glsl).
-// Outputs: colortex0 = resolved HDR color, colortex3 = history (+ exposure, focus).
+//  - Room estimate (lib/lighting/indoor.glsl): averages over the covered surfaces in view,
+//    smoothed over time and kept in colortex3 texels (2,0)..(10,0).a for the lighting of
+//    the next frame.
+// Outputs: colortex0 = resolved HDR color, colortex3 = history (+ exposure, focus, room estimate).
 #include "/lib/settings.glsl"
 #include "/lib/common/uniforms.glsl"
 #include "/lib/common/math.glsl"
@@ -20,9 +23,9 @@ uniform sampler2D colortex4;
 #define SKY_LUT_SAMPLER colortex4
 #include "/lib/atmosphere/atmosphere.glsl"
 #include "/lib/post/dof.glsl"
+#include "/lib/lighting/indoor.glsl"
 #if defined INDOOR_ADAPTATION && defined AUTO_EXPOSURE && defined WORLD_OVERWORLD
 #define USE_INDOOR_ADAPTATION
-#include "/lib/lighting/indoor.glsl"
 #endif
 
 // Manual exposure: sky- and block-light based estimate (used when AUTO_EXPOSURE is off,
@@ -43,9 +46,106 @@ flat out float prevExposure;
 #if defined DOF && DOF_FOCUS_MODE == 1
 flat out float focusStore;
 #endif
+#ifdef USE_ROOM_ESTIMATE
+#include "/lib/common/encoding.glsl"
+#include "/lib/common/materials.glsl"
+uniform sampler2D colortex1;
+uniform sampler2D depthtex1;
+  #ifdef USE_ROOM_BOUNCE
+uniform sampler2D colortex10;
+uniform sampler2D colortex11;
+  #elif defined SHADOWS && defined USE_ROOM_LIGHT
+  // No sun bounce: the sunlight the room reflects first is read from the shadow map.
+  #define USE_ROOM_SUN
+  #include "/lib/common/noise.glsl"
+  #include "/lib/lighting/shadow_space.glsl"
+  #include "/lib/lighting/shadows.glsl"
+  #endif
+// The values written to colortex3 texels (2,0)..(10,0).a (see readRoomEstimate).
+flat out vec4 roomStoreA;
+flat out vec4 roomStoreB;
+flat out float roomStoreC;
+
+// Room estimate of this frame: the covered surfaces (indoorSurface) within 24 blocks, on
+// an 8 x 6 grid of the screen, jittered within its cells from frame to frame (the time
+// smoothing then averages thousands of points). Translucents overwrite the g-buffer (and
+// the outside seen through a window is not covered): only opaque surfaces count.
+void roomEstimateNow(out vec3 first, out vec3 albedo, out float weight, out float roomness) {
+    vec3 sumAlbedo = vec3(0.0), sumBounce = vec3(0.0), sumSun = vec3(0.0);
+    float sumSky = 0.0, sumFoliage = 0.0, count = 0.0;
+    vec2 jitter = fract(0.5 + float(frameCounter % 4096) * vec2(0.7548777, 0.5698403));
+  #ifdef USE_ROOM_SUN
+    vec3 lightDirW = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
+  #endif
+    for (int k = 0; k < 48; ++k) {
+        vec2 uv = (vec2(k % 8, k / 8) + jitter) / vec2(8.0, 6.0);
+        ivec2 px = ivec2(uv * viewSize);
+        float depth = texelFetch(depthtex1, px, 0).r;
+        if (depth >= 1.0 || isHand(depth) || linearDepth(depth) > 24.0) continue;
+        vec4 a = texelFetch(colortex1, px, 0);
+        vec2 a1 = unpack2x8(a.y);
+        int id = int(round(a1.y * 255.0));
+        if (id >= MAT_WATER && id <= MAT_TINTED_GLASS) continue;
+        float sky = unpack2x8(a.z).y;
+        float w = indoorSurface(sky);
+        if (w <= 0.0) continue;
+        vec3 alb = srgbToLinear(vec3(unpack2x8(a.x), a1.x));
+        sumAlbedo += alb * w;
+        sumSky += indoorSkyShare(sky) * w;
+        // Foliage: leaves and plants, and green ground (grass blocks).
+        bool foliage = (id >= MAT_GRASS && id <= MAT_PLANT_SOLID) || alb.g > 1.3 * max(alb.r, alb.b);
+        sumFoliage += foliage ? w : 0.0;
+  #ifdef USE_ROOM_BOUNCE
+        ivec2 hp = px / 2;
+        sumBounce += texelFetch(colortex10, hp, 0).rgb * texelFetch(colortex11, hp, 0).a * w;
+  #endif
+  #ifdef USE_ROOM_SUN
+        // Sunlight reflected by the surface (exitance / pi): albedo x direct irradiance.
+        vec3 n = decodeNormalByte(unpack2x8(a.w).y);
+        float nl = dot(n, lightDirW);
+        if (nl > 0.0) {
+            vec3 playerPos = viewToPlayer(screenToView(uv, depth));
+            sumSun += alb * (nl * shadowSimple(playerPos + n * 0.1)) * w;
+        }
+  #endif
+        count += w;
+    }
+    float inv = 1.0 / max(count, 1e-4);
+    albedo = count > 0.0 ? sumAlbedo * inv : vec3(0.4);
+    // The sky comes in near the horizon: its average over horizontal directions (SH0).
+    first = (skyConstant(SKYC_SH0) * sumSky + max(sumBounce, 0.0)) * inv;
+  #ifdef USE_ROOM_SUN
+    // The sunlight the sampled surfaces reflect is the first bounce, spread over the room
+    // (all of it lands on its surfaces): as a first arrival, that over the average albedo.
+    first += skyConstant(SKYC_LIGHT) * sumSun * inv / max(albedo, 0.05);
+  #endif
+    weight = smoothstep(0.02, 0.12, count / 48.0);
+    roomness = count > 0.0 ? 1.0 - smoothstep(0.15, 0.4, sumFoliage * inv) : 0.0;
+}
+#endif
 
 void main() {
     gl_Position = ftransform();
+#ifdef USE_ROOM_ESTIMATE
+    {
+        vec3 first, albedo, prevFirst, prevAlbedo;
+        float weight, roomness, prevWeight, prevRoomness;
+        roomEstimateNow(first, albedo, weight, roomness);
+        if (readRoomEstimate(colortex3, prevFirst, prevAlbedo, prevWeight, prevRoomness)) {
+            float k = 1.0 - exp(-frameTime * ROOM_SPEED);
+            first = mix(prevFirst, first, k);
+            albedo = mix(prevAlbedo, albedo, k);
+            weight = mix(prevWeight, weight, k);
+            roomness = mix(prevRoomness, roomness, k);
+        }
+        if (any(isnan(first)) || any(isinf(first)) || any(isnan(albedo)) || isnan(weight) || isnan(roomness)) {
+            first = vec3(0.0); albedo = vec3(0.4); weight = 0.0; roomness = 0.0;
+        }
+        roomStoreA = vec4(-1.0, first);
+        roomStoreB = vec4(albedo, weight);
+        roomStoreC = roomness;
+    }
+#endif
 #if defined DOF && DOF_FOCUS_MODE == 1
     // Same computation as the DOF passes of this frame (they read last frame's value).
     focusStore = 2.0 + dofFocus();
@@ -114,6 +214,11 @@ flat in float exposure;
 flat in float prevExposure;
 #if defined DOF && DOF_FOCUS_MODE == 1
 flat in float focusStore;
+#endif
+#ifdef USE_ROOM_ESTIMATE
+flat in vec4 roomStoreA;
+flat in vec4 roomStoreB;
+flat in float roomStoreC;
 #endif
 
 /* RENDERTARGETS: 0,3 */
@@ -237,10 +342,17 @@ void main() {
 #endif
 
     outColor = vec4(resolved, 1.0);
+    // History alpha: data texels on the bottom row, 1 elsewhere.
+    float store = px == ivec2(0) ? exposure : 1.0;
 #if defined DOF && DOF_FOCUS_MODE == 1
-    outHistory = vec4(resolved, px == ivec2(0) ? exposure : (px == ivec2(1, 0) ? focusStore : 1.0));
-#else
-    outHistory = vec4(resolved, px == ivec2(0) ? exposure : 1.0);
+    if (px == ivec2(1, 0)) store = focusStore;
 #endif
+#ifdef USE_ROOM_ESTIMATE
+    int roomIndex = px.x - ROOM_TEXEL;
+    if (px.y == 0 && roomIndex >= 0 && roomIndex < ROOM_VALUES) {
+        store = roomIndex < 4 ? roomStoreA[roomIndex] : (roomIndex < 8 ? roomStoreB[roomIndex - 4] : roomStoreC);
+    }
+#endif
+    outHistory = vec4(resolved, store);
 }
 #endif

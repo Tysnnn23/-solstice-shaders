@@ -13,6 +13,13 @@
 #define USE_SUN_BOUNCE
 #endif
 
+#ifdef USE_SUN_BOUNCE
+// The sun bounce holds a single bounce. Light bounced more than once (the room sends part
+// of it around again): that times this, about 1 / (1 - average albedo of a room) for the
+// second and third bounces. In a room the room light (INDOOR_BOUNCE) sends them instead.
+const float SUN_BOUNCE_MULTI = 1.35;
+#endif
+
 #if defined USE_PATH_TRACING || defined USE_SUN_BOUNCE
 uniform sampler2D colortex10;
 uniform sampler2D colortex11;

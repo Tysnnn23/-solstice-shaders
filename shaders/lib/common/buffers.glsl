@@ -16,7 +16,9 @@
                                                b = smoothness | F0, a = emission | (SSS 4 bits + porosity 4 bits).
  colortex3  RGBA16F         full   yes         TAA history (rgb). Texel (0,0).a stores the
                                                auto-exposure value of the previous frame, texel (1,0).a
-                                               the DOF autofocus (2 + 1/distance, DOF_FOCUS_MODE 1).
+                                               the DOF autofocus (2 + 1/distance, DOF_FOCUS_MODE 1),
+                                               texels (2,0)..(10,0).a the room estimate of the indoor
+                                               light (lib/lighting/indoor.glsl). 1 elsewhere.
  colortex4  RGBA16F         full   no          Sky data written by `prepare`: sky-view LUT in the
                                                bottom-left SKY_LUT_W x SKY_LUT_H texels, then one row of
                                                per-frame constants (sun/moon/ambient colors), see sky.glsl.

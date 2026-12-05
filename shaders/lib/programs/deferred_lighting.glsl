@@ -19,6 +19,9 @@ uniform sampler2D colortex4;
 #include "/lib/atmosphere/dimension_fog.glsl"
 #include "/lib/atmosphere/end_sky.glsl"
 
+// Indoor daylight: defines USE_INDOOR_SKY, USE_INDOOR_ROOF, USE_ROOM_LIGHT, USE_ROOM_ESTIMATE.
+#include "/lib/lighting/indoor.glsl"
+
 #ifdef VSH
 flat out vec3 sunDir;
 flat out vec3 moonDir;
@@ -28,9 +31,19 @@ flat out vec3 sunTransmittance;
 flat out vec3 zenithTransmittance;
 flat out float emissionScale;
 uniform sampler2D colortex3;
+#ifdef USE_ROOM_ESTIMATE
+// The room estimate of composite_taa (lib/lighting/indoor.glsl), from the last frame.
+flat out vec3 roomFirst;     // average first light of the covered surfaces in view (E/pi)
+flat out vec3 roomAlbedo;    // their average albedo
+flat out float roomWeight;   // weight of the room light (covered share of the view)
+flat out float roomness;     // 1 - foliage: a room rather than a dense forest
+#endif
 
 void main() {
     gl_Position = ftransform();
+#ifdef USE_ROOM_ESTIMATE
+    readRoomEstimate(colortex3, roomFirst, roomAlbedo, roomWeight, roomness);
+#endif
     // Glowing surfaces follow the eye adaptation only halfway: a lamp must not burn to
     // white because the cave around it is dark, nor look dead in full daylight.
     float exposureNow = texelFetch(colortex3, ivec2(0), 0).a;
@@ -58,9 +71,38 @@ void main() {
 #include "/lib/lighting/ssr.glsl"
 #include "/lib/clouds/clouds.glsl"
 #include "/lib/lighting/path_traced.glsl"
-#if defined INDOOR_SKY && defined USE_FLOOD && defined WORLD_OVERWORLD && !defined USE_PATH_TRACING
-#define USE_INDOOR_SKY
-#include "/lib/lighting/indoor.glsl"
+#if defined USE_INDOOR_SKY && defined USE_INDOOR_ROOF
+// 1 under a roof: a block that stops light (leaves excepted) less than 10 blocks straight
+// above the point, 0 under the open sky or foliage only. Blended over the four nearest
+// columns, so the edge of a roof leaves no line. 0 outside the voxel volume.
+float roofCover(vec3 playerPos, vec3 flatNormal) {
+    vec3 vp = playerToVoxel(playerPos + flatNormal * 0.5);
+    vec2 f = vp.xz - 0.5;
+    ivec2 base = ivec2(floor(f));
+    vec2 w = f - vec2(base);
+    int y0 = int(floor(vp.y));
+    if (y0 < 0 || y0 >= VOXEL_SIZE.y || any(lessThan(base, ivec2(0))) || any(greaterThanEqual(base + 1, VOXEL_SIZE.xz))) return 0.0;
+    float cover = 0.0;
+    for (int i = 0; i < 4; ++i) {
+        ivec2 o = ivec2(i & 1, i >> 1);
+        ivec3 c = ivec3(base.x + o.x, y0, base.y + o.y);
+        float roof = 0.0;
+        for (int k = 0; k < 10; ++k) {
+            c.y += 1;
+            if (c.y >= VOXEL_SIZE.y) break;
+            uint v = texelFetch(voxelSampler, c, 0).r;
+            if (voxelBlocksRays(v) && int(v & 255u) != MAT_LEAVES) { roof = 1.0; break; }
+        }
+        cover += roof * (o.x == 1 ? w.x : 1.0 - w.x) * (o.y == 1 ? w.y : 1.0 - w.y);
+    }
+    return cover;
+}
+#endif
+#ifdef USE_ROOM_ESTIMATE
+flat in vec3 roomFirst;
+flat in vec3 roomAlbedo;
+flat in float roomWeight;
+flat in float roomness;
 #endif
 #if defined SHADOWS && !defined WORLD_NETHER
 #define USE_SHADOWS
@@ -319,22 +361,49 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao, float
 #endif
         diffuse += transmitted * g.sss * SSS_STRENGTH * 0.22 * mix(1.0, phase, 0.6) * linearStep(0.0, 0.25, g.lightmap.y);
     }
+    // Inside a room (lib/lighting/indoor.glsl): under a roof (voxel volume), else covered
+    // and near the eye while the eye itself is in a room (not a dense forest).
+    float indoor = 0.0;
+#ifdef USE_INDOOR_SKY
+    float covered = indoorSurface(g.lightmap.y);
+    if (covered > 0.0 && !lodSurface) {
+  #ifdef USE_INDOOR_ROOF
+        indoor = covered * roofCover(playerPos, g.flatNormal);
+  #else
+        indoor = covered * eyeEnclosure() * roomness * (1.0 - smoothstep(16.0, 32.0, length(playerPos)));
+  #endif
+    }
+#endif
     // Ambient sky light, occluded by the skylight lightmap and AO.
-    vec3 ambient = skyIrradiance(n) * skylightFalloff(g.lightmap.y) * aoColor;
+    vec3 skyLight = skyIrradiance(n);
+#ifdef USE_ROOM_LIGHT
+    // Indoors the light comes through the openings, near the horizon: sky and sunlit
+    // ground outside, whatever way the surface faces.
+    skyLight = mix(skyLight, skyConstant(SKYC_SH0), indoor);
+#endif
+    vec3 ambient = skyLight * skylightFalloff(g.lightmap.y) * aoColor;
     float canopyShade = 1.0;
 #if defined CANOPY_SHADE && AO_MODE > 0
     // Foliage and roofs overhead hide most of the sky (see canopyCover in deferred_ao).
     canopyShade = 1.0 - 0.6 * canopy;
 #endif
-    // Sky light that really reaches a point under a roof (lib/lighting/indoor.glsl).
+    // Sky light that really reaches a point under a roof.
     float indoorSky = 1.0;
-#ifdef USE_INDOOR_SKY
-    if (g.lightmap.y < 13.5 / 15.0 && !lodSurface) {
-        indoorSky = mix(1.0, indoorSkyFalloff(g.lightmap.y), roofCover(playerPos, g.flatNormal));
-    }
+#if defined USE_ROOM_LIGHT
+    indoorSky = mix(1.0, indoorSkyDirect(g.lightmap.y), indoor);
+#elif defined USE_INDOOR_SKY
+    indoorSky = mix(1.0, indoorSkyFalloff(g.lightmap.y), indoor);
 #endif
     // Under a roof the canopy estimate and the indoor falloff see the same occluder.
     ambient *= min(canopyShade, indoorSky);
+#ifdef USE_ROOM_LIGHT
+    // The room lights itself: its average first light, sent around by the rest of the room.
+    vec3 roomLight = roomFirst * roomInterreflection(roomSeenAlbedo(roomAlbedo, g.albedo), roomAlbedo) * roomWeight;
+    // Never below the flat share of indoorSkyFalloff: indoors is never darker than without it.
+    float flatShare = indoorSkyFalloff(g.lightmap.y) - indoorSkyDirect(g.lightmap.y);
+    roomLight = roomLightAtLeast(roomLight, skyLight * (skylightFalloff(g.lightmap.y) * flatShare));
+    ambient += roomLight * indoor * aoColor;
+#endif
     // Block light: vanilla intensity, floodfill color and direction, flame flicker,
     // plus the light held in hand.
     vec3 blockLight = blockLighting(g.lightmap.x, playerPos, g.flatNormal, n);
@@ -360,7 +429,12 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao, float
     if (g.id != MAT_HAND && !lodSurface) {
         vec4 bounce = samplePathTraced(gl_FragCoord.xy, -playerToView(playerPos).z, g.flatNormal);
         float fineAo = mix(1.0, g.ao, vanillaAoWeight * 0.5) * pow(ssao, AO_STRENGTH * 0.5);
-        ambient += bounce.rgb * bounce.a * multiBounceAo(fineAo, g.albedo);
+        float laterBounces = SUN_BOUNCE_MULTI;
+  #ifdef USE_ROOM_LIGHT
+        // In a room the room light sends the later bounces around.
+        laterBounces = mix(SUN_BOUNCE_MULTI, 1.0, indoor * roomWeight);
+  #endif
+        ambient += bounce.rgb * (bounce.a * laterBounces) * multiBounceAo(fineAo, g.albedo);
     }
 #endif
     diffuse += ambient;
@@ -414,7 +488,7 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao, float
     // Smooth surfaces get screen-space reflections in composite instead.
     float ssrShare = ssrCoverage(roughness, metal, g.id, wet.puddle);
     // indoorSky dims the sky seen in the reflection under a roof (INDOOR_SKY); the fill
-    // from the room uses `ambient`, which already carries it.
+    // from the room uses `ambient`, which already carries it (and the room light).
     color += envSpecular(envSky * indoorSky, specAlbedo, g.lightmap.y, ao, n, g.flatNormal, v, roughness, ambient) * (1.0 - ssrShare);
     // Nearby block lights seen in glossy surfaces (keeps metals readable in caves).
     color += (blockLight + minimumLight() * ao) * specAlbedo;

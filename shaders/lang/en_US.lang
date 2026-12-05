@@ -343,7 +343,9 @@ option.SUN_BOUNCE_STRENGTH.comment=Amount of sunlight sent back. 1.0 = physical.
 option.SUN_BOUNCE_SAMPLES=Sun bounce quality
 option.SUN_BOUNCE_SAMPLES.comment=Points gathered per pixel and frame. More = less grain after a camera move, slower.
 option.INDOOR_SKY=Indoor daylight
-option.INDOOR_SKY.comment=Under a roof the sky light fades the way it does through real windows, much faster than the vanilla light: the patch of sun and its bounce carry the room, corners far from the windows get dark. Needs colored lights; path tracing does it itself.
+option.INDOOR_SKY.comment=Under a roof the sky light fades the way it does through real windows, much faster than the vanilla light: the patch of sun and its bounce carry the room, corners far from the windows get dark. Roof test with colored lights, else the covered surfaces around you while you are in a room (not in a dense forest). Path tracing does it itself.
+option.INDOOR_BOUNCE=Room light
+option.INDOOR_BOUNCE.comment=The light coming in through the windows (sky near the horizon, sunlit ground outside, sun bounce) is sent around the room by its walls, tinted by their color: warm in a plank room, neutral in a white one. Adapts in about a second, like your eyes. Needs indoor daylight.
 option.INDOOR_SHAFTS=Indoor sunbeams
 option.INDOOR_SHAFTS.comment=Dust in the air of a room by day: the beams of sun coming through the windows show. Needs volumetric light.
 option.INDOOR_DUST=Indoor dust

@@ -57,9 +57,15 @@
 #define SUN_BOUNCE_SAMPLES 12 // [6 8 12 16 24]
 // Daylight indoors (lib/lighting/indoor.glsl): under a roof the sky light fades the way
 // it does through real windows, much faster than the vanilla light, so the patch of sun
-// and its bounce carry the room. Needs COLORED_LIGHTS (roof test in the voxel volume);
-// path tracing finds it by itself.
+// and its bounce carry the room. Roof test in the voxel volume with COLORED_LIGHTS, else
+// the covered surfaces around the eye while it is in a room (not a dense forest). Path
+// tracing finds it by itself.
 #define INDOOR_SKY
+// The room lights itself (needs INDOOR_SKY): the light that comes in through the openings
+// (sky near the horizon, sunlit ground, sun bounce) is sent around by the walls, tinted by
+// their color: warm in a plank room, neutral in a white one. Adapts in about a second,
+// like the eyes, to the surfaces in view.
+#define INDOOR_BOUNCE
 
 // ---------------------------------------------------------------- Shadows & occlusion
 #define SHADOWS
@@ -452,6 +458,8 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #ifdef SUN_BOUNCE
 #endif
 #ifdef INDOOR_SKY
+#endif
+#ifdef INDOOR_BOUNCE
 #endif
 #ifdef INDOOR_SHAFTS
 #endif

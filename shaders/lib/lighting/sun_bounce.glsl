@@ -29,9 +29,8 @@ const float SUN_BOUNCE_RADIUS = 7.0;
 // light is softened by that much so close receivers stay bounded (irradiance of a
 // Lambertian disk), which also keeps lone close samples from turning into fireflies.
 const float SUN_BOUNCE_SOFT = 1.5;
-// Light bounced more than once (the room sends part of it around again): a single bounce
-// times this. About 1 / (1 - average albedo of a room) for the second and third bounces.
-const float SUN_BOUNCE_MULTI = 1.35;
+// A single bounce: the light bounced more than once is added where it is read
+// (SUN_BOUNCE_MULTI, lib/lighting/path_traced.glsl).
 
 // playerPos: receiver (player space), n: its geometric normal (world), lightDir: towards
 // the sun/moon (world), dither/dither2: per-pixel noise in [0,1).
@@ -101,7 +100,7 @@ vec3 sunBounce(vec3 playerPos, vec3 n, vec3 lightDir, float dither, float dither
         sum += albedo * g;
     }
     // Each sample covers pi R^2 / N blocks of the map: E/pi = L/pi * sum(rho A cos cos / (pi d^2)).
-    return sum * (SUN_BOUNCE_RADIUS * SUN_BOUNCE_RADIUS / float(SUN_BOUNCE_SAMPLES)) * SUN_BOUNCE_MULTI * SUN_BOUNCE_STRENGTH;
+    return sum * (SUN_BOUNCE_RADIUS * SUN_BOUNCE_RADIUS / float(SUN_BOUNCE_SAMPLES)) * SUN_BOUNCE_STRENGTH;
 }
 
 #endif
