@@ -1,9 +1,11 @@
-// Temporal anti-aliasing + eye adaptation.
+// Temporal anti-aliasing + eye adaptation (`composite6`).
 //  - TAA: reprojection with the previous camera, Catmull-Rom history, variance clipping
 //    in YCoCg, all in a tonemapped domain so bright pixels do not ghost (Karis 2014).
 //  - Auto exposure: log-average luminance from the colortex0 mip chain, adapted over time
 //    (faster towards bright scenes than towards dark ones). Stored in colortex3 texel (0,0).a.
-// Outputs: colortex0 = resolved HDR color, colortex3 = history (+ exposure).
+//  - DOF area autofocus: the focus of this frame is kept in colortex3 texel (1,0).a for the
+//    next one (see lib/post/dof.glsl).
+// Outputs: colortex0 = resolved HDR color, colortex3 = history (+ exposure, focus).
 #include "/lib/settings.glsl"
 #include "/lib/common/uniforms.glsl"
 #include "/lib/common/math.glsl"
@@ -17,6 +19,7 @@ uniform sampler2D colortex3;
 uniform sampler2D colortex4;
 #define SKY_LUT_SAMPLER colortex4
 #include "/lib/atmosphere/atmosphere.glsl"
+#include "/lib/post/dof.glsl"
 
 // Manual exposure: sky- and block-light based estimate (used when AUTO_EXPOSURE is off,
 // and as a sanity anchor for the automatic one).
@@ -33,9 +36,16 @@ float manualExposure() {
 #ifdef VSH
 flat out float exposure;     // exposure for this frame (before EXPOSURE_BIAS)
 flat out float prevExposure;
+#if defined DOF && DOF_FOCUS_MODE == 1
+flat out float focusStore;
+#endif
 
 void main() {
     gl_Position = ftransform();
+#if defined DOF && DOF_FOCUS_MODE == 1
+    // Same computation as the DOF passes of this frame (they read last frame's value).
+    focusStore = 2.0 + dofFocus();
+#endif
 
     prevExposure = texelFetch(colortex3, ivec2(0), 0).a;
     bool valid = prevExposure > 1e-4 && prevExposure < 1e4;
@@ -85,6 +95,9 @@ uniform sampler2D depthtex0;
 
 flat in float exposure;
 flat in float prevExposure;
+#if defined DOF && DOF_FOCUS_MODE == 1
+flat in float focusStore;
+#endif
 
 /* RENDERTARGETS: 0,3 */
 layout(location = 0) out vec4 outColor;
@@ -207,6 +220,10 @@ void main() {
 #endif
 
     outColor = vec4(resolved, 1.0);
+#if defined DOF && DOF_FOCUS_MODE == 1
+    outHistory = vec4(resolved, px == ivec2(0) ? exposure : (px == ivec2(1, 0) ? focusStore : 1.0));
+#else
     outHistory = vec4(resolved, px == ivec2(0) ? exposure : 1.0);
+#endif
 }
 #endif

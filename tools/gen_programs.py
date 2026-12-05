@@ -62,10 +62,13 @@ PROGRAMS = {
     "composite":              ("composite_vl.glsl", [], "vf", "410", None),
     "composite1":             ("composite_clouds.glsl", [], "vf", "410", ["world0"]),
     "composite2":             ("composite_main.glsl", [], "vf", "410", None),
-    "composite3":             ("composite_dof.glsl", [], "vf", "410", None),
-    "composite4":             ("composite_taa.glsl", [], "vf", "410", None),
-    "composite5":             ("composite_motion.glsl", [], "vf", "410", None),
-    "composite6":             ("composite_bloom.glsl", [], "vf", "410", None),
+    # Depth of field (DOF only): prefilter and gather at half resolution, then resolve.
+    "composite3":             ("composite_dof.glsl", ["PROG_DOF_PREFILTER"], "vf", "410", None),
+    "composite4":             ("composite_dof.glsl", ["PROG_DOF_GATHER"], "vf", "410", None),
+    "composite5":             ("composite_dof.glsl", ["PROG_DOF_RESOLVE"], "vf", "410", None),
+    "composite6":             ("composite_taa.glsl", [], "vf", "410", None),
+    "composite7":             ("composite_motion.glsl", [], "vf", "410", None),
+    "composite8":             ("composite_bloom.glsl", [], "vf", "410", None),
     "final":                  ("final.glsl", [], "vf", "410", None),
 }
 

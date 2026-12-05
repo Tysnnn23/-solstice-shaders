@@ -13,12 +13,23 @@ uniform sampler2D colortex3;
 uniform sampler2D colortex4;
 #define SKY_LUT_SAMPLER colortex4
 #include "/lib/atmosphere/atmosphere.glsl"
+#if defined DOF && defined TAA
+// Depth of field: no sharpening where the picture is out of focus.
+#define DOF_PIXEL_COC
+uniform sampler2D depthtex1;
+uniform sampler2D colortex6;
+uniform sampler2D depthtex0;
+#include "/lib/post/dof.glsl"
+#endif
 
 #ifdef VSH
 out vec2 texcoord;
 flat out float exposure;
 flat out vec3 whiteBalance;
 flat out float daylight;
+#if defined DOF && defined TAA
+flat out float focusD;
+#endif
 
 void main() {
     // Clear daylight seen from outdoors: how much of the day grade to apply.
@@ -37,13 +48,27 @@ void main() {
     // Von Kries-like white balance in RGB: neutralize the chosen scene white.
     vec3 wb = blackbody(6500.0) / blackbody(float(WHITE_BALANCE));
     whiteBalance = wb / luminance(wb);
+#if defined DOF && defined TAA
+  #if DOF_FOCUS_MODE == 1
+    // The TAA pass has just stored this frame's focus.
+    focusD = dofStoredFocus();
+    if (focusD < 0.0) focusD = dofMeasureFocus();
+  #else
+    focusD = dofFocus();
+  #endif
+#endif
 }
 #endif
 
 #ifdef FSH
 flat in float daylight;
 uniform sampler2D colortex0;
+#if !(defined DOF && defined TAA)
 uniform sampler2D depthtex0;
+#endif
+#if defined DOF && defined TAA
+flat in float focusD;
+#endif
 
 #ifdef BLOOM
 uniform sampler2D colortex8;
@@ -211,7 +236,14 @@ void main() {
         // clamped to the neighborhood range.
         float contrast = (luminance(mx) - luminance(mn)) / (luminance(mx) + 1e-5);
         vec3 detail = color - 0.25 * (n + s + e + w);
+#if defined DOF && defined TAA
+        // Out of focus: sharpening would only bring back the sampling grain of the blur.
+        float coc = dofPixelCoc(px, focusD);
+        float inFocus = coc <= DOF_HAND_COC * 0.5 ? 1.0 : 1.0 - saturate(abs(coc) - 0.5);
+        color = clamp(color + detail * TAA_SHARPNESS * 0.9 * (1.0 - contrast) * inFocus, mn, mx);
+#else
         color = clamp(color + detail * TAA_SHARPNESS * 0.9 * (1.0 - contrast), mn, mx);
+#endif
     }
 #endif
 
