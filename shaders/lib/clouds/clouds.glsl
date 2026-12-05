@@ -546,10 +546,12 @@ vec4 renderClouds(vec3 dir, float maxDist, float dither, vec3 lightDir, vec3 lig
 
 #if CLOUD_STYLE == 2
             float kind = cloudLastKind;
+            // (No lumps to shade in the diffuse deck of a rain cloud: no erosion detail.)
+            bool lightDetail = rainStrength < 0.5;
             float od = 0.0, lt = 0.0, ls = sunStep0;
             for (int j = 0; j < sunSteps; ++j) {
                 vec3 lp = wp + lightDir * (lt + ls * 0.5);
-                od += cloudDensity(lp, cloudMap(lp.xz), kind, j == 0) * ls;
+                od += cloudDensity(lp, cloudMap(lp.xz), kind, lightDetail && j == 0) * ls;
                 lt += ls;
                 ls *= sunGrowth;
             }
