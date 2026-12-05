@@ -89,7 +89,10 @@ void main() {
 #endif
 
 #ifdef FSH
+#ifdef AUTO_EXPOSURE
+// The mip chain only serves the eye adaptation (vertex stage above).
 const bool colortex0MipmapEnabled = true;
+#endif
 
 uniform sampler2D depthtex0;
 

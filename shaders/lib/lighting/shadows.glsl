@@ -187,9 +187,12 @@ ShadowSample sampleShadows(vec3 playerPos, vec3 n, float NoL, float dither) {
         lit = 0.0; litAll = 0.0;
         for (int i = 0; i < taps; ++i) {
             vec3 c = shadowTap(F, sunDiskTap(i, taps, rot) * radius);
-            lit += compareOpaque(c);
+            float o = compareOpaque(c);
+            lit += o;
 #ifdef COLORED_SHADOWS
-            litAll += compareAll(c);
+            // shadowtex0 is never deeper than shadowtex1: behind an opaque caster the
+            // translucent lookup is 0 too (skipped, same sum).
+            if (o > 0.0) litAll += compareAll(c);
 #endif
         }
         lit /= float(taps);
@@ -294,9 +297,11 @@ ShadowSample sampleShadows(vec3 playerPos, vec3 n, float NoL, float dither) {
     } else {
         for (int i = 0; i < SHADOW_SAMPLES; ++i) {
             vec3 c = vec3(coord.xy + vogelDisk(i, SHADOW_SAMPLES, phi) * radius, coord.z);
-            lit += compareOpaque(c);
+            float o = compareOpaque(c);
+            lit += o;
 #ifdef COLORED_SHADOWS
-            litAll += compareAll(c);
+            // Behind an opaque caster the translucent lookup is 0 too (see above).
+            if (o > 0.0) litAll += compareAll(c);
 #endif
         }
         lit /= float(SHADOW_SAMPLES);

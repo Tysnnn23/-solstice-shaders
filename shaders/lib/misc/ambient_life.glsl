@@ -49,7 +49,17 @@ vec3 lifeSpecks(vec3 dir, float dist, int mode, float amount) {
     float forward = mode == 0 ? min(hgPhase(dot(dir, lightDir), 0.75) * 4.0 * PI, 12.0) : 0.0;
     for (int i = 0; i < 20; ++i) {
         vec3 h = hash33(uvec3(ivec3(cell) & 2047) + uvec3(0, 0, uint(mode) * 4099u));
-        if (h.z < density) {
+        bool candidate = h.z < density;
+        if (candidate && mode == 0) {
+            // Pollen only counts when glow * fade > 0.01, i.e. within 2.15 r (r <= 0.0294
+            // block) of the ray, and its wander moves it by 0.31 block at most: specks
+            // whose resting place is farther than 0.25 cell (0.425 block) from the ray
+            // add nothing. Skips the trigonometry for nearly all of them.
+            vec3 rest = cell + 0.2 + 0.6 * vec3(h.y, fract(h.x * 7.1), fract(h.x * 13.7)) - o;
+            vec3 across = rest - dot(rest, dir) * dir;
+            candidate = dot(across, across) < 0.0625;
+        }
+        if (candidate) {
             vec3 wander = mode == 0
                 ? 0.18 * vec3(sin(t * 0.9 + h.x * 40.0), sin(t * 1.3 + h.y * 30.0), cos(t * 0.8 + h.y * 40.0))
                 : 0.45 * vec3(sin(t * 0.37 + h.x * 40.0) + 0.5 * sin(t * 0.91 + h.y * 17.0),

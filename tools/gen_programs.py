@@ -69,6 +69,8 @@ PROGRAMS = {
     "composite6":             ("composite_taa.glsl", [], "vf", "410", None),
     "composite7":             ("composite_motion.glsl", [], "vf", "410", None),
     "composite8":             ("composite_bloom.glsl", [], "vf", "410", None),
+    # Bloom, second step: the coarse levels summed at 1/4 resolution.
+    "composite9":             ("composite_bloom_combine.glsl", [], "vf", "410", None),
     "final":                  ("final.glsl", [], "vf", "410", None),
 }
 

@@ -30,8 +30,14 @@ flat out float daylight;
 #if defined DOF && defined TAA
 flat out float focusD;
 #endif
+#ifdef BLOOM
+flat out vec4 bloomTile;  // tile of the finest bloom level (constant over the frame)
+#endif
 
 void main() {
+#ifdef BLOOM
+    bloomTile = bloomTileRect(BLOOM_FIRST);
+#endif
     // Clear daylight seen from outdoors: how much of the day grade to apply.
     vec3 sunDirW = normalize(mat3(gbufferModelViewInverse) * sunPosition);
     daylight = smoothstep(0.03, 0.3, sunDirW.y) * (1.0 - 0.8 * rainStrength) * smoothstep(0.1, 0.6, eyeSkyLight());
@@ -72,36 +78,17 @@ flat in float focusD;
 
 #ifdef BLOOM
 uniform sampler2D colortex8;
+uniform sampler2D colortex9;
+flat in vec4 bloomTile;
 
-// Cubic B-spline sampling from 4 bilinear taps (Sigg & Hadwiger 2005): smooth
-// reconstruction of the small tiles, no blocky upscaling. p in texels.
-vec3 sampleBicubic(sampler2D tex, vec2 p, vec2 texSize) {
-    p -= 0.5;
-    vec2 i = floor(p), f = p - i;
-    vec2 f2 = f * f, f3 = f2 * f;
-    vec2 w0 = (1.0 - 3.0 * f + 3.0 * f2 - f3) / 6.0;
-    vec2 w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0;
-    vec2 w2 = (1.0 + 3.0 * f + 3.0 * f2 - 3.0 * f3) / 6.0;
-    vec2 w3 = f3 / 6.0;
-    vec2 g0 = w0 + w1, g1 = w2 + w3;
-    vec2 h0 = (i - 0.5 + w1 / g0) / texSize;
-    vec2 h1 = (i + 1.5 + w3 / g1) / texSize;
-    return g0.y * (g0.x * textureLod(tex, h0, 0.0).rgb + g1.x * textureLod(tex, vec2(h1.x, h0.y), 0.0).rgb)
-         + g1.y * (g0.x * textureLod(tex, vec2(h0.x, h1.y), 0.0).rgb + g1.x * textureLod(tex, h1, 0.0).rgb);
-}
-
-// Sum of the blurred levels: a wide, smooth point-spread function.
+// Sum of the blurred levels: a wide, smooth point-spread function. The finest level is
+// read from its tile, the coarser ones from their average at 1/4 resolution (composite9).
 vec3 bloomAt(vec2 uv) {
-    vec3 sum = vec3(0.0);
-    float wsum = 0.0, w = 1.0;
-    for (int level = BLOOM_FIRST; level <= BLOOM_LAST; ++level) {
-        vec2 size = bloomTileSize(level);
-        vec2 p = bloomTileOffset(level) + clamp(uv, 0.0, 1.0) * size;
-        sum += sampleBicubic(colortex8, p, viewSize) * w;
-        wsum += w;
-        w *= 0.85;
-    }
-    return sum / wsum;
+    uv = clamp(uv, 0.0, 1.0);
+    vec3 sum = sampleBicubic(colortex8, bloomTile.xy + uv * bloomTile.zw, viewSize);
+    vec2 csize = bloomCombinedSize();
+    sum += sampleBicubic(colortex9, BLOOM_GUARD + uv * (csize - 2.0 * BLOOM_GUARD), viewSize) * bloomWeightSum(BLOOM_FIRST + 1);
+    return sum / bloomWeightSum(BLOOM_FIRST);
 }
 #endif
 

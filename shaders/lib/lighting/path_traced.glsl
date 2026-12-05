@@ -70,6 +70,44 @@ float sampleBlockLightShadow(vec2 fragCoord, float dist, vec3 flatNormal) {
     // A little light still gets around (bounces are in the path-traced indirect light).
     return mix(1.0, sum.x / sum.y, saturate(sum.y * 4.0) * 0.92);
 }
+
+// samplePathTraced() and, when wantBlock, sampleBlockLightShadow() (written to
+// blockShadow, else 1). Where the indirect light uses the plain 3x3 footprint (converged
+// texels: most of them), both filters read the same texels with the same depth and
+// normal weights: one pass computes them once. Same results as the two calls.
+vec4 samplePathTracedBlock(vec2 fragCoord, float dist, vec3 flatNormal, bool wantBlock, out float blockShadow) {
+    blockShadow = 1.0;
+    ivec2 base = ivec2(fragCoord * 0.5);
+    ivec2 maxPx = ivec2(viewSize * 0.5) - 1;
+    float centerCount = texelFetch(colortex10, clamp(base, ivec2(0), maxPx), 0).a;
+    // samplePathTraced() widens its footprint below 6 frames of history.
+    if (!wantBlock || centerCount < 6.0) {
+        if (wantBlock) blockShadow = sampleBlockLightShadow(fragCoord, dist, flatNormal);
+        return samplePathTraced(fragCoord, dist, flatNormal);
+    }
+    vec3 sum = vec3(0.0);
+    float weight = 0.0, wsum = 0.0;
+    vec2 blockSum = vec2(0.0);
+    for (int y = -1; y <= 1; ++y) {
+        for (int x = -1; x <= 1; ++x) {
+            ivec2 q = clamp(base + ivec2(x, y), ivec2(0), maxPx);
+            vec4 d = texelFetch(colortex11, q, 0);
+            float wd = exp(-abs(d.r - dist) / (0.03 * dist + 0.05) * 2.0);
+            float wn = pow(saturate(dot(decodeNormal(d.gb), flatNormal)), 8.0);
+            bool center = x == 0 && y == 0;
+            blockSum += texelFetch(colortex12, q, 0).rg * (wd * wn * (center ? 1.0 : 0.6) * d.a);
+            vec4 gi = texelFetch(colortex10, q, 0);
+            if (gi.a < 1.0) continue;
+            float w = wd * wn * (center ? 1.0 : 0.65) * (0.25 + min(gi.a, 12.0) / 12.0);
+            sum += gi.rgb * w;
+            weight += d.a * w;
+            wsum += w;
+        }
+    }
+    if (blockSum.y >= 0.02) blockShadow = mix(1.0, blockSum.x / blockSum.y, saturate(blockSum.y * 4.0) * 0.92);
+    if (wsum < 1e-4) return vec4(0.0);
+    return vec4(sum / wsum, weight / wsum);
+}
 #endif
 #endif
 

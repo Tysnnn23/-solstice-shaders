@@ -81,6 +81,15 @@ int octantLevel(uint p, int o) { return int((p >> uint(4 * o)) & 15u); }
 // New directional light of a free voxel from its 6 neighbours (tile coordinate t).
 uint propagateOctants(ivec3 t) {
     const int turnLoss = BLOCKLIGHT_TURN_LOSS;
+    // Dark neighbourhood (most of the volume): no light and no emitter around, the
+    // result is 0 without the per-octant work below.
+    uint around = 0u;
+    for (int a = 0; a < 3; ++a) {
+        ivec3 e = ivec3(0); e[a] = 1;
+        int up = tileIndex(t + e), down = tileIndex(t - e);
+        around |= tileDir[up] | tileDir[down] | tileEmission[up] | tileEmission[down];
+    }
+    if (around == 0u) return 0u;
     int level[8] = int[8](0, 0, 0, 0, 0, 0, 0, 0);
     for (int a = 0; a < 3; ++a) {
         for (int side = 0; side < 2; ++side) {

@@ -34,6 +34,8 @@
                                                is laid over the picture after the clouds and the fog.
                                                DOF (half res, after composite2): r = signed CoC, g = near-field
                                                radius, b = near-field mask (composite3, mip-mapped by composite4).
+                                               Bloom (1/4 res, composite9): rgb = weighted average of the
+                                               coarse bloom levels, read by final.
  colortex10 RGBA16F         half   yes         Path tracing (deferred1, PATH_TRACING only): rgb = accumulated
                                                indirect irradiance, a = number of frames accumulated.
  colortex11 RGBA16F         half   yes         Path tracing data: r = linear depth, gb = flat normal (octahedral),

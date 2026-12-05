@@ -319,25 +319,27 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao, float
     // Foliage and roofs overhead hide most of the sky (see canopyCover in deferred_ao).
     ambient *= 1.0 - 0.6 * canopy;
 #endif
+    // Block light: vanilla intensity, floodfill color and direction, flame flicker,
+    // plus the light held in hand.
+    vec3 blockLight = blockLighting(g.lightmap.x, playerPos, g.flatNormal, n);
 #ifdef USE_PATH_TRACING
     // Path-traced sky light and bounce light: the rays already found the large-scale
     // occlusion, AO only adds the small contact shadows.
     if (g.id != MAT_HAND && !lodSurface) {
+  #ifdef USE_RT_BLOCKLIGHT_SHADOW
+        // Ray-traced shadows of the block light (RT_BLOCKLIGHT), filtered in the same
+        // pass over the half-resolution texels.
+        float blockShadow;
+        vec4 pt = samplePathTracedBlock(gl_FragCoord.xy, -playerToView(playerPos).z, g.flatNormal, maxOf(blockLight) > 1e-5, blockShadow);
+        blockLight *= blockShadow;
+  #else
         vec4 pt = samplePathTraced(gl_FragCoord.xy, -playerToView(playerPos).z, g.flatNormal);
+  #endif
         float fineAo = mix(1.0, g.ao, vanillaAoWeight * 0.5) * pow(ssao, AO_STRENGTH * 0.5);
         ambient = mix(ambient, pt.rgb * multiBounceAo(fineAo, g.albedo), pt.a);
     }
 #endif
     diffuse += ambient;
-    // Block light: vanilla intensity, floodfill color and direction, flame flicker,
-    // plus the light held in hand.
-    vec3 blockLight = blockLighting(g.lightmap.x, playerPos, g.flatNormal, n);
-#ifdef USE_RT_BLOCKLIGHT_SHADOW
-    // Ray-traced shadows of the block light (RT_BLOCKLIGHT).
-    if (g.id != MAT_HAND && !lodSurface && maxOf(blockLight) > 1e-5) {
-        blockLight *= sampleBlockLightShadow(gl_FragCoord.xy, -playerToView(playerPos).z, g.flatNormal);
-    }
-#endif
 #ifdef HAND_LIGHT
     vec3 held = handLighting(playerPos, n);
   #ifdef HAND_LIGHT_SHADOWS

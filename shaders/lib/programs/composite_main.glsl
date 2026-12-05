@@ -169,6 +169,11 @@ vec3 reflectedSkyWater(vec3 r) {
 vec3 screenGodrays(vec2 uv, vec3 dir) {
     vec3 lightView = mat3(gbufferModelView) * lightDir;
     if (lightView.z > -0.05) return vec3(0.0);
+    // The result is scaled by these two (below): no march where it would be multiplied
+    // by 0 (no sky light at the eye, e.g. in caves, or looking away from the light).
+    float mu = dot(dir, lightDir);
+    float eyeSky = eyeSkyLight();
+    if (mu <= 0.0 || eyeSky <= 0.0) return vec3(0.0);
     vec2 lightUv = viewToScreen(lightView * 100.0).xy;
     const int samples = 12;
     float jitter = ignTemporal(gl_FragCoord.xy, frameCounter);
@@ -194,8 +199,6 @@ vec3 screenGodrays(vec2 uv, vec3 dir) {
         }
     }
     rays /= float(samples);
-    float mu = dot(dir, lightDir);
-    float eyeSky = eyeSkyLight();
     return lightColor * PI * rays * pow(saturate(mu), 8.0) * 0.04 * VL_DENSITY * eyeSky * (1.0 + 3.0 * wetness);
 }
 #endif
@@ -614,10 +617,14 @@ vec3 opaqueReflections(vec3 color, ivec2 px, vec3 viewPos, vec3 playerPos, vec3 
     vec3 worldPos = playerPos + cameraPosition;
     Wetness wet = surfaceWetness(worldPos, g.flatNormal, g.lightmap.y, g.id);
     applyWetness(wet, g.porosity, g.albedo, g.smoothness);
+    bool metal = isMetal(g.f0);
+    // The rain ripples below only ever roughen the surface, and the coverage never grows
+    // with roughness: no reflection before them means none after (skips the ripples on
+    // every matte pixel in the rain).
+    if (ssrCoverage(roughnessFromSmoothness(g.smoothness), metal, g.id, wet.puddle) <= 0.0) return color;
     float unusedSplash;
     vec3 n = wetSurfaceNormal(wet, g.normal, g.flatNormal, worldPos, g.smoothness, unusedSplash);
     float roughness = roughnessFromSmoothness(g.smoothness);
-    bool metal = isMetal(g.f0);
     float share = ssrCoverage(roughness, metal, g.id, wet.puddle);
     if (share <= 0.0) return color;
 
@@ -800,7 +807,15 @@ void main() {
 #ifdef USE_CLOUDS
     // Clouds in front of the sky / distant terrain.
   #ifdef VOLUMETRIC_CLOUDS
+    #if defined USE_VL && CLOUD_QUALITY != 1
+    // Clouds and volumetric light are both at half resolution: one set of depth taps
+    // and weights for the two (the light is used further down).
+    #define VL_UPSAMPLED
+    vec4 clouds, vlUpsampled;
+    upsampleBilateral2(colortex7, colortex5, gl_FragCoord.xy, linearDepth0, 0.5, clouds, vlUpsampled);
+    #else
     vec4 clouds = upsampleBilateral(colortex7, gl_FragCoord.xy, linearDepth0, CLOUD_PASS_SCALE);
+    #endif
   #else
     vec4 clouds = vec4(0.0, 0.0, 0.0, 1.0);
     if (sky) {
@@ -876,7 +891,11 @@ void main() {
     if (isEyeInWater == 1) {
         vec3 shafts = vec3(1.0);
 #if defined USE_VL && defined UNDERWATER_RAYS && !defined WORLD_NETHER
+  #ifdef VL_UPSAMPLED
+        vec4 rays = vlUpsampled;
+  #else
         vec4 rays = upsampleBilateral(colortex5, gl_FragCoord.xy, linearDepth0, 0.5);
+  #endif
         // Alpha 2 = the VL pass did not run (see below).
         if (rays.a < 1.5) shafts = rays.rgb;
 #endif
@@ -895,7 +914,11 @@ void main() {
   #else
         float vlStart = shadowDistance * 0.95;
   #endif
+  #ifdef VL_UPSAMPLED
+        vec4 vl = vlUpsampled;
+  #else
         vec4 vl = upsampleBilateral(colortex5, gl_FragCoord.xy, linearDepth0, 0.5);
+  #endif
         // The VL pass did not run (disabled program): colortex5 still holds the ambient
         // occlusion of deferred, tagged with alpha 2. Never read that as light.
         if (vl.a > 1.5) vl = vec4(0.0, 0.0, 0.0, 1.0);

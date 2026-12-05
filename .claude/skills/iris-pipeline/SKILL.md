@@ -31,7 +31,7 @@ Rappel : quand un dossier `worldX` existe, seul son contenu est chargé pour cet
 4. `deferred*` : AO (GTAO/SSAO), éclairage des opaques, ciel/atmosphère dans une petite LUT.
 5. `gbuffers_water` / translucides : eau, verre, glace.
 6. `composite*` : réflexions (SSR), brouillard volumétrique + godrays, nuages volumétriques (demi-résolution), TAA, bloom (chaîne de downsample), exposition automatique.
-   Numérotation actuelle : `composite` (lumière volumétrique), `composite1` (nuages), `composite2` (passe principale : eau, verre, réflexions, pluie), `composite3`–`composite5` (DOF : préfiltre demi-résolution, gather, résolution ; désactivées sans DOF), `composite6` (TAA), `composite7` (flou de mouvement), `composite8` (bloom, demi-résolution).
+   Numérotation actuelle : `composite` (lumière volumétrique), `composite1` (nuages), `composite2` (passe principale : eau, verre, réflexions, pluie), `composite3`–`composite5` (DOF : préfiltre demi-résolution, gather, résolution ; désactivées sans DOF), `composite6` (TAA), `composite7` (flou de mouvement), `composite8` (bloom : tuiles, demi-résolution), `composite9` (bloom : somme des niveaux grossiers au 1/4 de résolution, lue par `final`).
    La pluie proche passe par `gbuffers_weather` avec un geometry shader (`.gsh`, étages « vgf » dans `tools/gen_programs.py`).
 7. `final` : tonemap, étalonnage couleur, netteté légère.
 

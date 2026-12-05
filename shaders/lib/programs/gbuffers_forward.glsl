@@ -389,6 +389,9 @@ void main() {
         const vec2 windDir = vec2(0.8, 0.6);
         vec2 lean = sheetDir * dot(sheetDir, windDir) * RAIN_WIND * (0.22 + 0.18 * thunderStrength);
       #if RAIN_STYLE == 1
+        // Where the fades below are 0 (most of a sheet lies beyond 11.5 blocks, high up),
+        // the drops would be discarded anyway: skip them.
+        if (viewDist <= 1.0 || viewDist >= 11.5 || vertexColor.a <= 0.0 || playerPos.y <= sheetSpan.x) discard;
         float drops = rainSlice(playerPos + mod(cameraPosition, 256.0), lean, viewDist, sheetDir);
         // Right in front of the eyes a drop is a blur: let it go. Further than the sheets
         // reach, the far rain of composite takes over (same drops, same light).
@@ -412,6 +415,8 @@ void main() {
         }
         return;
       #else
+        // The fade below is 0 right at the eye: skip the drops there.
+        if (viewDist <= 1.0 || vertexColor.a <= 0.0) discard;
         float drops = rainSlice(playerPos + mod(cameraPosition, 256.0), lean, viewDist);
         // Right in front of the eyes a drop is a blur: let it go.
         drops *= vertexColor.a * smoothstep(1.0, 3.0, viewDist);
