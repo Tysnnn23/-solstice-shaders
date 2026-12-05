@@ -35,6 +35,7 @@ BLOCKS = [
     ("amethyst_cluster", (23, 23, 23), 51, "emitter_partial"),
     ("nether_portal", (24, 24, 24), 26, "translucent"),
     ("end_portal", (22, 22, 22), 65, "solid_emitter"),
+    ("oak_fence", (14, 14, 14), 35, "fence"),
 ]
 IDX = {b[0]: i for i, b in enumerate(BLOCKS)}
 LIGHT_EMIT = {"torch": 14, "lantern": 15, "soul_lantern": 10, "glowstone": 15, "sea_lantern": 15, "lava": 15,
@@ -241,6 +242,54 @@ def overworld():
     return w
 
 
+def lab():
+    """Shadow lab: the overworld plus a flat test ground (tall tower, fence, shelter, L wall,
+    small blocks, a round tree) and a trench opening into the hill (cave mouth)."""
+    w = overworld()
+    for x in range(-6, 21):
+        for z in range(-26, 3):
+            i, k = x - w.origin[0], z - w.origin[2]
+            w.b[i, :, k] = 0
+            for y in range(w.origin[1], 69):
+                w.set(x, y, z, "stone" if y < 65 else ("dirt" if y < 68 else "grass_block"))
+    for y in range(69, 93):
+        w.set(0, y, -6, "stone")
+    for x in range(5, 15):
+        w.set(x, 69, -14, "oak_fence")
+    for (x, z) in ((12, -6), (15, -6), (12, -3), (15, -3)):
+        for y in (69, 70, 71):
+            w.set(x, y, z, "oak_log")
+    for x in range(11, 17):
+        for z in range(-7, -1):
+            w.set(x, 72, z, "planks")
+    for y in range(69, 73):
+        for z in range(-24, -19):
+            w.set(-3, y, z, "stone")
+        for x in range(-3, 2):
+            w.set(x, y, -24, "stone")
+    w.set(6, 69, -9, "stone")
+    w.set(4, 69, -1, "stone"); w.set(4, 70, -1, "stone")
+    # grass tufts on the open ground (small occluders: soft blobs)
+    for (x, z) in ((2, -10), (3, -11), (7, -18), (8, -17), (1, -16), (2, -14), (3, -15)):
+        w.set(x, 69, z, "short_grass")
+    tx, tz, base = 16, -20, 69
+    for y in range(base, base + 6):
+        w.set(tx, y, tz, "oak_log")
+    for dx in range(-3, 4):
+        for dz in range(-3, 4):
+            for dy in range(-2, 3):
+                d = dx * dx + dz * dz + (dy * 1.6) ** 2
+                if d < 10.5 and w.get(tx + dx, base + 6 + dy - 1, tz + dz) == 0:
+                    w.set(tx + dx, base + 6 + dy - 1, tz + dz, "oak_leaves")
+    # cave entrance: a trench/tunnel into the hill, opening to the east (+x)
+    for x in range(30, 48):
+        for z in range(-26, -23):
+            for y in range(66, 69):
+                w.set(x, y, z, "air")
+            w.set(x, 65, z, "stone")
+    return w
+
+
 def sea():
     """Open ocean with a sandy bottom and one small island (sun glint and reflection tests)."""
     w = World(sx=192, sy=40, sz=192, y0=44)
@@ -398,6 +447,22 @@ def build_mesh(w):
             tint = w.water_tint
         emit = LIGHT_EMIT.get(name, 0)  # at_midBlock.w
         out = trans_v if kind == "translucent" else opaque_v
+        if kind == "fence":
+            bl, sl = light_at(i, j, k)
+            lm = (bl * 16, sl * 16)
+            tile = tiles[1]
+            boxes = [((0.375, 0.0, 0.375), (0.625, 1.0, 0.625))]
+            if BLOCKS[w.b[min(i + 1, sx - 1), j, k]][0] == "oak_fence":
+                boxes += [((0.625, 0.375, 0.4375), (1.375, 0.5625, 0.5625)), ((0.625, 0.75, 0.4375), (1.375, 0.9375, 0.5625))]
+            for lo, hi in boxes:
+                for (n, corners, tan) in FACES:
+                    uv = uvs_for(tile, [(0, 16), (0, 0), (16, 0), (16, 16)])
+                    for c, t in zip(corners, uv):
+                        px, py, pz = [lo[a] + (hi[a] - lo[a]) * c[a] for a in range(3)]
+                        out.extend([wx + px, wy + py, wz + pz, t[0], t[1], lm[0], lm[1], 1, 1, 1, 1.0,
+                                    *n, ent, 0, 0, 0, *tan, 1, (tile % 16 + 0.5) / 16, (tile // 16 + 0.5) / 16,
+                                    (0.5 - px) * 64, (0.5 - py) * 64, (0.5 - pz) * 64, 0])
+            continue
         if kind == "cross" or kind == "emitter_partial":
             # Cross / small box rendered as two diagonal quads (cross) or a thin box (torches)
             bl, sl = light_at(i, j, k)

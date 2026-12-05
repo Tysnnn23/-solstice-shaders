@@ -42,7 +42,7 @@
 #define SHADOWS
 const int shadowMapResolution = 2048; // [1024 1536 2048 3072 4096]
 const float shadowDistance = 160.0; // [64.0 96.0 128.0 160.0 192.0 224.0 256.0]
-#define SHADOW_FILTER 1 // [0 1]
+#define SHADOW_FILTER 2 // [0 1 2]
 #define SHADOW_SAMPLES 12 // [4 8 12 16 24 32]
 #define SHADOW_SOFTNESS 1.0 // [0.25 0.5 1.0 1.5 2.0 3.0]
 #define COLORED_SHADOWS
@@ -51,6 +51,8 @@ const float shadowDistance = 160.0; // [64.0 96.0 128.0 160.0 192.0 224.0 256.0]
 #define AO_MODE 2 // [0 1 2 3]
 #define AO_STRENGTH 1.0 // [0.5 0.75 1.0 1.25 1.5 2.0]
 #define AO_RADIUS 1.5 // [0.75 1.0 1.5 2.0 3.0]
+// Broad sky occlusion under foliage and roofs, read from the shadow map (needs AO_MODE > 0).
+#define CANOPY_SHADE
 
 // ---------------------------------------------------------------- Volumetrics
 #define VOLUMETRIC_LIGHT
@@ -254,6 +256,8 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #ifdef RAINBOW
 #endif
 #ifdef CONTACT_SHADOWS
+#endif
+#ifdef CANOPY_SHADE
 #endif
 #ifdef UNDERWATER_RAYS
 #endif

@@ -110,23 +110,25 @@ vec3 renderSky(vec3 dir, float dither) {
     return sky;
 }
 
-// Depth-aware upsample of the half-resolution AO (colortex5: r = AO, g = linear depth).
-float upsampleAo(vec2 fragCoord, float dist) {
+// Depth-aware upsample of the half-resolution AO (colortex5: r = AO, g = linear depth,
+// b = canopy cover). Returns (AO, canopy cover).
+vec2 upsampleAo(vec2 fragCoord, float dist) {
 #if AO_MODE == 0
-    return 1.0;
+    return vec2(1.0, 0.0);
 #else
     vec2 p = fragCoord * 0.5 - 0.5;
     ivec2 base = ivec2(floor(p));
     vec2 f = fract(p);
     ivec2 maxPx = ivec2(viewSize * 0.5) - 1;
-    float sum = 0.0, wsum = 0.0;
+    vec2 sum = vec2(0.0);
+    float wsum = 0.0;
     for (int i = 0; i < 4; ++i) {
         ivec2 o = ivec2(i & 1, i >> 1);
-        vec2 s = texelFetch(colortex5, clamp(base + o, ivec2(0), maxPx), 0).rg;
+        vec3 s = texelFetch(colortex5, clamp(base + o, ivec2(0), maxPx), 0).rgb;
         float wb = (o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y);
         float wd = exp(-abs(s.y - dist) / (0.02 * dist + 0.05) * 2.0);
         float w = wb * wd + 1e-5;
-        sum += s.r * w;
+        sum += s.rb * w;
         wsum += w;
     }
     return sum / wsum;
@@ -206,7 +208,7 @@ float handLightShadow(vec3 viewPos, float dither) {
 // contact shadows) hold nothing there.
 bool lodSurface = false;
 
-vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao) {
+vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao, float canopy) {
     vec3 worldPos = playerPos + cameraPosition;
     // Rain: darker, glossier materials and puddles (composite repeats this for reflections).
     Wetness wet = surfaceWetness(worldPos, g.flatNormal, g.lightmap.y, g.id);
@@ -288,7 +290,15 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao) {
     // Subsurface scattering (leaves, grass, snow): light transmitted through thin
     // matter, attenuated by the occluder thickness from the shadow map.
     if (g.sss > 0.0) {
+#if SHADOW_FILTER == 2 && defined USE_SHADOWS
+        // The realistic filter measures the matter crossed right in front of the receiver.
+        // A leaf block is mostly air between a few leaves: it lets more light through
+        // than a solid slab of the same depth (backlit canopies glow at their edges).
+        float density = g.id == MAT_LEAVES ? 1.3 : 2.2;
+        float transmit = exp(-thickness * density / g.sss);
+#else
         float transmit = exp(-thickness * 2.2 / g.sss);
+#endif
         vec3 transmitted = lightColor * transmit;
         float VoL = dot(-v, lightDir);
         float phase = hgPhase(VoL, 0.45) * 4.0 * PI;
@@ -305,6 +315,10 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao) {
     }
     // Ambient sky light, occluded by the skylight lightmap and AO.
     vec3 ambient = skyIrradiance(n) * skylightFalloff(g.lightmap.y) * aoColor;
+#if defined CANOPY_SHADE && AO_MODE > 0
+    // Foliage and roofs overhead hide most of the sky (see canopyCover in deferred_ao).
+    ambient *= 1.0 - 0.6 * canopy;
+#endif
 #ifdef USE_PATH_TRACING
     // Path-traced sky light and bounce light: the rays already found the large-scale
     // occlusion, AO only adds the small contact shadows.
@@ -423,8 +437,8 @@ void main() {
     if (g.id == 0 || (depth >= 1.0 && !lodSurface)) {
         color = renderSky(dir, ignTemporal(gl_FragCoord.xy, frameCounter));
     } else {
-        float ssao = isHand(depth) || lodSurface ? 1.0 : upsampleAo(gl_FragCoord.xy, linearDepth(depth));
-        color = shadeOpaque(g, playerPos, dir, ssao);
+        vec2 ao = isHand(depth) || lodSurface ? vec2(1.0, 0.0) : upsampleAo(gl_FragCoord.xy, linearDepth(depth));
+        color = shadeOpaque(g, playerPos, dir, ao.x, ao.y);
     }
 #ifndef DEBUG_VIEW
     if (any(isnan(color)) || any(isinf(color))) color = vec3(0.0);

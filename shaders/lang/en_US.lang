@@ -91,13 +91,14 @@ option.shadowMapResolution.comment=Sharpness of shadows. Higher costs more video
 option.shadowDistance=Shadow distance
 option.shadowDistance.comment=How far (in blocks) shadows are drawn. Shorter makes them sharper and faster.
 option.SHADOW_FILTER=Shadow filter
-option.SHADOW_FILTER.comment=PCSS: sharp at contact, softer with distance, like real shadows. PCF: uniform softness, cheaper.
+option.SHADOW_FILTER.comment=Realistic: penumbrae sized by the real sun and its glow, sharp at contact, no shadow acne on slopes and corners. PCSS: the previous soft shadows (wider penumbrae). PCF: uniform softness, cheapest.
 value.SHADOW_FILTER.0=PCF
 value.SHADOW_FILTER.1=PCSS
+value.SHADOW_FILTER.2=Realistic
 option.SHADOW_SAMPLES=Shadow quality
 option.SHADOW_SAMPLES.comment=Samples per pixel for soft shadows. More = smoother penumbrae.
 option.SHADOW_SOFTNESS=Shadow softness
-option.SHADOW_SOFTNESS.comment=Size of the sun used for penumbrae. 1.0 is a pleasant compromise.
+option.SHADOW_SOFTNESS.comment=Size of the sun used for penumbrae. With the realistic filter, 1.0 is the real sun; raise it for softer shadows.
 option.COLORED_SHADOWS=Colored shadows
 option.COLORED_SHADOWS.comment=Stained glass and water tint the light that passes through them.
 option.SSS_STRENGTH=Subsurface scattering
@@ -241,6 +242,8 @@ option.DEBUG_VIEW=Diagnostic view
 option.DEBUG_VIEW.comment=Shows 16 tiles of the internal rendering stages. Used to track a bug: turn it on, take a screenshot, then turn it off.
 option.CONTACT_SHADOWS=Contact shadows
 option.CONTACT_SHADOWS.comment=Small accurate shadows at the base of objects (grass, ledges, entities), traced in screen space on top of the shadow map.
+option.CANOPY_SHADE=Canopy shade
+option.CANOPY_SHADE.comment=Softly darkens the sky light under foliage, roofs and overhangs, read from the shadow map. Needs ambient occlusion.
 option.GODRAY_STRENGTH=God ray strength
 option.GODRAY_STRENGTH.comment=Intensity of the sunlight scattered by the air. Higher = stronger shafts through trees and clouds.
 option.UNDERWATER_RAYS=Underwater rays
