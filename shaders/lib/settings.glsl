@@ -22,6 +22,12 @@
 #define BLOCKLIGHT_OCCLUSION
 // Light levels lost when that light turns around a corner (more = darker outer walls).
 #define BLOCKLIGHT_TURN_LOSS 10 // [3 4 6 8 10 15]
+// Closed doors and trapdoors with see-through openings (oak, jungle, acacia, iron doors...)
+// let part of the block light through (needs COLORED_LIGHTS); off = every closed door
+// stops it.
+#define DOOR_LIGHT
+// Light levels lost through those openings (more = less light on the other side).
+#define DOOR_LIGHT_LOSS 5 // [2 3 4 5 6 7 8]
 #define BLOCKLIGHT_FLICKER 0.06 // [0.0 0.03 0.06 0.1 0.15]
 #define HAND_LIGHT
 #define HAND_LIGHT_INTENSITY 1.0 // [0.5 0.75 1.0 1.5 2.0]
@@ -390,6 +396,8 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #ifdef DEBUG_VIEW
 #endif
 #ifdef BLOCKLIGHT_OCCLUSION
+#endif
+#ifdef DOOR_LIGHT
 #endif
 #ifdef SUN_HALO
 #endif

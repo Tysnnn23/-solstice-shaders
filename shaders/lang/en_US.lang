@@ -35,6 +35,10 @@ option.BLOCKLIGHT_OCCLUSION=Walls stop block light
 option.BLOCKLIGHT_OCCLUSION.comment=Light from a lamp inside a house no longer comes out through a door, a window or a slab gap and wraps around to light the outer walls. Light still shines straight out of openings. Needs colored lights.
 option.BLOCKLIGHT_TURN_LOSS=Light around corners
 option.BLOCKLIGHT_TURN_LOSS.comment=Light levels lost when block light turns back around a corner. Higher = darker outer walls and darker backs of objects.
+option.DOOR_LIGHT=Light through door openings
+option.DOOR_LIGHT.comment=Closed doors and trapdoors with windows or holes (oak, jungle, acacia, cherry, bamboo, copper, iron...) let part of the block light through. Off: every closed door stops it. Needs colored lights.
+option.DOOR_LIGHT_LOSS=Light lost in door openings
+option.DOOR_LIGHT_LOSS.comment=Light levels lost by block light going through the openings of a closed door or trapdoor. Higher = less light on the other side.
 option.BLOCKLIGHT_FLICKER=Flame flicker
 option.BLOCKLIGHT_FLICKER.comment=Torches, fire and candles gently flicker.
 option.HAND_LIGHT=Handheld light

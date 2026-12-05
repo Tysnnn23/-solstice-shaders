@@ -37,9 +37,17 @@ struct VoxelHit {
     uint voxel;
 };
 
+// Share of the light rays that go through a closed door or trapdoor with openings
+// (DOOR_LIGHT): about the open share of their textures (12 to 28 %), and about what the
+// floodfill keeps of the light behind them (DOOR_LIGHT_LOSS levels, the first one
+// absorbed by the slack of BLOCKLIGHT_OCCLUSION, about x0.7 each further level).
+#define DOOR_RAY_PASS exp2(-0.5 * float(DOOR_LIGHT_LOSS - 1))
+
 // leafMode: 0 = leaves let rays through, 1 = stop one ray in two (soft canopy),
 // 2 = always stop (seen in a mirror).
-VoxelHit traceVoxels(vec3 origin, vec3 dir, int maxSteps, int leafMode, float noise) {
+// doorPass: share of the rays that go through a closed door or trapdoor with openings
+// (0 = they stop every ray, as seen in a mirror; only with DOOR_LIGHT).
+VoxelHit traceVoxels(vec3 origin, vec3 dir, int maxSteps, int leafMode, float noise, float doorPass) {
     VoxelHit h = VoxelHit(false, false, ivec3(0), vec3(0.0), 0.0, 0u);
     vec3 sd = vec3(dir.x >= 0.0 ? 1.0 : -1.0, dir.y >= 0.0 ? 1.0 : -1.0, dir.z >= 0.0 ? 1.0 : -1.0);
     vec3 d = sd * max(abs(dir), vec3(1e-5));
@@ -62,6 +70,11 @@ VoxelHit traceVoxels(vec3 origin, vec3 dir, int maxSteps, int leafMode, float no
         if (!stop && int(v & 255u) == MAT_LEAVES) {
             stop = leafMode == 2 || (leafMode == 1 && fract(noise + float(i) * 0.618034) < 0.5);
         }
+#ifdef DOOR_LIGHT
+        if (stop && doorPass > 0.0 && voxelHasOpenings(v)) {
+            stop = fract(noise + float(i) * 0.618034 + 0.5) >= doorPass;
+        }
+#endif
         if (stop) {
             h.hit = true;
             h.cell = cell;

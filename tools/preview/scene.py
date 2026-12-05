@@ -10,8 +10,8 @@ import numpy as np
 
 _BLOCK_PROPERTIES = Path(__file__).resolve().parents[2] / "shaders" / "block.properties"
 # Vanilla block tags used by block.properties, reduced to the blocks the bench builds.
-_BLOCK_TAGS = {"slabs": {"oak_slab"}, "stairs": {"oak_stairs"}, "doors": {"oak_door"},
-               "trapdoors": {"oak_trapdoor"}, "fences": {"oak_fence"}}
+_BLOCK_TAGS = {"slabs": {"oak_slab"}, "stairs": {"oak_stairs"}, "doors": {"oak_door", "spruce_door"},
+               "trapdoors": {"oak_trapdoor", "acacia_trapdoor"}, "fences": {"oak_fence"}}
 
 
 def _block_id(name, **state):
@@ -75,10 +75,17 @@ BLOCKS = [
     # as in the game), so the bench follows the pack's own block list.
     ("slab", (14, 14, 14), _block_id("oak_slab", type="bottom"), "partial"),
     ("stairs", (14, 14, 14), _block_id("oak_stairs", half="bottom", facing="north"), "partial"),
-    ("door", (14, 14, 14), _block_id("oak_door", open="false", half="lower"), "partial"),
+    # Closed door without openings (spruce: both halves solid wood).
+    ("door", (14, 14, 14), _block_id("spruce_door", open="false", half="lower"), "partial"),
     ("fence", (14, 14, 14), _block_id("oak_fence"), "partial"),
     ("door_open", (14, 14, 14), _block_id("oak_door", open="true", half="lower"), "partial"),
     ("oak_fence", (14, 14, 14), 35, "fence"),
+    # Closed doors and trapdoors with see-through openings (cut-out holes in the texture,
+    # tiles 25 and 26): an oak door (windows in its upper half only) and an acacia
+    # trapdoor in its upper position.
+    ("oak_door_lower", (14, 14, 14), _block_id("oak_door", open="false", half="lower"), "partial"),
+    ("oak_door_upper", (25, 25, 25), _block_id("oak_door", open="false", half="upper"), "partial"),
+    ("acacia_trapdoor", (26, 26, 26), _block_id("acacia_trapdoor", open="false", half="top"), "partial"),
 ]
 IDX = {b[0]: i for i, b in enumerate(BLOCKS)}
 LIGHT_EMIT = {"torch": 14, "lantern": 15, "soul_lantern": 10, "glowstone": 15, "sea_lantern": 15, "lava": 15,
@@ -143,6 +150,17 @@ def make_atlas():
     tile(22, (0.08, 0.05, 0.12), 0.2)            # obsidian
     tile(23, (0.70, 0.50, 0.90), 0.2, (rng.random((T, T)) > 0.5).astype(np.float32))
     tile(24, (0.45, 0.15, 0.85), 0.3, np.full((T, T), 0.8, np.float32))  # nether portal
+    # Door and trapdoor with openings (bench patterns; about the open share of the
+    # vanilla oak door top and acacia trapdoor textures).
+    win = np.ones((T, T), np.float32)
+    for r0 in (3, 8):
+        for c0 in (3, 9):
+            win[r0:r0 + 3, c0:c0 + 4] = 0.0           # 4 windows of 4x3 texels: 18.75 %
+    tile(25, (0.62, 0.48, 0.30), 0.10, win)      # oak door, upper half
+    slots = np.ones((T, T), np.float32)
+    for c0 in (3, 7, 11):
+        slots[2:14, c0:c0 + 2] = 0.0             # 3 slots of 2x12 texels: 28 %
+    tile(26, (0.66, 0.36, 0.20), 0.10, slots)    # acacia trapdoor
     return atlas
 
 
@@ -292,15 +310,26 @@ PARTIAL_BOXES = {
     "door": [((0, 0, 0), (1, 1, 3 / 16))],                              # closed, against -z
     "door_open": [((0, 0, 0), (3 / 16, 1, 1))],                         # open, against -x
     "fence": [((6 / 16, 0, 6 / 16), (10 / 16, 1, 10 / 16))],
+    "oak_door_lower": [((0, 0, 0), (1, 1, 3 / 16))],                    # closed, against -z
+    "oak_door_upper": [((0, 0, 0), (1, 1, 3 / 16))],
+    "acacia_trapdoor": [((0, 13 / 16, 0), (1, 1, 1))],                  # closed, upper half of the block
 }
+# Partial blocks with cut-out openings: texture coordinates follow the position on the
+# face (as the block models do), so the holes of the two sides line up.
+HOLED = {"oak_door_upper", "acacia_trapdoor"}
 
 
 def leakhouse(lights=True):
     """Flat ground with small closed houses, light blocks in an inside corner (wall leak test).
-    Houses (interior 5x5, walls y 64..67, roof 68), x0 = 0, 12, 24, 36, 48, 60, 72:
-      0 stone, 1 planks, 2 glass walls, 3 planks with a closed door near the corner,
-      4 stairs wall row at y=64 (front wall), 5 slab row, 6 planks with an open door."""
-    w = World(sx=240, sy=32, sz=64, y0=50)
+    Houses (interior 5x5, walls y 64..67, roof 68), x0 = 32 * index:
+      0 stone, 1 planks, 2 glass walls, 3 planks with a closed door without openings,
+      4 stairs wall row at y=64 (front wall), 5 slab row, 6 planks with an open door,
+      7 planks with a closed oak door (windows in its upper half),
+      8 closed planks house over a dark cellar (y 60..62), a closed acacia trapdoor in the
+        floor between them.
+    Beside house 8, in the open (sun test): a closed oak door and a 3x3 roof of closed
+    acacia trapdoors."""
+    w = World(sx=336, sy=32, sz=64, y0=50)
     w.origin = np.array([-24, 50, -32])
     for x in range(w.origin[0], w.origin[0] + w.sx):
         for z in range(w.origin[2], w.origin[2] + w.sz):
@@ -308,7 +337,7 @@ def leakhouse(lights=True):
                 w.set(x, y, z, "stone")
             w.set(x, y, z, "dirt")
             w.set(x, 63, z, "grass_block")
-    mats = ["stone", "planks", "glass", "planks", "planks", "planks", "planks"]
+    mats = ["stone", "planks", "glass", "planks", "planks", "planks", "planks", "planks", "planks"]
     for hi, wall in enumerate(mats):
         x0, z0 = hi * 32, 0
         for x in range(x0, x0 + 7):
@@ -331,6 +360,14 @@ def leakhouse(lights=True):
                 w.set(x, 65, z0, "slab")
         if hi == 6:
             w.set(x0 + 3, 64, z0, "door_open"); w.set(x0 + 3, 65, z0, "door_open")
+        if hi == 7:
+            w.set(x0 + 3, 64, z0, "oak_door_lower"); w.set(x0 + 3, 65, z0, "oak_door_upper")
+        if hi == 8:
+            for x in range(x0 + 1, x0 + 6):
+                for z in range(z0 + 1, z0 + 6):
+                    for y in range(60, 63):
+                        w.set(x, y, z, "air")
+            w.set(x0 + 3, 63, z0 + 3, "acacia_trapdoor")
         # lights in the inside corner (x0+1, z0+1)
         if not lights:
             continue
@@ -338,6 +375,11 @@ def leakhouse(lights=True):
         w.set(x0 + 1, 65, z0 + 1, "sea_lantern")
         w.set(x0 + 2, 64, z0 + 1, "lantern")
         w.set(x0 + 1, 64, z0 + 2, "torch")
+    # Sun test in the open: a closed oak door (its windows) and a roof of trapdoors.
+    w.set(292, 64, -12, "oak_door_lower"); w.set(292, 65, -12, "oak_door_upper")
+    for x in range(286, 289):
+        for z in range(-13, -10):
+            w.set(x, 66, z, "acacia_trapdoor")
     return w
 
 
@@ -553,6 +595,12 @@ def build_mesh(w):
             for (lo, hi_) in PARTIAL_BOXES[name]:
                 for (n, corners, tan) in FACES:
                     uv = uvs_for(tile, [(0, 16), (0, 0), (16, 0), (16, 16)] if n[1] == 0 else [(0, 0), (0, 16), (16, 16), (16, 0)])
+                    if name in HOLED:
+                        pos = [[lo[a] + c[a] * (hi_[a] - lo[a]) for a in range(3)] for c in corners]
+                        if n[1] != 0:
+                            uv = uvs_for(tile, [(p[0] * 16, p[2] * 16) for p in pos])
+                        else:
+                            uv = uvs_for(tile, [((p[2] if n[0] != 0 else p[0]) * 16, (1 - p[1]) * 16) for p in pos])
                     for c, t in zip(corners, uv):
                         px = lo[0] + c[0] * (hi_[0] - lo[0])
                         py = lo[1] + c[1] * (hi_[1] - lo[1])

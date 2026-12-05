@@ -49,7 +49,7 @@ Material defaultMaterial(int id, vec3 albedo) {
     Material m = Material(0.12, 0.04, 0.0, 0.0, 0.3);
     if (id == MAT_LEAVES)                        { m.smoothness = 0.38; m.sss = 1.0;  m.porosity = 0.0; }
     else if (isPlant(id))                        { m.smoothness = 0.25; m.sss = id == MAT_PLANT_SOLID ? 0.35 : 0.85; m.porosity = 0.0; }
-    else if (id == MAT_METAL)                    { m.smoothness = 0.62; m.f0 = 1.0; m.porosity = 0.0; }
+    else if (isMetalMat(id))                     { m.smoothness = 0.62; m.f0 = 1.0; m.porosity = 0.0; }
     else if (id == MAT_POLISHED)                 { m.smoothness = 0.55; m.porosity = 0.05; }
     else if (id == MAT_GEM)                      { m.smoothness = 0.82; m.f0 = 0.1; m.porosity = 0.0; }
     else if (id == MAT_OBSIDIAN || id == MAT_CRYING_OBSIDIAN) { m.smoothness = 0.75; m.porosity = 0.0; }

@@ -119,7 +119,9 @@ vec4 previousBounce(vec3 hitPlayer, vec3 normal) {
 // Radiance coming back along a ray (sky, or light reflected by the block it hit).
 vec3 traceRadiance(vec3 originPlayer, vec3 dir, float skyAccess, float leafNoise) {
     vec3 origin = playerToVoxel(originPlayer);
-    VoxelHit h = traceVoxels(origin, dir, PT_STEPS, 1, leafNoise);
+    // Doors with openings: a share of the rays go through (sky and bounce light seen
+    // through their windows).
+    VoxelHit h = traceVoxels(origin, dir, PT_STEPS, 1, leafNoise, DOOR_RAY_PASS);
     if (!h.hit) {
 #ifdef WORLD_OVERWORLD
         vec3 sky = sampleSkyView(dir);
@@ -219,7 +221,14 @@ vec2 blockLightVisibility(vec3 vp, vec3 flatNormal, vec3 normal, uint seed) {
     ivec3 delta = abs(chosenCell - o);
     int steps = delta.x + delta.y + delta.z - 1;
     if (steps <= 0) return vec2(1.0, 1.0);
-    VoxelHit h = traceVoxels(origin, dir, min(steps, 48), 1, hash11(seed + 911u));
+#ifdef USE_DIR_FLOOD
+    // The floodfill already took its share of the light crossing a door with openings
+    // (BLOCKLIGHT_OCCLUSION): the shadow rays go through, or it would be counted twice.
+    const float doorPass = 1.0;
+#else
+    const float doorPass = DOOR_RAY_PASS;
+#endif
+    VoxelHit h = traceVoxels(origin, dir, min(steps, 48), 1, hash11(seed + 911u), doorPass);
     bool blocked = h.hit && h.cell != chosenCell;
     return vec2(blocked ? 0.0 : 1.0, 1.0);
 }

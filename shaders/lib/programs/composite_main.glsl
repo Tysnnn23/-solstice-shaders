@@ -96,7 +96,7 @@ vec4 rtReflection(vec3 originPlayer, vec3 r, float viewDist, float skyAccess, fl
     vec3 origin = playerToVoxel(originPlayer);
     ivec3 start = ivec3(floor(origin));
     if (!insideVoxelVolume(start)) return vec4(0.0);
-    VoxelHit h = traceVoxels(origin, r, RT_STEPS, 2, 0.0);
+    VoxelHit h = traceVoxels(origin, r, RT_STEPS, 2, 0.0, 0.0);
     if (!h.hit) return vec4(0.0);
     vec3 hitVoxel = origin + r * h.t;
     vec3 hitPlayer = voxelToPlayer(hitVoxel);

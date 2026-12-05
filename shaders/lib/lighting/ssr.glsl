@@ -10,7 +10,7 @@ float ssrCoverage(float roughness, bool metal, int id, float puddle) {
 #if SSR_MODE >= 3
     return linearStep(0.30, 0.12, roughness);
 #elif SSR_MODE == 2
-    bool shiny = metal || id == MAT_METAL || id == MAT_POLISHED || id == MAT_GEM || id == MAT_OBSIDIAN
+    bool shiny = metal || isMetalMat(id) || id == MAT_POLISHED || id == MAT_GEM || id == MAT_OBSIDIAN
               || id == MAT_ICE || puddle > 0.0;
     return shiny ? linearStep(0.22, 0.08, roughness) : 0.0;
 #else

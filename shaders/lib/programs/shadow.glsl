@@ -80,9 +80,16 @@ void voxelize(vec3 playerPos, int id) {
     bool fullCube = all(greaterThan(abs(offset), vec3(0.49)));
     // Partial blocks (slabs, stairs, open doors...: MAT_PARTIAL) reach the corners too,
     // but vanilla light goes through them: stored without the solid bit, so the floodfill
-    // passes; the ray tracers still stop on them, as on any other block.
-    bool partial = fullCube && id == MAT_PARTIAL;
-    bool solid = fullCube && !(id >= MAT_GRASS && id <= MAT_TINTED_GLASS) && id != MAT_PARTIAL;
+    // passes; the ray tracers still stop on them, as on any other block. Same for closed
+    // doors and trapdoors with openings when DOOR_LIGHT is on (the floodfill charges them
+    // more, see voxel.glsl); otherwise they are walls like any closed door.
+#ifdef DOOR_LIGHT
+    bool openings = id == MAT_OPENINGS || id == MAT_METAL_OPENINGS;
+#else
+    const bool openings = false;
+#endif
+    bool partial = fullCube && (id == MAT_PARTIAL || openings);
+    bool solid = fullCube && !(id >= MAT_GRASS && id <= MAT_TINTED_GLASS) && id != MAT_PARTIAL && !openings;
 #ifdef RT_BLOCKLIGHT
     if (emission > 0) registerLight(v, emission);
 #endif
@@ -94,7 +101,7 @@ void voxelize(vec3 playerPos, int id) {
     }
 #endif
 #ifdef VOXEL_COLORS
-    // Leaves and partial blocks: occluders for the ray tracers, invisible to the floodfill.
+    // Leaves and partial blocks: occluders for the ray tracers, not walls for the floodfill.
     if (!solid && emission == 0 && id != MAT_LEAVES && !partial) return;
     // Average color of the face: a coarse mip of its sprite, times the biome tint.
     vec4 avg = textureLod(gtexture, mc_midTexCoord, 4.0);
@@ -147,8 +154,10 @@ void voxelizeEntity(vec3 playerPos) {
     if (dot(playerPos.xz, playerPos.xz) < 0.8 && playerPos.y > -2.2 && playerPos.y < 0.6) return;
     ivec3 v = ivec3(floor(playerToVoxel(playerPos)));
     if (!insideVoxelVolume(v)) return;
-    // Never replace a wall: a vertex on a block boundary would open a hole in it.
-    if ((imageLoad(voxelMap, v).r & VOXEL_SOLID_BIT) != 0u) return;
+    // Never replace a wall: a vertex on a block boundary would open a hole in it. Nor a
+    // closed door with openings (DOOR_LIGHT): the light would cross it without loss.
+    uint old = imageLoad(voxelMap, v).r;
+    if ((old & VOXEL_SOLID_BIT) != 0u || voxelHasOpenings(old)) return;
     imageStore(voxelMap, v, uvec4(encodeVoxel(id, carriedLightLevel(id), false)));
 }
 #endif

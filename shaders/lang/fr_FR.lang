@@ -35,6 +35,10 @@ option.BLOCKLIGHT_OCCLUSION=Les murs arrêtent la lumière
 option.BLOCKLIGHT_OCCLUSION.comment=La lumière d'une lampe dans une maison ne sort plus par une porte, une fenêtre ou une dalle pour revenir éclairer les murs extérieurs. Elle sort toujours tout droit par les ouvertures. Nécessite les lumières colorées.
 option.BLOCKLIGHT_TURN_LOSS=Lumière autour des coins
 option.BLOCKLIGHT_TURN_LOSS.comment=Niveaux de lumière perdus quand la lumière des blocs fait demi-tour autour d'un coin. Plus = murs extérieurs et dos des objets plus sombres.
+option.DOOR_LIGHT=Lumière à travers les portes ajourées
+option.DOOR_LIGHT.comment=Les portes et trappes fermées qui ont des fenêtres ou des trous (chêne, acajou, acacia, cerisier, bambou, cuivre, fer...) laissent passer une partie de la lumière des blocs. Désactivé : toute porte fermée l'arrête. Nécessite les lumières colorées.
+option.DOOR_LIGHT_LOSS=Perte dans les ouvertures
+option.DOOR_LIGHT_LOSS.comment=Niveaux de lumière perdus par la lumière des blocs qui traverse les ouvertures d'une porte ou d'une trappe fermée. Plus = moins de lumière de l'autre côté.
 option.BLOCKLIGHT_FLICKER=Scintillement des flammes
 option.BLOCKLIGHT_FLICKER.comment=Torches, feu et bougies vacillent légèrement.
 option.HAND_LIGHT=Lumière tenue en main

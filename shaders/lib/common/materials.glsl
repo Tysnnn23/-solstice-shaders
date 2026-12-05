@@ -38,6 +38,8 @@
 #define MAT_PARTIAL        35  // non-full solid blocks (slabs, stairs, fences, open doors...): let floodfill light through (= VOXEL_PARTIAL_ID in lib/lighting/voxel.glsl)
 #define MAT_LAVA           36
 #define MAT_OBSIDIAN       37
+#define MAT_OPENINGS       38  // closed doors and trapdoors with see-through openings (windows, slots): DOOR_LIGHT lets part of the block light through (= VOXEL_OPENINGS_ID in lib/lighting/voxel.glsl)
+#define MAT_METAL_OPENINGS 39  // same, iron: metal look of MAT_METAL
 
 // Light emitters (40-79). Must stay in sync with lib/lighting/emitters.glsl.
 #define MAT_EMITTER_FIRST  40
@@ -90,5 +92,6 @@ bool isPlant(int id)     { return id >= MAT_GRASS && id <= MAT_PLANT_SOLID; }
 bool isWaving(int id)    { return id >= MAT_GRASS && id <= MAT_LILYPAD; }
 bool isEmitter(int id)   { return id >= MAT_EMITTER_FIRST && id <= MAT_EMITTER_LAST; }
 bool isTranslucentMat(int id) { return id >= MAT_WATER && id <= MAT_TINTED_GLASS; }
+bool isMetalMat(int id)  { return id == MAT_METAL || id == MAT_METAL_OPENINGS; }
 
 #endif
