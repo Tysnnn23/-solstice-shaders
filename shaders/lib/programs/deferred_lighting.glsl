@@ -71,6 +71,8 @@ void main() {
 #include "/lib/lighting/ssr.glsl"
 #include "/lib/clouds/clouds.glsl"
 #include "/lib/lighting/path_traced.glsl"
+// Screen-space GI (SSGI): defines USE_SSGI.
+#include "/lib/lighting/ssgi.glsl"
 #if defined USE_INDOOR_SKY && defined USE_INDOOR_ROOF
 // 1 under a roof: a block that stops light (leaves excepted) less than 10 blocks straight
 // above the point, 0 under the open sky or foliage only. Blended over the four nearest
@@ -396,12 +398,30 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao, float
 #endif
     // Under a roof the canopy estimate and the indoor falloff see the same occluder.
     ambient *= min(canopyShade, indoorSky);
+#ifdef USE_SSGI
+    // --- SSGI (lib/lighting/ssgi.glsl): the light of the surfaces in view. ---
+    // The surfaces it found beyond the reach of the AO hide sky (unless the sky term
+    // already assumes less sky than what is left), and in their directions their own
+    // light replaces the room light and the sun bounce (ssgiOpen = share left to them).
+    vec4 ssgi = vec4(0.0), ssgiSun = vec4(0.0);
+    float ssgiOpen = 1.0;
+    if (g.id != MAT_HAND && !lodSurface) {
+        ssgi = sampleSsgi(gl_FragCoord.xy, -playerToView(playerPos).z, g.flatNormal, ssgiSun);
+        float open = max(ao - ssgi.a, 0.0);
+        float assumedSky = skylightFalloff(g.lightmap.y) * min(canopyShade, indoorSky) * ao;
+        ambient *= min(1.0, open / max(assumedSky, 1e-4));
+        ssgiOpen = open / max(ao, 1e-4);
+    }
+#endif
 #ifdef USE_ROOM_LIGHT
     // The room lights itself: its average first light, sent around by the rest of the room.
     vec3 roomLight = roomFirst * roomInterreflection(roomSeenAlbedo(roomAlbedo, g.albedo), roomAlbedo) * roomWeight;
     // Never below the flat share of indoorSkyFalloff: indoors is never darker than without it.
     float flatShare = indoorSkyFalloff(g.lightmap.y) - indoorSkyDirect(g.lightmap.y);
     roomLight = roomLightAtLeast(roomLight, skyLight * (skylightFalloff(g.lightmap.y) * flatShare));
+  #ifdef USE_SSGI
+    roomLight *= ssgiOpen;
+  #endif
     ambient += roomLight * indoor * aoColor;
 #endif
     // Block light: vanilla intensity, floodfill color and direction, flame flicker,
@@ -422,6 +442,21 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao, float
   #endif
         float fineAo = mix(1.0, g.ao, vanillaAoWeight * 0.5) * pow(ssao, AO_STRENGTH * 0.5);
         ambient = mix(ambient, pt.rgb * multiBounceAo(fineAo, g.albedo), pt.a);
+    }
+#elif defined USE_SSGI
+    if (g.id != MAT_HAND && !lodSurface) {
+  #ifdef USE_SUN_BOUNCE
+        // The sun bounce keeps the first bounce of the sunlight (the SSGI leaves it out);
+        // its later bounces only for the directions the SSGI found nothing in.
+        float fineAo = mix(1.0, g.ao, vanillaAoWeight * 0.5) * pow(ssao, AO_STRENGTH * 0.5);
+        float laterBounces = SUN_BOUNCE_MULTI;
+    #ifdef USE_ROOM_LIGHT
+        laterBounces = mix(SUN_BOUNCE_MULTI, 1.0, indoor * roomWeight);
+    #endif
+        laterBounces = 1.0 + (laterBounces - 1.0) * ssgiOpen;
+        ambient += ssgiSun.rgb * (ssgiSun.a * laterBounces) * multiBounceAo(fineAo, g.albedo);
+  #endif
+        ambient += ssgi.rgb * SSGI_STRENGTH;
     }
 #elif defined USE_SUN_BOUNCE
     // Sunlight sent back by sunlit surfaces under cover (window patches, cave mouths),

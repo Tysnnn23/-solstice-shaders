@@ -19,6 +19,9 @@
 // lib/lighting/sun_bounce.glsl): colortex10 then holds that bounce light only, added to
 // the sky ambient by deferred lighting instead of replacing it.
 //
+// Screen-space GI (SSGI, lib/lighting/ssgi.glsl), without path tracing: gathered here too,
+// into colortex13, with the same history (frame count in colortex10.a) and filter.
+//
 // Outputs (bottom-left quarter, persistent):
 //   colortex10 rgb = indirect irradiance (divided by pi, like skyIrradiance), a = frames accumulated
 //   colortex11 r = linear depth, gb = flat normal (octahedral), a = weight of the path-traced
@@ -80,6 +83,16 @@ uniform sampler2D colortex10;
 uniform sampler2D colortex11;
 uniform sampler2D depthtex0;
 
+#define SSGI_GATHER
+#ifdef GI_SUN_BOUNCE
+#define SSGI_SUN_SPLIT
+#endif
+#include "/lib/lighting/ssgi.glsl"
+#if defined USE_SSGI && !defined GI_PATH_TRACED
+#define GI_SSGI
+uniform sampler2D colortex13;
+#endif
+
 #if defined RT_BLOCKLIGHT && defined USE_FLOOD && defined GI_PATH_TRACED
 #define USE_RT_BLOCKLIGHT
 uniform sampler2D colortex12;
@@ -88,13 +101,18 @@ uniform usampler3D lightBinSampler;
 layout(location = 0) out vec4 outGi;
 layout(location = 1) out vec4 outData;
 layout(location = 2) out vec4 outBlockShadow;
+#elif defined GI_SSGI
+/* RENDERTARGETS: 10,11,13 */
+layout(location = 0) out vec4 outGi;
+layout(location = 1) out vec4 outData;
+layout(location = 2) out vec4 outSsgi;
 #else
 /* RENDERTARGETS: 10,11 */
 layout(location = 0) out vec4 outGi;
 layout(location = 1) out vec4 outData;
 #endif
 
-#if defined GI_PATH_TRACED || defined GI_SUN_BOUNCE
+#if defined GI_PATH_TRACED || defined GI_SUN_BOUNCE || defined GI_SSGI
 const float PT_HISTORY = 24.0;
 #endif
 
@@ -262,11 +280,14 @@ void main() {
 #ifdef USE_RT_BLOCKLIGHT
     outBlockShadow = vec4(0.0);
 #endif
+#ifdef GI_SSGI
+    outSsgi = vec4(0.0);
+#endif
     if (px.x >= fullSize.x || px.y >= fullSize.y) return;
     float depth = texelFetch(depthtex0, px, 0).r;
     if (depth >= 1.0 || isHand(depth)) return;
 
-#if defined GI_PATH_TRACED || defined GI_SUN_BOUNCE
+#if defined GI_PATH_TRACED || defined GI_SUN_BOUNCE || defined GI_SSGI
     GBuffer g = decodeGBuffer(texelFetch(colortex1, px, 0), texelFetch(colortex2, px, 0));
     if (g.id == 0 || g.id == MAT_HAND) return;
     vec2 uv = (vec2(px) + 0.5) / viewSize;
@@ -287,16 +308,27 @@ void main() {
     // Sky the surface can see at all (0 deep underground): rays that leave the volume
     // horizontally in a cave must not bring the daylight sky back.
     float skyAccess = smoothstep(0.0, 0.55, g.lightmap.y);
-#else
+#elif defined GI_SUN_BOUNCE
     // Sun bounce: as far as the shadow map reaches (faded over its last eighth).
     float weight = 1.0 - smoothstep(0.75, 0.875, dist / shadowDistance);
+  #ifdef GI_SSGI
+    // The SSGI goes on beyond the shadow map (no sun bounce there: weight 0).
+    if (weight <= 0.0 && ssgiFade(dist) <= 0.0) return;
+  #else
     if (weight <= 0.0) return;
+  #endif
     outData.a = weight;
+#else
+    // SSGI alone: colortex10 only keeps the frame count.
+    if (ssgiFade(dist) <= 0.0) return;
 #endif
 
     // --- history: bilinear reprojection, each tap checked on its own ---
     vec4 hist = vec4(0.0);  // rgb = irradiance, a = frames it holds
     bool haveHist = false;
+#ifdef GI_SSGI
+    vec4 ssgiHist = vec4(0.0);
+#endif
 #ifdef USE_RT_BLOCKLIGHT
     vec2 blockHist = vec2(0.0);
 #endif
@@ -325,6 +357,9 @@ void main() {
 #ifdef USE_RT_BLOCKLIGHT
             blockHist += texelFetch(colortex12, p, 0).rg * w;
 #endif
+#ifdef GI_SSGI
+            ssgiHist += texelFetch(colortex13, p, 0) * w;
+#endif
         }
         if (wSum > 0.05) {
             hist = histSum / wSum;
@@ -333,6 +368,9 @@ void main() {
             haveHist = true;
 #ifdef USE_RT_BLOCKLIGHT
             blockHist /= wSum;
+#endif
+#ifdef GI_SSGI
+            ssgiHist /= wSum;
 #endif
         }
 #ifdef PT_MOTION_FILTER
@@ -344,6 +382,9 @@ void main() {
             // frames.
 #ifdef USE_RT_BLOCKLIGHT
             blockHist = vec2(0.0);
+#endif
+#ifdef GI_SSGI
+            ssgiHist = vec4(0.0);
 #endif
             ivec2 maxPx = ivec2(halfSize) - 1;
             ivec2 center = clamp(base, ivec2(0), maxPx);
@@ -373,6 +414,9 @@ void main() {
 #ifdef USE_RT_BLOCKLIGHT
                 blockHist += texelFetch(colortex12, p, 0).rg * w;
 #endif
+#ifdef GI_SSGI
+                ssgiHist += texelFetch(colortex13, p, 0) * w;
+#endif
             }
             if (wSum > 0.0) {
                 hist = histSum / wSum;
@@ -380,6 +424,9 @@ void main() {
                 haveHist = true;
 #ifdef USE_RT_BLOCKLIGHT
                 blockHist /= wSum;
+#endif
+#ifdef GI_SSGI
+                ssgiHist /= wSum;
 #endif
             }
         }
@@ -389,14 +436,18 @@ void main() {
 
     vec3 radiance = vec3(0.0);
 #ifdef GI_SUN_BOUNCE
+  #ifdef GI_SSGI
+    if (maxOf(lightColor) > 1e-5 && weight > 0.0) {
+  #else
     if (maxOf(lightColor) > 1e-5) {
+  #endif
         float dither = ignTemporal(gl_FragCoord.xy, frameCounter);
         float dither2 = fract(ign(gl_FragCoord.xy + vec2(47.0, 13.0)) + r1(frameCounter & 1023));
         radiance = sunBounce(playerPos, g.flatNormal, lightDir, dither, dither2) * lightColor;
         // The clouds shade the whole neighbourhood alike.
         radiance *= cloudShadow(playerPos + cameraPosition, lightDir);
     }
-#else
+#elif defined GI_PATH_TRACED
     // Pitch-dark places (no sky, no block light around): nothing to gather, skip the rays.
     float localLight = skyAccess + maxOf(sampleFlood(vp + g.flatNormal * 2.0).rgb) * 4.0 + g.lightmap.x;
     if (localLight > 0.01) {
@@ -418,6 +469,24 @@ void main() {
             radiance += traceRadiance(origin, dir, skyAccess, hash12(uvec2(lowPx) + uvec2(frameCounter * 7919 + k * 131, 0)));
         }
         radiance /= float(rays);
+    }
+#endif
+
+#ifdef GI_SSGI
+    // Light sent by the surfaces in view (lib/lighting/ssgi.glsl), faded with the distance.
+    vec4 ssgi = vec4(0.0);
+    float ssgiWeight = ssgiFade(dist);
+    if (ssgiWeight > 0.0) {
+        vec2 noise = vec2(ignTemporal(gl_FragCoord.xy + vec2(17.0, 5.0), frameCounter),
+                          fract(ign(gl_FragCoord.xy + vec2(53.0, 29.0)) + r1(frameCounter & 63)));
+        // Brightest plausible diffuse light (white surface in full sun, sky and lamp
+        // light): the history also holds sun glints, which must not turn into fireflies.
+        float maxLum = 1.5 * (luminance(lightColor) + 2.0 * luminance(skyConstant(SKYC_SH0)) + 2.0 * BLOCKLIGHT_INTENSITY) + 0.01;
+        vec3 sunLight = vec3(0.0);
+  #ifdef SSGI_SUN_SPLIT
+        sunLight = lightColor * cloudShadow(playerPos + cameraPosition, lightDir);
+  #endif
+        ssgi = ssgiGather(viewPos, mat3(gbufferModelView) * g.flatNormal, px, noise, maxLum, sunLight, lightDir) * ssgiWeight;
     }
 #endif
 
@@ -452,6 +521,11 @@ void main() {
     }
 #ifdef USE_RT_BLOCKLIGHT
     outBlockShadow = vec4(saturate(blockVis), 0.0, 1.0);
+#endif
+#ifdef GI_SSGI
+    if (haveHist) ssgi = mix(ssgiHist, ssgi, 1.0 / min(count, SSGI_HISTORY));
+    if (any(isnan(ssgi)) || any(isinf(ssgi))) ssgi = vec4(0.0);
+    outSsgi = clamp(ssgi, vec4(0.0), vec4(vec3(1e3), 1.0));
 #endif
     if (any(isnan(gi)) || any(isinf(gi))) { gi = vec3(0.0); count = 0.0; }
     outGi = vec4(min(gi, vec3(1e3)), count);

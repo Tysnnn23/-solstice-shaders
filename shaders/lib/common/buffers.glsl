@@ -47,6 +47,10 @@
                                                volume, or beyond the shadow map for the sun bounce).
  colortex12 RG16F           half   yes         Ray-traced block light (RT_BLOCKLIGHT): r = visible share accumulated,
                                                g = share of frames with a light in reach.
+ colortex13 RGBA16F         half   yes         Screen-space GI (deferred1, SSGI): rgb = accumulated indirect irradiance
+                                               (divided by pi), a = accumulated share of the hemisphere taken by
+                                               surfaces beyond the reach of the AO. Frame count in colortex10.a,
+                                               depth and normal in colortex11 (same history).
 
  Shadow buffers (shadow pass, shadowMapResolution, see lib/programs/shadow.glsl):
  shadowcolor0 RGBA8  (default) rgb = transmittance of the closest translucent caster,
@@ -74,6 +78,7 @@ const int colortex9Format = RGBA16F;
 const int colortex10Format = RGBA16F;
 const int colortex11Format = RGBA16F;
 const int colortex12Format = RG16F;
+const int colortex13Format = RGBA16F;
 
 const bool colortex0Clear = false;
 const bool colortex1Clear = true;
@@ -92,6 +97,7 @@ const vec4 colortex9ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 const bool colortex10Clear = false;
 const bool colortex11Clear = false;
 const bool colortex12Clear = false;
+const bool colortex13Clear = false;
 */
 
 // Sky LUT layout inside colortex4 (texels).
