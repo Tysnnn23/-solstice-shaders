@@ -443,6 +443,40 @@ TIMES = [("aube", "Aube", 23300), ("lever", "Lever", 0), ("matin", "Matin", 1500
 WEATHER = [("clair", "Beau temps", "clear"), ("pluie", "Pluie", "rain"), ("orage", "Orage", "thunder")]
 
 
+# --- South-east: daylit room and reflection gallery (1.11.0) -----------------
+def build_rooms(f):
+    # Daylit living room: windows in the east and west walls, closed door, no lamp.
+    # Morning sun comes through the east windows, evening sun through the west ones:
+    # everything else in the room is bounce light and sky through the glass.
+    x1, x2, z1, z2, roof = 4, 16, 66, 76, B + 5
+    f.fill(x1, GROUND, z1, x2, roof, z2, "white_concrete", "hollow")
+    f.fill(x1 + 1, GROUND, z1 + 1, x2 - 1, GROUND, z2 - 1, "oak_planks")
+    f.fill(x1, roof, z1, x2, roof, z2, "spruce_planks")
+    f.fill(x2, B + 1, 69, x2, B + 2, 73, "glass")
+    f.fill(x1, B + 1, 69, x1, B + 2, 70, "glass_pane[north=true,south=true]")
+    f.fill(x1, B + 1, 72, x1, B + 2, 73, "glass_pane[north=true,south=true]")
+    f.door(10, B, z2, "spruce_door", "north")
+    f.fill(6, B, 67, 7, B, 68, "red_wool")
+    f.setb(13, B, 67, "bookshelf")
+    f.setb(13, B + 1, 67, "bookshelf")
+    station("salon_matin", "Salon (matin)", "Soleil du matin par les vitres est : tache de soleil, rebond, rayons dans la poussière. Mettre le matin.",
+            (14.5, B, 74.5), (5, B, 69))
+    station("salon_soir", "Salon (soir)", "Soleil du soir par les vitres ouest : la pièce doit rester chaude et lisible. Mettre le soir.",
+            (6.5, B, 74.5), (16, B, 69))
+
+    # Reflection gallery: polished floor, metal blocks against the east wall, a wide
+    # window in the west wall. The floor must not mirror a blue sky under the roof.
+    x1, x2, z1, z2, roof = 24, 38, 66, 76, B + 5
+    f.fill(x1, GROUND, z1, x2, roof, z2, "stone_bricks", "hollow")
+    f.fill(x1 + 1, GROUND, z1 + 1, x2 - 1, GROUND, z2 - 1, "polished_andesite")
+    f.fill(x1, B + 1, 68, x1, B + 3, 74, "glass")
+    for i, m in enumerate(("iron_block", "gold_block", "copper_block", "netherite_block", "diamond_block")):
+        f.fill(x2 - 1, B, 67 + 2 * i, x2 - 1, B + 1, 67 + 2 * i, m)
+    f.setb(31, B, 71, "polished_diorite")
+    station("galerie", "Galerie des reflets", "Sol poli et métaux sous un toit : reflets sombres et réalistes, pas de ciel bleu au sol. Midi puis soir.",
+            (26.5, B + 1, 71.5), (37, B, 71))
+
+
 def generate():
     rng = random.Random(26_2)
     files = {}
@@ -453,7 +487,8 @@ def generate():
 
     stages = [("terrain", build_terrain), ("est", build_east), ("ouest", build_west),
               ("lacs", build_lakes), ("labo", lambda f: build_lab(f, rng)),
-              ("foret", lambda f: build_forest(f, rng)), ("grotte", lambda f: build_cave(f, rng))]
+              ("foret", lambda f: build_forest(f, rng)), ("grotte", lambda f: build_cave(f, rng)),
+              ("pieces", build_rooms)]
 
     start = fn("construire")
     start.c(f"tellraw @a {json.dumps({'text': 'Solstice : construction du monde de test (environ 20 s)...', 'color': 'gold'}, ensure_ascii=False)}")
