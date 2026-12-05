@@ -46,8 +46,11 @@
  colortex11 RGBA16F         half   yes         Path tracing / sun bounce data: r = linear depth, gb = flat normal
                                                (octahedral), a = weight of the result (0 outside the voxel
                                                volume, or beyond the shadow map for the sun bounce).
- colortex12 RG16F           half   yes         Ray-traced block light (RT_BLOCKLIGHT): r = visible share accumulated,
+ colortex12 RGBA16F         half   yes         Ray-traced block light (RT_BLOCKLIGHT): r = visible share accumulated,
                                                g = share of frames with a light in reach.
+                                               Light variant (BLOCKLIGHT_SHADOWS, without path tracing): rgb = light
+                                               let through (tinted by glass) x share of frames with a light in reach,
+                                               a = that share (lib/lighting/block_shadows.glsl).
  colortex13 RGBA32F         1/8    no          Local exposure (LOCAL_EXPOSURE, lib/post/local_exposure.glsl),
                                                own size: size.buffer.colortex13 = 0.125 0.125. composite10
                                                (8x8 pixels per texel): r = mean EV, g = mean EV^2,
@@ -90,7 +93,7 @@ const int colortex8Format = R11F_G11F_B10F;
 const int colortex9Format = RGBA16F;
 const int colortex10Format = RGBA16F;
 const int colortex11Format = RGBA16F;
-const int colortex12Format = RG16F;
+const int colortex12Format = RGBA16F;
 const int colortex13Format = RGBA32F;
 
 const bool colortex0Clear = false;

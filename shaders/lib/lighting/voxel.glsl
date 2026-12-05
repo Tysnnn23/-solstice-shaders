@@ -17,6 +17,8 @@
 #ifndef SOLSTICE_VOXEL
 #define SOLSTICE_VOXEL
 
+#include "/lib/common/materials.glsl"
+
 #if COLORED_LIGHTS_RANGE == 1
 #define VOXEL_SIZE ivec3(192, 96, 192)
 // Iris directive: with "shadow.culling = reversed" every chunk closer than this is
@@ -92,6 +94,23 @@ ivec3 voxelFaceSlot(ivec3 v, vec3 normal) {
 #define LIGHT_BIN_STRIDE 32
 #define LIGHT_BIN_CAP 31
 #define LIGHT_CELLS (VOXEL_SIZE / LIGHT_CELL)
+
+// Light variant of the block light shadows (BLOCKLIGHT_SHADOWS, lib/lighting/block_shadows.glsl):
+// runs when the path-traced one (RT_BLOCKLIGHT with PATH_TRACING) does not. It reads the
+// same light bins, and the shadow pass also stores glass and ice in `voxelMap` (not solid,
+// id kept, the light they let through in place of the average color) so its rays take
+// their tint.
+#if defined BLOCKLIGHT_SHADOWS && !(defined RT_BLOCKLIGHT && defined PATH_TRACING)
+#define BLOCK_SHADOWS_LITE
+#endif
+#if defined RT_BLOCKLIGHT || defined BLOCK_SHADOWS_LITE
+#define LIGHT_BINS
+#endif
+
+// Glass and ice stored for BLOCK_SHADOWS_LITE (water, slime, honey and portals are not).
+bool voxelIsGlass(int id) {
+    return (id >= MAT_ICE && id <= MAT_STAINED_GLASS) || id == MAT_TINTED_GLASS;
+}
 
 uint packLight(ivec3 v, int level) {
     return uint(v.x) | (uint(v.y) << 8u) | (uint(v.z) << 15u) | (uint(clamp(level, 0, 15)) << 23u);

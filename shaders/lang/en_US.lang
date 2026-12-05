@@ -193,6 +193,10 @@ option.GLASS_REFRACTION.comment=What is seen through ice is bent by its uneven s
 option.WATER_CAUSTICS=Caustics
 option.WATER_CAUSTICS.comment=Moving light patterns on the bottom, focused by the waves.
 option.CAUSTICS_STRENGTH=Caustics strength
+option.WATER_REFLECTED_CAUSTICS=Dancing reflections
+option.WATER_REFLECTED_CAUSTICS.comment=Sunlight mirrored by the water ripples on the walls, under bridges and piers and on boat hulls next to it, as beside a pool. Strongest with a low sun, faint under rain. Only near real water, in the sun. Needs colored lights.
+option.REFLECTED_CAUSTICS_STRENGTH=Dancing reflections strength
+option.REFLECTED_CAUSTICS_STRENGTH.comment=Brightness of the sunlight mirrored by the water. 1.0 = physical (water reflects 2 % of the light from above, up to 40 % at grazing angles).
 option.SSR_MODE=Screen-space reflections
 option.SSR_MODE.comment=Reflections of the world (not only the sky). Off = sky only.
 value.SSR_MODE.0=Off (sky only)
@@ -378,6 +382,10 @@ option.PT_MOTION_FILTER=Stability in motion
 option.PT_MOTION_FILTER.comment=Path tracing: areas that have just come into view (moving camera, screen edge, something stepping aside) start from the light of the surfaces next to them and get more rays and a wider filter, instead of crackling for a few frames.
 option.RT_BLOCKLIGHT=Ray-traced block light
 option.RT_BLOCKLIGHT.comment=Torches, lanterns and lamps cast real shadows: every surface casts rays towards the lights around it and darkens where a block stands in the way. Needs path tracing.
+option.BLOCKLIGHT_SHADOWS=Lamp shadows
+option.BLOCKLIGHT_SHADOWS.comment=Torches, lanterns and lamps cast soft shadows (pillars, furniture, walls in front of them), sharp at the foot of an object and softer further away; stained glass tints them. One ray per pixel towards one of the lights around, averaged over a few frames: much lighter than the ray-traced block light, which replaces it while path tracing is on. Needs colored lights.
+option.BLOCKLIGHT_SHADOW_STRENGTH=Lamp shadow darkness
+option.BLOCKLIGHT_SHADOW_STRENGTH.comment=Share of the light a lamp shadow takes away. The rest stands for the light bounced by the room. Also applies to places lit only around a corner.
 option.RT_REFLECTIONS=Ray-traced reflections
 option.RT_REFLECTIONS.comment=Water and shiny blocks also reflect what is off screen or hidden (behind you, under the camera), with the real block textures, lit by the sun, the sky and the block lights. Needs colored lights.
 option.RT_STEPS=Reflection reach
