@@ -11,12 +11,15 @@
 //  - the rod share grows smoothly as the light falls (mesopic blend): bright points of a
 //    night scene (lamps, lit windows, the moon itself) keep their colour in cone vision,
 //    as in Kirk & O'Brien, "Perceptually based tone mapping for low-light conditions"
-//    (SIGGRAPH 2011) where the rod signal only intrudes on the dim parts.
+//    (SIGGRAPH 2011) where the rod signal only intrudes on the dim parts;
+//  - a moonlit landscape is mesopic, not fully scotopic: the rod share of the colour is
+//    capped (NV_ROD_MAX) so the hues stay faintly visible.
 // The display side: a night picture is low-key. Once the eye adaptation has put the
 // moonlit ground in the middle of the tone curve (where it keeps its contrast), what is
 // darker than the moonlit ground is pushed further down (more contrast below a pivot, in
 // log space): the moon shadows and the dark sky go deep, the moonlit ground stays
-// readable, the lamps stay lamps.
+// readable, the lamps stay lamps. The deep parts then lean to navy blue (split toning, as
+// in "day for night" film grading) so the night reads blue rather than grey.
 // Requires: settings, color (luminance).
 #ifndef SOLSTICE_NIGHT_VISION
 #define SOLSTICE_NIGHT_VISION
@@ -31,6 +34,17 @@ const float NV_MESOPIC_HALF = 0.0018;
 const vec3 NV_ROD_TINT = vec3(0.735, 0.991, 1.869);
 // Display value of the moonlit ground: the darker parts get the extra contrast.
 const float NV_TONE_PIVOT = 0.15;
+// Largest share of the rod signal in the colour. The full moon is mesopic, not scotopic:
+// the cones still see part of the hues (desaturated green grass, sand still a little warm).
+// With the cone desaturation below, about a third of the chroma remains at full-moon levels.
+const float NV_ROD_MAX = 0.45;
+const float NV_CONE_DESAT = 0.3;
+// Night grade of the display (split toning): the shadows of a night picture lean to a deep
+// navy blue, the moonlit faces keep their hue, the lamps are untouched. Per channel gain
+// at full strength (luminance 0.84: the shadows also deepen).
+const vec3 NV_SHADOW_TINT = vec3(0.62, 0.84, 1.5);
+// Display luminance above which the split toning stops.
+const float NV_SHADOW_KNEE = 0.3;
 
 // Classic Purkinje shift of NIGHT_STYLE 0 (same code as final.glsl), blended with the new
 // one at dusk and dawn and when the eye leaves the open sky.
@@ -68,22 +82,34 @@ vec4 nightVisionColor(vec3 color) {
     float rods = rodShare(lum);
     // Strength of the shift (PURKINJE, default 0.6 = 1).
     float k = PURKINJE / 0.6;
-    // The cones lose their colour first...
-    vec3 cone = mix(vec3(lum), color, 1.0 - 0.5 * rods * min(k, 1.0));
-    // ...and the rods see a blue-grey world, with their own brightness.
+    // The cones lose part of their colour...
+    vec3 cone = mix(vec3(lum), color, 1.0 - NV_CONE_DESAT * rods * min(k, 2.0));
+    // ...and the rods add a blue-grey world, with their own brightness.
     vec3 rod = scotopicLuminance(color) * NV_ROD_TINT;
-    float w = rods * min(0.84 * k, 1.0);
+    float w = rods * min(NV_ROD_MAX * k, 1.0);
     return vec4(mix(cone, rod, w), rods);
 }
 
-// Display side (after the tone curve, display-encoded colour in [0, 1]): more contrast
-// below the pivot, none above it (soft knee), on the luminance only so the hue and the
-// saturation stay. Monotonic. `rods` is the rod share of the pixel.
+// Display side (after the tone curve, display-encoded colour in [0, 1]). `rods` is the
+// rod share of the pixel, `amount` the share of the night vision model.
+//  - Contrast: more of it below the pivot, none above it (soft knee), on the luminance
+//    only. Monotonic: the moon shadows go deep, the moonlit faces stay.
+//  - Colour (NIGHT_TINT): the dark parts lean to navy blue (split toning, strongest in the
+//    deepest shadows and the night sky), and the dim colours regain a little saturation so
+//    the night reads blue rather than grey. Lamps and windows (cone vision, rods = 0) are
+//    left as they are.
 vec3 nightDisplayTone(vec3 display, float rods, float amount) {
     float l = max(luminance(display), 1e-6);
     float a = log2(l / NV_TONE_PIVOT);
     float below = -log2(1.0 + exp2(-a));     // ~a under the pivot, ~0 above it
-    return display * exp2(0.3 * NIGHT_CONTRAST * rods * amount * below);
+    display *= exp2(0.45 * NIGHT_CONTRAST * rods * amount * below);
+
+    float k = rods * amount * NIGHT_TINT;
+    float shade = 1.0 - saturate(luminance(display) / NV_SHADOW_KNEE);
+    display *= pow(NV_SHADOW_TINT, vec3(k * shade * shade));
+    float l2 = luminance(display);
+    display = max(l2 + (display - l2) * (1.0 + 0.3 * k), 0.0);
+    return display;
 }
 
 #endif
