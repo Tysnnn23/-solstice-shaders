@@ -4,7 +4,43 @@ Builds a small Minecraft-like world (terrain, lake, oak forest, a closed stone r
 lit by torches/lanterns), computes vanilla-style sky/block light with a flood fill,
 and produces an interleaved vertex array laid out like Iris terrain vertices.
 """
+from pathlib import Path
+
 import numpy as np
+
+_BLOCK_PROPERTIES = Path(__file__).resolve().parents[2] / "shaders" / "block.properties"
+# Vanilla block tags used by block.properties, reduced to the blocks the bench builds.
+_BLOCK_TAGS = {"slabs": {"oak_slab"}, "stairs": {"oak_stairs"}, "doors": {"oak_door"},
+               "trapdoors": {"oak_trapdoor"}, "fences": {"oak_fence"}}
+
+
+def _block_id(name, **state):
+    """Id Iris gives to a block state from shaders/block.properties: plain names first,
+    then tags (%name), each in file order; the first entry whose name matches and whose
+    state filters all hold wins. 0 when unlisted, as in the game."""
+    text = _BLOCK_PROPERTIES.read_text().replace("\\\n", " ")
+    entries = []
+    for line in text.splitlines():
+        line = line.strip()
+        if not line.startswith("block.") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        entries += [(int(key.strip()[len("block."):]), e) for e in value.split()]
+    for tags in (False, True):
+        for block_id, entry in entries:
+            if entry.startswith("%") != tags:
+                continue
+            parts = entry.lstrip("%").split(":")
+            if parts[0] == "minecraft":
+                parts = parts[1:]
+            names = _BLOCK_TAGS.get(parts[0], set()) if tags else {parts[0]}
+            if name not in names:
+                continue
+            filters = dict(p.split("=", 1) for p in parts[1:] if "=" in p)
+            if all(state.get(k) == v for k, v in filters.items()):
+                return block_id
+    return 0
+
 
 # Block types: name -> (atlas tile (top, side, bottom), mc_Entity id, kind)
 # kind: solid | cutout | translucent | emitter_partial
@@ -35,6 +71,13 @@ BLOCKS = [
     ("amethyst_cluster", (23, 23, 23), 51, "emitter_partial"),
     ("nether_portal", (24, 24, 24), 26, "translucent"),
     ("end_portal", (22, 22, 22), 65, "solid_emitter"),
+    # Partial blocks: their id is looked up in shaders/block.properties (0 when unlisted,
+    # as in the game), so the bench follows the pack's own block list.
+    ("slab", (14, 14, 14), _block_id("oak_slab", type="bottom"), "partial"),
+    ("stairs", (14, 14, 14), _block_id("oak_stairs", half="bottom", facing="north"), "partial"),
+    ("door", (14, 14, 14), _block_id("oak_door", open="false", half="lower"), "partial"),
+    ("fence", (14, 14, 14), _block_id("oak_fence"), "partial"),
+    ("door_open", (14, 14, 14), _block_id("oak_door", open="true", half="lower"), "partial"),
 ]
 IDX = {b[0]: i for i, b in enumerate(BLOCKS)}
 LIGHT_EMIT = {"torch": 14, "lantern": 15, "soul_lantern": 10, "glowstone": 15, "sea_lantern": 15, "lava": 15,
@@ -241,6 +284,62 @@ def overworld():
     return w
 
 
+# boxes (lo, hi) of partial blocks, block-local
+PARTIAL_BOXES = {
+    "slab": [((0, 0, 0), (1, 0.5, 1))],
+    "stairs": [((0, 0, 0), (1, 0.5, 1)), ((0, 0.5, 0), (1, 1, 0.5))],   # back half towards -z
+    "door": [((0, 0, 0), (1, 1, 3 / 16))],                              # closed, against -z
+    "door_open": [((0, 0, 0), (3 / 16, 1, 1))],                         # open, against -x
+    "fence": [((6 / 16, 0, 6 / 16), (10 / 16, 1, 10 / 16))],
+}
+
+
+def leakhouse(lights=True):
+    """Flat ground with small closed houses, light blocks in an inside corner (wall leak test).
+    Houses (interior 5x5, walls y 64..67, roof 68), x0 = 0, 12, 24, 36, 48, 60, 72:
+      0 stone, 1 planks, 2 glass walls, 3 planks with a closed door near the corner,
+      4 stairs wall row at y=64 (front wall), 5 slab row, 6 planks with an open door."""
+    w = World(sx=240, sy=32, sz=64, y0=50)
+    w.origin = np.array([-24, 50, -32])
+    for x in range(w.origin[0], w.origin[0] + w.sx):
+        for z in range(w.origin[2], w.origin[2] + w.sz):
+            for y in range(50, 63):
+                w.set(x, y, z, "stone")
+            w.set(x, y, z, "dirt")
+            w.set(x, 63, z, "grass_block")
+    mats = ["stone", "planks", "glass", "planks", "planks", "planks", "planks"]
+    for hi, wall in enumerate(mats):
+        x0, z0 = hi * 32, 0
+        for x in range(x0, x0 + 7):
+            for z in range(z0, z0 + 7):
+                for y in range(64, 69):
+                    edge = x in (x0, x0 + 6) or z in (z0, z0 + 6)
+                    if y == 68:
+                        w.set(x, y, z, "planks" if wall == "glass" else wall)
+                    elif edge:
+                        w.set(x, y, z, wall)
+                    else:
+                        w.set(x, y, z, "air")
+        if hi == 3:
+            w.set(x0 + 3, 64, z0, "door"); w.set(x0 + 3, 65, z0, "door")
+        if hi == 4:
+            for x in range(x0 + 1, x0 + 6):
+                w.set(x, 64, z0, "stairs")
+        if hi == 5:
+            for x in range(x0 + 1, x0 + 6):
+                w.set(x, 65, z0, "slab")
+        if hi == 6:
+            w.set(x0 + 3, 64, z0, "door_open"); w.set(x0 + 3, 65, z0, "door_open")
+        # lights in the inside corner (x0+1, z0+1)
+        if not lights:
+            continue
+        w.set(x0 + 1, 64, z0 + 1, "glowstone")
+        w.set(x0 + 1, 65, z0 + 1, "sea_lantern")
+        w.set(x0 + 2, 64, z0 + 1, "lantern")
+        w.set(x0 + 1, 64, z0 + 2, "torch")
+    return w
+
+
 def sea():
     """Open ocean with a sandy bottom and one small island (sun glint and reflection tests)."""
     w = World(sx=192, sy=40, sz=192, y0=44)
@@ -398,6 +497,21 @@ def build_mesh(w):
             tint = w.water_tint
         emit = LIGHT_EMIT.get(name, 0)  # at_midBlock.w
         out = trans_v if kind == "translucent" else opaque_v
+        if kind == "partial":
+            bl, sl = light_at(i, j, k)
+            lm = (bl * 16, sl * 16)
+            tile = tiles[1]
+            for (lo, hi_) in PARTIAL_BOXES[name]:
+                for (n, corners, tan) in FACES:
+                    uv = uvs_for(tile, [(0, 16), (0, 0), (16, 0), (16, 16)] if n[1] == 0 else [(0, 0), (0, 16), (16, 16), (16, 0)])
+                    for c, t in zip(corners, uv):
+                        px = lo[0] + c[0] * (hi_[0] - lo[0])
+                        py = lo[1] + c[1] * (hi_[1] - lo[1])
+                        pz = lo[2] + c[2] * (hi_[2] - lo[2])
+                        out.extend([wx + px, wy + py, wz + pz, t[0], t[1], lm[0], lm[1], 1, 1, 1, 1.0,
+                                    *n, ent, 0, 0, 0, *tan, 1, (tile % 16 + 0.5) / 16, (tile // 16 + 0.5) / 16,
+                                    (0.5 - px) * 64, (0.5 - py) * 64, (0.5 - pz) * 64, 0])
+            continue
         if kind == "cross" or kind == "emitter_partial":
             # Cross / small box rendered as two diagonal quads (cross) or a thin box (torches)
             bl, sl = light_at(i, j, k)

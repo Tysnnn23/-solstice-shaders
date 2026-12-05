@@ -31,6 +31,10 @@ value.COLORED_LIGHTS_RANGE.0=64 blocks
 value.COLORED_LIGHTS_RANGE.1=96 blocks
 option.DIRECTIONAL_BLOCKLIGHT=Directional block light
 option.DIRECTIONAL_BLOCKLIGHT.comment=Faces turned away from a torch get a bit less light. Needs colored lights.
+option.BLOCKLIGHT_OCCLUSION=Walls stop block light
+option.BLOCKLIGHT_OCCLUSION.comment=Light from a lamp inside a house no longer comes out through a door, a window or a slab gap and wraps around to light the outer walls. Light still shines straight out of openings. Needs colored lights.
+option.BLOCKLIGHT_TURN_LOSS=Light around corners
+option.BLOCKLIGHT_TURN_LOSS.comment=Light levels lost when block light turns back around a corner. Higher = darker outer walls and darker backs of objects.
 option.BLOCKLIGHT_FLICKER=Flame flicker
 option.BLOCKLIGHT_FLICKER.comment=Torches, fire and candles gently flicker.
 option.HAND_LIGHT=Handheld light

@@ -885,6 +885,34 @@ void main() {
 
 # ----------------------------------------------------------------------------- scenes
 SCENES = {
+    "leak_stone_night_dark": dict(world="leakdark", cam=(-4.5, 66.2, -4.5), target=(0.8, 65.0, 0.8), time=18000),
+    "leak_planks_night_dark": dict(world="leakdark", cam=(27.5, 66.2, -4.5), target=(32.8, 65.0, 0.8), time=18000),
+    "leak_glass_night_dark": dict(world="leakdark", cam=(59.5, 66.2, -4.5), target=(64.8, 65.0, 0.8), time=18000),
+    "leak_door_night_dark": dict(world="leakdark", cam=(91.5, 66.2, -4.5), target=(96.8, 65.0, 0.8), time=18000),
+    "leak_stairs_night_dark": dict(world="leakdark", cam=(123.5, 66.2, -4.5), target=(128.8, 65.0, 0.8), time=18000),
+    "leak_slab_night_dark": dict(world="leakdark", cam=(155.5, 66.2, -4.5), target=(160.8, 65.0, 0.8), time=18000),
+    "leak_opendoor_night_dark": dict(world="leakdark", cam=(187.5, 66.2, -4.5), target=(192.8, 65.0, 0.8), time=18000),
+    "leak_stone_night": dict(world="leakhouse", cam=(-4.5, 66.2, -4.5), target=(0.8, 65.0, 0.8), time=18000),
+    "leak_stone_day": dict(world="leakhouse", cam=(-4.5, 66.2, -4.5), target=(0.8, 65.0, 0.8), time=6000),
+    "leak_stone_in": dict(world="leakhouse", cam=(4.5, 65.6, 4.5), target=(1.0, 64.8, 1.0), time=18000),
+    "leak_planks_night": dict(world="leakhouse", cam=(27.5, 66.2, -4.5), target=(32.8, 65.0, 0.8), time=18000),
+    "leak_planks_day": dict(world="leakhouse", cam=(27.5, 66.2, -4.5), target=(32.8, 65.0, 0.8), time=6000),
+    "leak_planks_in": dict(world="leakhouse", cam=(36.5, 65.6, 4.5), target=(33.0, 64.8, 1.0), time=18000),
+    "leak_glass_night": dict(world="leakhouse", cam=(59.5, 66.2, -4.5), target=(64.8, 65.0, 0.8), time=18000),
+    "leak_glass_day": dict(world="leakhouse", cam=(59.5, 66.2, -4.5), target=(64.8, 65.0, 0.8), time=6000),
+    "leak_glass_in": dict(world="leakhouse", cam=(68.5, 65.6, 4.5), target=(65.0, 64.8, 1.0), time=18000),
+    "leak_door_night": dict(world="leakhouse", cam=(91.5, 66.2, -4.5), target=(96.8, 65.0, 0.8), time=18000),
+    "leak_door_day": dict(world="leakhouse", cam=(91.5, 66.2, -4.5), target=(96.8, 65.0, 0.8), time=6000),
+    "leak_door_in": dict(world="leakhouse", cam=(100.5, 65.6, 4.5), target=(97.0, 64.8, 1.0), time=18000),
+    "leak_stairs_night": dict(world="leakhouse", cam=(123.5, 66.2, -4.5), target=(128.8, 65.0, 0.8), time=18000),
+    "leak_stairs_day": dict(world="leakhouse", cam=(123.5, 66.2, -4.5), target=(128.8, 65.0, 0.8), time=6000),
+    "leak_stairs_in": dict(world="leakhouse", cam=(132.5, 65.6, 4.5), target=(129.0, 64.8, 1.0), time=18000),
+    "leak_slab_night": dict(world="leakhouse", cam=(155.5, 66.2, -4.5), target=(160.8, 65.0, 0.8), time=18000),
+    "leak_slab_day": dict(world="leakhouse", cam=(155.5, 66.2, -4.5), target=(160.8, 65.0, 0.8), time=6000),
+    "leak_slab_in": dict(world="leakhouse", cam=(164.5, 65.6, 4.5), target=(161.0, 64.8, 1.0), time=18000),
+    "leak_opendoor_night": dict(world="leakhouse", cam=(187.5, 66.2, -4.5), target=(192.8, 65.0, 0.8), time=18000),
+    "leak_opendoor_day": dict(world="leakhouse", cam=(187.5, 66.2, -4.5), target=(192.8, 65.0, 0.8), time=6000),
+    "leak_opendoor_in": dict(world="leakhouse", cam=(196.5, 65.6, 4.5), target=(193.0, 64.8, 1.0), time=18000),
     "noon":        dict(world="overworld", cam=(-8, 72, 40), target=(10, 64, 10), time=6000),
     "morning_forest": dict(world="overworld", cam=(-6, 76, -44), target=(-30, 70, -16), time=700),
     "forest_close": dict(world="overworld", cam=(-22, 70, -12), target=(-30, 68, -24), time=1000),
@@ -1027,8 +1055,8 @@ SCENES = {
     # Glass at a grazing angle: the pane must mirror the sky and the clouds.
     "glass_grazing": dict(world="overworld", cam=(23.0, 66.4, 29.4), target=(12.5, 66.2, 26.2), time=5000),
 }
-WORLD_DIRS = {"overworld": "world0", "sea": "world0", "nether": "world-1", "end": "world1"}
-WORLD_BUILDERS = {"overworld": S.overworld, "sea": S.sea, "nether": S.nether, "end": S.end}
+WORLD_DIRS = {"leakhouse": "world0", "leakdark": "world0", "overworld": "world0", "sea": "world0", "nether": "world-1", "end": "world1"}
+WORLD_BUILDERS = {"leakhouse": S.leakhouse, "leakdark": lambda: S.leakhouse(False), "overworld": S.overworld, "sea": S.sea, "nether": S.nether, "end": S.end}
 
 
 def main():

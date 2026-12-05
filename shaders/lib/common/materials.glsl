@@ -35,7 +35,7 @@
 #define MAT_SNOW           32
 #define MAT_SAND           33
 #define MAT_GEM            34  // diamond, emerald, amethyst block
-#define MAT_PARTIAL        35  // non-full solid blocks (slabs, stairs, fences...): let floodfill light through
+#define MAT_PARTIAL        35  // non-full solid blocks (slabs, stairs, fences, open doors...): let floodfill light through (= VOXEL_PARTIAL_ID in lib/lighting/voxel.glsl)
 #define MAT_LAVA           36
 #define MAT_OBSIDIAN       37
 

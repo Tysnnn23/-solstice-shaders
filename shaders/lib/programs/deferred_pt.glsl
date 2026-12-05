@@ -180,6 +180,7 @@ vec2 blockLightVisibility(vec3 vp, vec3 flatNormal, vec3 normal, uint seed) {
     if (total == 0) return vec2(0.0);
     int candidates = min(total, 8);
     float wSum = 0.0;
+    bool inReach = false;
     vec3 chosen = vec3(0.0);
     ivec3 chosenCell = ivec3(0);
     for (int k = 0; k < candidates; ++k) {
@@ -197,13 +198,18 @@ vec2 blockLightVisibility(vec3 vp, vec3 flatNormal, vec3 normal, uint seed) {
         float d = length(toLight);
         float level = float(lightLevel(lightData)) - d;
         if (level <= 0.0) continue;
+        inReach = true;
         float facing = saturate(dot(normal, toLight / max(d, 1e-3)) * 0.8 + 0.2) * step(-0.3, dot(flatNormal, toLight));
         float w = blocklightFalloff(level / 15.0) * facing;
         if (w <= 0.0) continue;
         wSum += w;
         if (hash11(seed * 31u + uint(k) * 104729u + 17u) * wSum < w) { chosen = vec3(lc) + 0.5; chosenCell = lc; }
     }
-    if (wSum <= 0.0) return vec2(0.0);
+    // Every light listed around was looked at, some are in reach but all behind the face
+    // (the outer side of a wall with lamps inside): fully in shadow. With more than 8
+    // lights the candidates are a random subset, so "none in front" may be a miss: no
+    // information this frame, as when no light is in reach.
+    if (wSum <= 0.0) return (inReach && total <= 8) ? vec2(0.0, 1.0) : vec2(0.0);
     // Shadow ray towards a random point of the light block (a little softness).
     vec3 jitter = (hash33(uvec3(seed, seed * 3u + 1u, 77u)) - 0.5) * 0.5;
     vec3 target = chosen + jitter;
@@ -372,7 +378,12 @@ void main() {
 
 #ifdef USE_RT_BLOCKLIGHT
     vec2 blockVis = vec2(0.0);
-    if (g.lightmap.x > 0.02) {
+    float lmBlock = g.lightmap.x;
+#ifdef USE_DIR_FLOOD
+    // No ray where the walls already hold the light back (BLOCKLIGHT_OCCLUSION).
+    lmBlock = occludedBlockLight(lmBlock, playerPos, g.flatNormal);
+#endif
+    if (lmBlock > 0.02) {
         vec3 nb = dot(g.normal, g.flatNormal) < 0.2 ? g.flatNormal : g.normal;
         blockVis = blockLightVisibility(vp, g.flatNormal, nb, hashU(uint(lowPx.x) + hashU(uint(lowPx.y) + hashU(uint(frameCounter)))));
     }

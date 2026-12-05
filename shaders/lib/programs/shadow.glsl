@@ -78,6 +78,10 @@ void voxelize(vec3 playerPos, int id) {
     int emission = int(at_midBlock.w + 0.5);
     // A vertex sitting on a corner of the unit cube means a full block.
     bool fullCube = all(greaterThan(abs(offset), vec3(0.49)));
+    // Partial blocks (slabs, stairs, open doors...: MAT_PARTIAL) reach the corners too,
+    // but vanilla light goes through them: stored without the solid bit, so the floodfill
+    // passes; the ray tracers still stop on them, as on any other block.
+    bool partial = fullCube && id == MAT_PARTIAL;
     bool solid = fullCube && !(id >= MAT_GRASS && id <= MAT_TINTED_GLASS) && id != MAT_PARTIAL;
 #ifdef RT_BLOCKLIGHT
     if (emission > 0) registerLight(v, emission);
@@ -90,8 +94,8 @@ void voxelize(vec3 playerPos, int id) {
     }
 #endif
 #ifdef VOXEL_COLORS
-    // Leaves: an occluder for the ray tracers, invisible to the floodfill.
-    if (!solid && emission == 0 && id != MAT_LEAVES) return;
+    // Leaves and partial blocks: occluders for the ray tracers, invisible to the floodfill.
+    if (!solid && emission == 0 && id != MAT_LEAVES && !partial) return;
     // Average color of the face: a coarse mip of its sprite, times the biome tint.
     vec4 avg = textureLod(gtexture, mc_midTexCoord, 4.0);
     vec3 color = avg.rgb * gl_Color.rgb;
@@ -110,7 +114,7 @@ void voxelize(vec3 playerPos, int id) {
     }
 #endif
 #else
-    if (!solid && emission == 0) return;
+    if (!solid && emission == 0 && !partial) return;
     imageStore(voxelMap, v, uvec4(encodeVoxel(max(id, 0), emission, solid)));
 #endif
 }

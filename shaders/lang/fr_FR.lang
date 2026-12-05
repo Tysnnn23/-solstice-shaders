@@ -31,6 +31,10 @@ value.COLORED_LIGHTS_RANGE.0=64 blocs
 value.COLORED_LIGHTS_RANGE.1=96 blocs
 option.DIRECTIONAL_BLOCKLIGHT=Lumière des blocs directionnelle
 option.DIRECTIONAL_BLOCKLIGHT.comment=Les faces tournées à l'opposé d'une torche reçoivent un peu moins de lumière. Nécessite les lumières colorées.
+option.BLOCKLIGHT_OCCLUSION=Les murs arrêtent la lumière
+option.BLOCKLIGHT_OCCLUSION.comment=La lumière d'une lampe dans une maison ne sort plus par une porte, une fenêtre ou une dalle pour revenir éclairer les murs extérieurs. Elle sort toujours tout droit par les ouvertures. Nécessite les lumières colorées.
+option.BLOCKLIGHT_TURN_LOSS=Lumière autour des coins
+option.BLOCKLIGHT_TURN_LOSS.comment=Niveaux de lumière perdus quand la lumière des blocs fait demi-tour autour d'un coin. Plus = murs extérieurs et dos des objets plus sombres.
 option.BLOCKLIGHT_FLICKER=Scintillement des flammes
 option.BLOCKLIGHT_FLICKER.comment=Torches, feu et bougies vacillent légèrement.
 option.HAND_LIGHT=Lumière tenue en main
