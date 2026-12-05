@@ -19,6 +19,11 @@ Ces packs ont servi d'inspiration visuelle et d'exemples de techniques. **Aucun 
 - **BSL Shaders** — CaptTatsu — <https://capttatsu.com/bslshaders/>
   Inspiration pour le rendu de secours de la pluie. Inspiration uniquement, aucun code repris.
 
+- **Derivative** (et ses variantes Derivative Remastered, DERCODE, Derivative Reborn) — skeeder461 et contributeurs —
+  <https://www.curseforge.com/minecraft/shaders/derivative-remastered>
+  Référence visuelle pour la 1.10.0 (couleur de l'eau, pluie, ombres, ciel), étudiée uniquement sur
+  captures d'écran publiques. **Aucun code téléchargé, lu ni repris.**
+
 - **Distant Horizons** — James Seibel et contributeurs — <https://gitlab.com/distant-horizons-team/distant-horizons> ;
   **Voxy** — MCRcortex — <https://github.com/MCRcortex/voxy>.
   Solstice utilise uniquement leurs interfaces pour les packs de shaders (programmes `dh_*` d'Iris,
@@ -81,3 +86,10 @@ Techniques publiques, réimplémentées pour Solstice :
 - **Ombres du terrain lointain** — marche en espace écran vers le soleil dans la profondeur du terrain lointain, sur le principe des ombres de contact (cf. McGuire, Mara 2014 ci-dessus).
 - **Path tracing en mouvement** — durée d'historique qui pilote le rayon du filtre et reconstruction de l'historique des zones découvertes : C. Schied et al., *Spatiotemporal Variance-Guided Filtering* (HPG 2017) ; D. Zhdan, *ReBLUR: A Hierarchical Recurrent Denoiser* (Ray Tracing Gems II, 2021). Version très simplifiée, réimplémentée.
 - **Impacts de pluie sur l'eau** — les gouttes ne déforment que la normale de l'eau, comme le font Chocapic13, BSL et Bliss pour leurs ronds de pluie (observation du rendu, aucun code repris) ; forme de l'onde d'après Lagarde 2013 ci-dessus.
+- **Pluie réaliste (1.10.0)** — vitesse de chute et taille des gouttes d'après R. Gunn, G. Kinzer, *The Terminal Velocity of Fall for Water Droplets in Stagnant Air* (J. Meteorology 1949) ; couronne et gouttelettes de rebond d'après les observations de A. M. Worthington, *A Study of Splashes* (1908) ; ondes d'impact et flaques d'après Lagarde 2013 ci-dessus. Implémentation écrite pour Solstice.
+- **Couleur de l'eau par biome** — la teinte d'eau vanilla du biome module l'absorption et la turbidité ; types d'eaux de Jerlov ci-dessus. Implémentation écrite pour Solstice.
+- **Vagues naturelles** — houle et clapot sur une grille de vecteurs d'onde périodique, dispersion en eau profonde (ω² = g·k), filtrage selon l'empreinte du pixel ; principe des spectres d'océan (J. Tessendorf, *Simulating Ocean Water*, 2001), version très simplifiée sans FFT.
+- **Ombres « réalistes »** — penumbre de contact d'après R. Fernando, *Percentage-Closer Soft Shadows* (NVIDIA 2005) ; récepteur plan et biais par plan de profondeur d'après J. Isidoro, *Shadow Mapping: GPU-based Tips and Techniques* (GDC 2006) ; taille angulaire réelle du soleil (≈ 0,27°). Implémentation écrite pour Solstice.
+- **Lumière des blocs qui ne traverse plus les murs** — propagation par octants dans la grille de voxels (variante directionnelle des « light propagation volumes », Kaplanyan 2009 ci-dessus) servant de plafond au niveau de lumière vanilla. Implémentation écrite pour Solstice.
+- **Profondeur de champ (réécriture 1.10.0)** — séparation champ proche / champ propre et collecte en spirale à rayon par pixel d'après J. Jimenez, *Next Generation Post Processing in Call of Duty: Advanced Warfare* (SIGGRAPH 2014), avec une règle de recouvrement sans halo. Implémentation écrite pour Solstice.
+- **Lumière volumétrique colorée par le verre** — même lecture de la carte d'ombres colorée que les surfaces, appliquée à chaque pas de la marche (Hillaire 2015 ci-dessus).

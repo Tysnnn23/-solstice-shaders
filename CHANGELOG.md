@@ -2,6 +2,36 @@
 
 Format : une section par version, la plus récente en haut.
 
+## [1.10.0] — Pluie réaliste, eau des biomes, ombres réalistes, lumière qui ne traverse plus les murs, nouveau flou de profondeur
+Nouveautés et corrections (toutes dans le menu, l'ancien rendu reste disponible) :
+- **Pluie** (nouvel **Aspect de la pluie**, Atmosphère) :
+  - Les gouttes ne sont plus des fils blancs : 1,6 à 4 mm, longueur donnée par leur vitesse de chute, éclairées par le ciel, le sol et les lampes autour. Elles sont un peu plus sombres qu'un ciel clair et grises sur fond sombre ; blanches seulement pendant un éclair. Curseur **Opacité des gouttes**.
+  - Aucune traînée ne vient plus taper l'eau : les gouttes s'effacent juste au-dessus de la surface (geometry shader sur la pluie).
+  - Sur l'eau et dans les flaques : un petit cratère puis des ronds qui s'élargissent à chaque impact. Au loin, ils deviennent une rugosité au lieu de scintiller.
+  - **Gouttelettes qui rebondissent** (Élevé et Ultra) : chaque impact lance une petite couronne de gouttelettes, sur l'eau comme sur le sol.
+  - Pluie au loin et particules d'éclaboussure vanilla éclairées de la même façon (plus de taches blanches carrées). Le voile blanc au sol est retiré.
+- **Eau** :
+  - **Couleur selon le biome** : la teinte d'eau du biome pilote l'absorption. Marais vert-brun trouble, océans chauds turquoise, océans froids bleu profond, plaines bleu. Peu profonde, l'eau laisse voir le fond ; profonde, elle devient bleu nuit.
+  - **Vagues naturelles** (nouveau style par défaut) : longues houles avec le vent, clapot court et irrégulier par-dessus, rafales qui se déplacent. Au loin, l'eau devient un miroir doux et stable.
+  - Reflets : un peu flous au loin, traînée scintillante sous un soleil bas ; le verre reflète maintenant les vrais nuages.
+  - **Tache blanche au bord des lacs corrigée** : l'écume de rivage dépendait de l'angle de vue et apparaissait sur l'eau calme. Elle n'apparaît plus qu'avec le vent et la pluie, en fine ligne irrégulière.
+- **Lumière des blocs qui traversait les murs** : la lumière vanilla sort par une porte, une dalle, un escalier ou une vitre et fait le tour de la maison ; le pack l'affichait sur les murs extérieurs.
+  - **Les murs arrêtent la lumière** (Lumières, Élevé et Ultra) : une propagation qui garde la direction de la lumière limite le niveau vanilla. Mur extérieur d'une maison à porte fermée : de 0,19 à 0,0008 (la valeur sans lampe) ; intérieur des pièces à ±2 %. Curseur **Lumière autour des coins**.
+  - Les dalles, escaliers, barrières, tapis et portes ouvertes ne comptent plus comme des murs pleins pour les lumières colorées.
+  - Ultra : la lumière tracée ne laisse plus passer une lampe située derrière une face. Lumière directionnelle des blocs corrigée.
+- **Ombres** :
+  - **Filtre « Réaliste »** (Élevé et Ultra) : pénombre calculée sur la taille réelle du soleil, nette au pied d'un objet et plus douce en s'éloignant ; plus de taches dans les coins, plus de grain au pied des poteaux, plus de fuite de lumière à l'entrée des grottes. Les brins d'herbe et les barrières projettent leur ombre.
+  - **Ombre des feuillages** (Moyen, Élevé, Ultra) : ombre douce et large sous les arbres, les toits et les avancées.
+  - **Rayons de lumière colorés par le verre** : la lumière volumétrique, les rayons sous l'eau et les godrays d'écran lisent la carte d'ombres colorée. Un vitrail colore le rayon, le verre teinté le bloque. La fine ligne éclairée le long des ombres de verre a disparu.
+- **Profondeur de champ** réécrite (toujours désactivée par défaut) : flou réaliste qui suit le FOV, sans grain ni halo ; la main, le paysage vu à travers une vitre ou de l'eau restent nets. Mise au point Iris, **autofocus de zone** ou **manuelle**.
+- **Nuit** : les lucioles (les « lumières jaunes ») deviennent une option à part, **désactivée** dans tous les profils. Étoiles plus blanches, planètes plus neutres avec un halo plus petit.
+
+Performances, sans changement d'image (au plus 1/255 d'écart mesuré) : bloom (final −64 %, composite8 −74 %), ombres (filtre écourté dans l'ombre profonde), propagation de la lumière, suréchantillonnage des nuages et de la lumière volumétrique, reflets, path tracing d'Ultra. Au banc (rendu logiciel, indicatif) : −13 % en Élevé et Ultra, −26 % en Performance, à rendu égal.
+
+Passes : la profondeur de champ occupe composite3 à 5 ; TAA, flou de mouvement et bloom passent en composite6, 7 et 8, la somme du bloom en composite9.
+Banc de test : maisons à lampes (`leak_*`), lacs par biome (`biome_*`), pluie sur l'eau (`rain_lake_*`), profondeur de champ (`dof_*`), laboratoire d'ombres (`lab_*`).
+Vérifié hors jeu uniquement : **rien n'a été vu en jeu**. À vérifier en jeu en priorité : le geometry shader de la pluie, les listes de blocs (dalles, portes…), le coût des nouvelles ombres et des gouttelettes sur une vraie carte graphique.
+
 ## [1.9.0] — Matières générées, ombres du terrain lointain, path tracing en mouvement, pluie sur l'eau
 Nouveautés (toutes dans le menu, désactivables) :
 - **Matières générées** (Matériaux, activé, force réglable) : sans pack de ressources PBR, le relief et la brillance des blocs sont tirés des textures du jeu.
