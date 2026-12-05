@@ -1051,6 +1051,8 @@ SCENES = {
     "sea_cliff_cold": dict(world="sea", cam=(-20, 82, 30), target=(20, 58, -10), time=5000, far=256.0, waterTint="cold_ocean"),
     # Waves: close up looking down at a shallow shore, and at a grazing angle (swell + clouds).
     "waves_close": dict(world="overworld", cam=(-4, 64.0, 28), target=(2, 61.9, 23), time=5000),
+    # Close water looking towards a low sun from the shore (white streaks seen in game).
+    "water_sun_close": dict(world="overworld", cam=(6, 64.0, 23), target=(1, 61.9, 21.5), time=11300),
     "waves_grazing": dict(world="sea", cam=(-60, 63.6, 20), target=(40, 64.5, -10), time=5000, far=256.0),
     # Glass at a grazing angle: the pane must mirror the sky and the clouds.
     "glass_grazing": dict(world="overworld", cam=(23.0, 66.4, 29.4), target=(12.5, 66.2, 26.2), time=5000),
