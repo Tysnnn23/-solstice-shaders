@@ -491,6 +491,20 @@ def check_reserved_names():
                 m = pat.search(line.split("//")[0])
                 if m:
                     err(f"{p.relative_to(SHADERS)}:{i}: '{m.group(1)}' is injected by Iris into Sodium shaders, rename it")
+                # GLSL keywords and reserved words that Mesa tolerates as identifiers in
+                # older #versions but Iris's ANTLR parser (glsl-transformer) rejects.
+                m = GLSL_RESERVED_DECL.search(line.split("//")[0])
+                if m:
+                    err(f"{p.relative_to(SHADERS)}:{i}: '{m.group(1)}' is a GLSL keyword, Iris cannot parse it as a name")
+
+
+GLSL_RESERVED_DECL = re.compile(
+    r"\b(?:float|int|uint|bool|[iu]?vec[234]|mat[234](?:x[234])?)\s+"
+    r"(coherent|volatile|restrict|readonly|writeonly|shared|buffer|patch|sample|subroutine|"
+    r"precise|common|partition|active|resource|filter|input|output|noperspective|smooth|flat|"
+    r"centroid|invariant|attribute|varying|precision|half|fixed|long|short|double|unsigned|"
+    r"superp|namespace|using|sizeof|cast|union|enum|typedef|template|class|static|extern|"
+    r"external|interface|inline|noinline|public|goto|asm)\b")
 
 
 # --------------------------------------------------------------------------- Iris option rules

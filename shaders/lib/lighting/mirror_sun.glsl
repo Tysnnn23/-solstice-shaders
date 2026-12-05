@@ -54,9 +54,9 @@ float mirrorFloorHeight() {
 // Share of the sunlight mirrored as a beam (not spread into a wide lobe) by a surface
 // lit at cosSun from its normal.
 vec3 mirrorReflectance(float smoothness, float f0Raw, vec3 albedo, float cosSun) {
-    float coherent = smoothstep(0.45, 0.92, smoothness);
-    if (coherent <= 0.0) return vec3(0.0);
-    return fresnelSchlick(cosSun, materialF0(f0Raw, albedo)) * specularTint(cosSun, f0Raw, albedo) * coherent;
+    float mirrorCoherence = smoothstep(0.45, 0.92, smoothness);
+    if (mirrorCoherence <= 0.0) return vec3(0.0);
+    return fresnelSchlick(cosSun, materialF0(f0Raw, albedo)) * specularTint(cosSun, f0Raw, albedo) * mirrorCoherence;
 }
 
 vec3 mirrorVoxelReflectance(vec3 q, float cosSun) {

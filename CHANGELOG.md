@@ -2,6 +2,9 @@
 
 Format : une section par version, la plus récente en haut.
 
+## [1.12.1] — Correctif : le pack ne se chargeait pas
+- **Correction** : Iris refusait de compiler `composite` (« no viable alternative at input 'float coherent' ») : une variable des rayons réfléchis portait un nom réservé du GLSL. Elle est renommée ; le validateur signale désormais ces noms réservés.
+
 ## [1.12.0] — Rayons de soleil dans les pièces, rayons réfléchis, halos des lampes, fenêtres lisibles, couleurs qui déteignent, ombres des lampes, reflets dansants
 Nouveautés (toutes dans le menu ; tout couper redonne l'image de la 1.11.0 à l'identique au banc) :
 - **Rayons de soleil plus lumineux** (Lumière volumétrique, Moyen, Élevé, Ultra ; Performance n'a pas de lumière volumétrique) : la poussière d'une pièce diffuse surtout vers l'avant, donc les rayons des fenêtres et des portes ressortent sans voile gris sur la pièce. Toujours un peu de poussière ; plus quand le soleil est bas (longs rayons dorés) et quand l'air est humide (après la pluie, brume du matin, biomes humides). Curseur **Poussière en intérieur**.
