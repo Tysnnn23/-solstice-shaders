@@ -166,7 +166,14 @@ vec4 cirrusLayer(vec3 dir, vec3 lightDir, vec3 lightColor, vec3 ambient) {
 }
 
 // Flat cumulus (Performance profile and reflections). rgb = light, a = transmittance.
-vec4 flatClouds(vec3 dir, vec3 lightDir, vec3 lightColor, vec3 ambient) {
+// matchVolumetric: stand-in for the volumetric clouds (water reflections off screen).
+// Those only keep the denser part of the weather map (the 3D noise erodes the rest), and
+// seen against the sun their thick cores are shaded grey with bright edges, while the
+// plain flat layer is wider and lit through like a thin veil. Here it starts further in
+// and, the more the sun is behind it, the deeper it gets and the less sky light reaches
+// its core (tuned on the average color of the volumetric clouds, sun ahead, overhead and
+// behind the viewer).
+vec4 flatClouds(vec3 dir, vec3 lightDir, vec3 lightColor, vec3 ambient, bool matchVolumetric) {
     float mid = float(CLOUD_ALTITUDE) + float(CLOUD_THICKNESS) * 0.4;
     float y0 = cameraPosition.y;
     if ((dir.y <= 0.0) == (y0 < mid) || abs(dir.y) < 1e-4) return vec4(0.0, 0.0, 0.0, 1.0);
@@ -174,11 +181,13 @@ vec4 flatClouds(vec3 dir, vec3 lightDir, vec3 lightColor, vec3 ambient) {
     vec2 xz = cameraPosition.xz + dir.xz * t;
     float m = cloudMap(xz);
     if (m <= 0.0) return vec4(0.0, 0.0, 0.0, 1.0);
-    float a = smoothstep(0.0, 0.5, m) * 0.92;
+    float a = (matchVolumetric ? smoothstep(0.12, 0.55, m) : smoothstep(0.0, 0.5, m)) * 0.92;
+    if (a <= 0.0) return vec4(0.0, 0.0, 0.0, 1.0);
     float mu = dot(dir, lightDir);
+    float backlit = matchVolumetric ? smoothstep(0.2, 0.95, mu) : 0.0;
     // Thick clouds are dark underneath, bright on the edges.
-    float od = m * 8.0 * (1.0 + 2.0 * rainStrength);
-    vec3 lit = lightColor * PI * cloudSunScatter(od, mu) + ambient * mix(1.1, 0.6, m) * (1.0 - 0.45 * rainStrength);
+    float od = m * mix(8.0, 22.0, backlit) * (1.0 + 2.0 * rainStrength);
+    vec3 lit = lightColor * PI * cloudSunScatter(od, mu) + ambient * mix(1.1, 0.6, m) * mix(1.0, 0.42, backlit) * (1.0 - 0.45 * rainStrength);
     lit += LIGHTNING_COLOR * lightningFlash(dir * t) * 0.02;
 #ifdef STORM_LIGHTNING
     vec4 storm = stormDischarge();
@@ -186,6 +195,9 @@ vec4 flatClouds(vec3 dir, vec3 lightDir, vec3 lightColor, vec3 ambient) {
 #endif
     float fade = exp(-t / CLOUD_FADE_DIST) * smoothstep(0.0, 0.06, abs(dir.y));
     return vec4(lit * a * fade, 1.0 - a * fade);
+}
+vec4 flatClouds(vec3 dir, vec3 lightDir, vec3 lightColor, vec3 ambient) {
+    return flatClouds(dir, lightDir, lightColor, ambient, false);
 }
 
 #ifdef CLOUD_VOLUME_PASS

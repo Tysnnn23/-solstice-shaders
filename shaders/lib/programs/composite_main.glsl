@@ -75,9 +75,17 @@ layout(location = 0) out vec4 outColor;
 #define VOXEL_RT_TEXTURED
 #include "/lib/lighting/flood.glsl"
 #include "/lib/lighting/voxel_rt.glsl"
+#elif defined WATER_REFLECTION_OCCLUSION && defined COLORED_LIGHTS && defined IRIS_FEATURE_CUSTOM_IMAGES
+// Light version for the water only: a short untextured ray (average block colors).
+#include "/lib/lighting/flood.glsl"
+#include "/lib/lighting/voxel_rt.glsl"
 #endif
 #if defined USE_VOXEL_RT && defined RT_REFLECTIONS
 #define USE_RT_REFLECTIONS
+#elif defined USE_VOXEL_RT && defined WATER_REFLECTION_OCCLUSION
+#define USE_WATER_OCCLUSION
+#endif
+#if defined USE_RT_REFLECTIONS || defined USE_WATER_OCCLUSION
 
 // rgb = radiance leaving the block hit along -r (not fogged), a = 1 if a block was hit,
 // 0 if the ray found nothing (the caller keeps its sky); hitDist = length of the
@@ -138,11 +146,34 @@ vec3 reflectedSky(vec3 r) {
     return sky;
 }
 
+#if WATER_STYLE == 1 && defined WORLD_OVERWORLD
+#define WATER_SKY_MATCH
+#endif
+
 // Sky seen in the water and on glass. Where the reflected direction is on screen and
 // shows the sky, the volumetric clouds already rendered for that direction are reused:
 // the reflection then matches the real clouds instead of the flat stand-in.
 vec3 reflectedSkyWater(vec3 r) {
+#ifdef WATER_SKY_MATCH
+    // The water mirrors the sky seen above it: the same twilight colors (warm low over
+    // the sun) and, off screen, a stand-in for the volumetric clouds as large and as
+    // dense as they are (the plain flat layer is wider and much brighter in its core).
+    vec3 clear = sampleSkyView(r) * twilightTint(r, normalize(mat3(gbufferModelViewInverse) * sunPosition));
+    vec3 sky = clear;
+  #ifdef USE_CLOUDS
+    vec3 ambient = skyIrradiance(vec3(0.0, 1.0, 0.0));
+    #ifdef VOLUMETRIC_CLOUDS
+    vec4 c = flatClouds(r, lightDir, lightColor, ambient, true);
+    #else
+    vec4 c = flatClouds(r, lightDir, lightColor, ambient, false);
+    #endif
+    vec4 ci = cirrusLayer(r, lightDir, lightColor, ambient);
+    sky = (sky * ci.a + ci.rgb) * c.a + c.rgb;
+  #endif
+#else
+    vec3 clear = sampleSkyView(r);
     vec3 sky = reflectedSky(r);
+#endif
 #if defined USE_CLOUDS && defined VOLUMETRIC_CLOUDS && defined CLOUD_REFLECTIONS
     vec3 rv = mat3(gbufferModelView) * r;
     if (rv.z < -0.05) {
@@ -152,7 +183,7 @@ vec3 reflectedSkyWater(vec3 r) {
         if (w > 0.0 && texelFetch(depthtex0, ivec2(suv * viewSize), 0).r >= 1.0) {
             vec2 cuv = min(suv * CLOUD_PASS_SCALE, vec2(CLOUD_PASS_SCALE) - 1.5 / viewSize);
             vec4 cl = textureLod(colortex7, cuv, 0.0);
-            sky = mix(sky, sampleSkyView(r) * cl.a + cl.rgb, w);
+            sky = mix(sky, clear * cl.a + cl.rgb, w);
         }
     }
 #endif
@@ -317,7 +348,11 @@ vec3 shadeWater(GBuffer g, ivec2 px, vec2 uv, float depth0, vec3 viewPos0, vec3 
             if (ssr.a > 0.0) refl = mix(refl, fogReflection(ssr.rgb, hit, playerPos0, r), ssrA);
         }
 #endif
-#ifdef USE_RT_REFLECTIONS
+#if defined USE_RT_REFLECTIONS || defined USE_WATER_OCCLUSION
+        // Without RT_REFLECTIONS (USE_WATER_OCCLUSION), the same ray, untextured (average
+        // block colors), still finds the shore and the trees the screen does not show
+        // (above its top edge, behind the camera): the water mirrors them darkly instead
+        // of the bright sky behind them.
         // Looking straight down, water reflects 2 % of the light: not worth a ray.
         if (ssrA < 0.99 && flow < 0.9 && F.g > 0.03) {
             float seg;
@@ -364,9 +399,21 @@ vec3 shadeWater(GBuffer g, ivec2 px, vec2 uv, float depth0, vec3 viewPos0, vec3 
         vec2 toSun = normalize(lightDir.xz + vec2(1e-4));
         vec2 look = normalize(dir.xz + vec2(1e-4));
         float against = pow(saturate(dot(look, toSun)), 3.0);
-        float facing = saturate(dot((n - g.flatNormal).xz, -look) * 10.0);
         float low = 1.0 - smoothstep(0.15, 0.7, lightDir.y);
+  #if WATER_STYLE == 1
+        // The light scattered on its way through a crest grows with the thickness it
+        // crosses, the real height of the waves: (1 - e^(-ext t)) * scattering / ext,
+        // about scattering * t for thin crests. A few centimetres of lake ripple carry
+        // almost nothing; tall storm waves glow faintly. The slope facing the eye fades
+        // it in gently (a hard mask drew one cyan streak per ripple).
+        float crest = WAVE_CREST_HEIGHT * WATER_WAVE_HEIGHT * waveWeather();
+        vec3 ext = waterExtinction(med);
+        vec3 glow = med.scattering / ext * (1.0 - exp(-ext * crest));
+        float facing = saturate(dot((n - g.flatNormal).xz, -look) * 4.0);
+  #else
         vec3 glow = med.scattering / waterExtinction(med) * waterTransmittance(med, 0.8);
+        float facing = saturate(dot((n - g.flatNormal).xz, -look) * 10.0);
+  #endif
         body += sun * glow * (against * facing * (0.25 + 0.75 * low) * 2.5);
     }
 #endif

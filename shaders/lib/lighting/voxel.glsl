@@ -4,8 +4,9 @@
 //   bit 12    opaque full block (stops light; partial blocks such as slabs, stairs and
 //             open doors are stored without it, see voxelBlocksRays),
 //   bits 13-30 average albedo of the block, sRGB 6:6:6 (read by the path tracer).
-// Leaves are stored without the solid bit when PATH_TRACING or RT_REFLECTIONS is on:
-// the floodfill ignores them, the ray tracers treat them as a (partial) occluder.
+// Leaves are stored without the solid bit when PATH_TRACING, RT_REFLECTIONS or
+// WATER_REFLECTION_OCCLUSION is on: the floodfill ignores them, the ray tracers treat
+// them as a (partial) occluder.
 // With RT_REFLECTIONS a second volume, `voxelTex` (R32UI, 4x wider, cleared each frame),
 // tells where the texture of each face lies in the block atlas, one texel per face
 // direction (x * 4 + slot): 0 = east/west sides, 1 = top, 2 = bottom, 3 = north/south.
@@ -59,7 +60,8 @@ vec3 voxelColor(uint v) {
     return vec3((v >> 13u) & 63u, (v >> 19u) & 63u, (v >> 25u) & 63u) / 63.0;
 }
 
-#if defined PATH_TRACING || defined RT_REFLECTIONS
+// Block colors (and leaves) for the ray tracers, the water reflections included.
+#if defined PATH_TRACING || defined RT_REFLECTIONS || defined WATER_REFLECTION_OCCLUSION
 #define VOXEL_COLORS
 #endif
 

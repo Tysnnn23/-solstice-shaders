@@ -81,6 +81,11 @@ const float shadowDistance = 160.0; // [64.0 96.0 128.0 160.0 192.0 224.0 256.0]
 #define WATER_TYPE 1 // [0 1 2 3]
 #define WATER_STORM_WAVES
 #define WATER_SSS
+// Look of the water seen up close. 1 = realistic: the light through the waves only shows
+// on waves thick enough to carry it, the water mirrors the same sky and clouds as above
+// (twilight colors, clouds as large and as bright as the volumetric ones). 0 = the look
+// of 1.10 (bright cyan and white streaks on the waves facing a low sun).
+#define WATER_STYLE 1 // [0 1]
 #define WATER_SHORE_FOAM
 // Mist lying on the water at dawn.
 #define WATER_MIST
@@ -88,6 +93,10 @@ const float shadowDistance = 160.0; // [64.0 96.0 128.0 160.0 192.0 224.0 256.0]
 #define WATER_CAUSTICS
 #define CAUSTICS_STRENGTH 1.0 // [0.5 0.75 1.0 1.5 2.0]
 #define CLOUD_REFLECTIONS
+// Where screen-space reflections miss, the water traces a short ray through the block
+// volume of the colored lights: the shore and the trees are mirrored instead of the
+// bright sky. Needs COLORED_LIGHTS; RT_REFLECTIONS already does it (with textures).
+#define WATER_REFLECTION_OCCLUSION
 #define SSR_MODE 2 // [0 1 2 3]
 // Glass and ice reflect the scene (screen space, then RT_REFLECTIONS) and the sun.
 #define GLASS_REFLECTIONS
@@ -297,6 +306,8 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #ifdef UNDERWATER_RAYS
 #endif
 #ifdef CLOUD_REFLECTIONS
+#endif
+#ifdef WATER_REFLECTION_OCCLUSION
 #endif
 #ifdef POM
 #endif

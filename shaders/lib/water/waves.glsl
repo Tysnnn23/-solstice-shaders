@@ -5,6 +5,13 @@
 
 // World-space wave amplitude (blocks) at WATER_WAVE_HEIGHT = 1.
 const float WAVE_AMPLITUDE = 0.22;
+// Typical height of a crest above the next trough (blocks) at WATER_WAVE_HEIGHT = 1,
+// calm weather (1st to 99th percentile of the height field).
+#if WATER_WAVE_STYLE == 1
+const float WAVE_CREST_HEIGHT = 0.05;
+#else
+const float WAVE_CREST_HEIGHT = 0.15;
+#endif
 
 float waveTime() { return frameTimeCounter * WATER_WAVE_SPEED; }
 
