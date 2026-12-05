@@ -253,6 +253,17 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #define SUN_HALO
 // Moonlight and the moonlit sky lean blue-grey, as the dark-adapted eye sees them (off: the physical, slightly warm moonlight).
 #define COOL_MOONLIGHT
+// Look of the night. 0 = classic (1.12). 1 = realistic night: the dark-adapted eye sees the
+// moonlit world blue-white, its shadows deep blue and the lamps warm (scotopic vision model,
+// Thompson et al. 2002), deep blue sky darker than the moonlit ground, crisp moon with a glow
+// and a wide aureole, fine stars that fade under a bright moon, dark new-moon nights.
+#define NIGHT_STYLE 1 // [0 1]
+// Brightness of the night as the eye adapts to it (NIGHT_STYLE 1).
+#define NIGHT_BRIGHTNESS 1.0 // [0.5 0.7 0.85 1.0 1.2 1.4 1.7 2.0]
+// Brightness of the moonlight and the moonlit sky (NIGHT_STYLE 1).
+#define MOON_BRIGHTNESS 1.0 // [0.5 0.75 1.0 1.25 1.5 2.0]
+// Contrast of the night: depth of the moon shadows and of the dark parts (NIGHT_STYLE 1).
+#define NIGHT_CONTRAST 1.0 // [0.0 0.5 0.75 1.0 1.25 1.5 2.0]
 #define RAINBOW
 #define FOG_DENSITY 1.0 // [0.0 0.25 0.5 0.75 1.0 1.5 2.0 3.0]
 #define BORDER_FOG

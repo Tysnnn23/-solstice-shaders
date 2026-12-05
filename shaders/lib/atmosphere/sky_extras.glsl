@@ -98,8 +98,11 @@ vec3 shootingStars(vec3 dir) {
 }
 #endif
 
+// Custom uniform: 1 in cold biomes, smoothed (shaders.properties). Declared whatever
+// AURORA is: the fireflies of AMBIENT_LIFE read it too.
+uniform float coldSmooth;
+
 #if AURORA > 0
-uniform float coldSmooth; // custom uniform: 1 in cold biomes, smoothed (shaders.properties)
 
 // How strong the aurora is tonight (0 = none). Mode 1: always above cold biomes, and
 // one night out of three elsewhere. Mode 2: every night.

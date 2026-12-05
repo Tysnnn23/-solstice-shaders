@@ -301,7 +301,9 @@ float rainSlice(vec3 pos, vec2 lean, float viewDist) {
 #endif
 
 vec3 ambientAndBlock(vec3 n, vec2 lm) {
-    vec3 light = skyIrradiance(n) * skylightFalloff(lm.y) + minimumLight();
+    // Cave floor light; under the open night sky the sky is the ambient (NIGHT_STYLE 1).
+    float sunY = normalize(mat3(gbufferModelViewInverse) * sunPosition).y;
+    vec3 light = skyIrradiance(n) * skylightFalloff(lm.y) + minimumLightSky(lm.y, nightAmount(sunY));
     light += blockLighting(lm.x, playerPos, n, n);
 #ifdef HAND_LIGHT
     light += handLighting(playerPos, n);

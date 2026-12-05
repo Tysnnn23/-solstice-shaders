@@ -30,6 +30,9 @@ flat out vec3 lightColor;
 flat out vec3 sunTransmittance;
 flat out vec3 zenithTransmittance;
 flat out float emissionScale;
+#if NIGHT_STYLE == 1
+flat out float moonDiscScale;   // local adaptation of the eye to the moon disk (1 by day)
+#endif
 uniform sampler2D colortex3;
 #ifdef USE_ROOM_ESTIMATE
 // The room estimate of composite_taa (lib/lighting/indoor.glsl), from the last frame.
@@ -47,9 +50,21 @@ void main() {
     // Glowing surfaces follow the eye adaptation only halfway: a lamp must not burn to
     // white because the cave around it is dark, nor look dead in full daylight.
     float exposureNow = texelFetch(colortex3, ivec2(0), 0).a;
-    if (!(exposureNow > 0.01 && exposureNow < 100.0)) exposureNow = 4.0;
+    // (Up to 200 outdoors at night with NIGHT_STYLE 1: same validity range as `final`.)
+    if (!(exposureNow > 0.01 && exposureNow < 1e4)) exposureNow = 4.0;
     emissionScale = EMISSION_STRENGTH * clamp(sqrt(4.0 / exposureNow), 0.6, 2.0);
+#if NIGHT_STYLE == 1
+    // Past the cave cap (outdoors at night) glowing surfaces keep following the eye
+    // adaptation halfway: a portal must not flood the rainy night with glare.
+    if (exposureNow > 32.0) emissionScale *= sqrt(32.0 / exposureNow);
+#endif
     sunDir   = normalize(mat3(gbufferModelViewInverse) * sunPosition);
+#if NIGHT_STYLE == 1
+    // Looking at the moon, the eye adapts to it locally: its seas show, the disk is not a
+    // white blob thousands of times over the white point of the dark-adapted eye. Its
+    // brightest part lands just under the top of the display curve.
+    moonDiscScale = mix(1.0, min(1.0, 2.2 / (exposureNow * exp2(EXPOSURE_BIAS) * moonDiskPeak())), nightAmount(sunDir.y));
+#endif
     moonDir  = normalize(mat3(gbufferModelViewInverse) * moonPosition);
     lightDir = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
     lightColor = skyConstant(SKYC_LIGHT);
@@ -126,6 +141,9 @@ flat in vec3 lightColor;
 flat in vec3 sunTransmittance;
 flat in vec3 zenithTransmittance;
 flat in float emissionScale;
+#if NIGHT_STYLE == 1
+flat in float moonDiscScale;
+#endif
 
 /* RENDERTARGETS: 0 */
 layout(location = 0) out vec4 outColor;
@@ -143,16 +161,35 @@ vec3 renderSky(vec3 dir, float dither) {
     sky *= twilightTint(dir, sunDir);
     sky += sunDisk(dir, sunDir, sunTransmittance * horizonFade);
     sky += sunGlare(dir, sunDir, sunTransmittance * horizonFade) * (1.0 - 0.8 * rainStrength);
+#if NIGHT_STYLE == 1
+    sky += moonDisk(dir, moonDir, viewT) * moonDiscScale;
+#else
     sky += moonDisk(dir, moonDir, viewT);
+#endif
+    vec3 night = viewT * (1.0 - rainStrength) * smoothstep(0.06, -0.14, sunDir.y);
+#if NIGHT_STYLE == 1
+    // Glow and aureole of the moon (phase-dependent), finer stars whose blur follows the
+    // pixel size. A night without a moon shows the Milky Way; a bright moon washes it out.
+    float phaseLight = moonPhaseLight();
+    sky += moonGlowNight(dir, moonDir, viewT, phaseLight, wetness, moonDiscScale) * (1.0 - 0.8 * rainStrength);
+    float pixelAngle = 2.0 / (viewHeight * gbufferProjection[1][1]);
+    sky += starFieldNight(dir, sunDir, pixelAngle) * viewT * (1.0 - rainStrength) * smoothstep(0.1, -0.1, sunDir.y);
+    float moonWash = phaseLight * smoothstep(-0.05, 0.3, moonDir.y);
+#else
     // Soft halo of the moon in the haze.
     sky += viewT * moonIlluminance * 0.02 * exp((dot(dir, moonDir) - 1.0) * 180.0);
-    vec3 night = viewT * (1.0 - rainStrength) * smoothstep(0.06, -0.14, sunDir.y);
     // Stars come out in the twilight and are gone in daylight.
     sky += starField(dir, sunDir) * viewT * (1.0 - rainStrength) * smoothstep(0.1, -0.1, sunDir.y);
+#endif
     if (maxOf(night) > 1e-4) {
 #ifdef NIGHT_SKY
         vec3 c = toCelestialFrame(dir, sunDir);
+  #if NIGHT_STYLE == 1
+        // Milky Way as bright as the dark sky around it (it is unresolved starlight).
+        sky += (milkyWay(c) * (0.05 / (1.0 + 6.0 * moonWash)) + planets(c) + airglow(dir) * 0.3 + shootingStars(dir)) * night;
+  #else
         sky += (milkyWay(c) + planets(c) + airglow(dir) + shootingStars(dir)) * night;
+  #endif
 #endif
 #if AURORA > 0
         float amount = auroraAmount();
@@ -499,7 +536,9 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao, float
 #endif
     blockLight *= aoColor;
     diffuse += blockLight;
-    diffuse += minimumLight() * aoColor;
+    // Cave floor light; under the open night sky the sky is the ambient (NIGHT_STYLE 1).
+    vec3 minLight = minimumLightSky(g.lightmap.y, nightAmount(sunDir.y));
+    diffuse += minLight * aoColor;
 #if defined WORLD_OVERWORLD && defined LIGHTNING_FLASH
     {
         // The light comes from the channel, high above the point struck: faces turned
@@ -541,7 +580,7 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao, float
     // from the room uses `ambient`, which already carries it (and the room light).
     color += envSpecular(envSky * indoorSky, specAlbedo, g.lightmap.y, ao, n, g.flatNormal, v, roughness, ambient) * (1.0 - ssrShare);
     // Nearby block lights seen in glossy surfaces (keeps metals readable in caves).
-    color += (blockLight + minimumLight() * ao) * specAlbedo;
+    color += (blockLight + minLight * ao) * specAlbedo;
 
 #if defined RAIN_SPLASHES && RAIN_STYLE == 0
     // Spray of the rain drops bursting on the ground: a faint matte haze, never a white

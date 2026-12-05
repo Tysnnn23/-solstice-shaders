@@ -184,6 +184,23 @@ void main() {
 #endif
     // All curves meet at an average luminance of 0.25 (open daylight).
     float target = 0.18 / (pow(avgLum, slope) * pow(0.25, 1.0 - slope));
+#if NIGHT_STYLE == 1 && defined WORLD_OVERWORLD
+    // Outdoors at night the eye goes further into dark adaptation (rod vision) than the
+    // cap of the caves allows: a moonlit landscape sits in the middle of the display
+    // curve, where it keeps its contrast, instead of its toe, where it turned to mud. The
+    // display transform then pushes what is darker than it further down and turns it
+    // blue (lib/post/night_vision.glsl). A moonless night reaches the cap: it stays
+    // darker than a moonlit one. Only while the view itself is dim enough for the rods
+    // (a moonlit landscape averages ~0.0007): a lamp-lit room or village square at night
+    // is seen with the cones and keeps the classic adaptation.
+    float nightOut = nightAmount(normalize(mat3(gbufferModelViewInverse) * sunPosition).y) * smoothstep(0.1, 0.6, eyeSkyLight())
+                   * (1.0 - smoothstep(0.0012, 0.004, avgLum));
+    if (nightOut > 0.0) {
+        target *= mix(1.0, 1.3 * NIGHT_BRIGHTNESS, nightOut);
+        // Overcast and rainy nights are the darkest: the eye gets less far.
+        maxExposure = mix(maxExposure, 200.0 * NIGHT_BRIGHTNESS * (1.0 - 0.5 * rainStrength), nightOut);
+    }
+#endif
     target = clamp(target, 0.08, maxExposure);
     // No usable sample at all (or a driver that lets NaN through clamp): manual estimate.
     if (sumW < 1e-4 || !(target >= 0.08 && target <= maxExposure)) target = manualExposure();

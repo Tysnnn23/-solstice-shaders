@@ -9,6 +9,9 @@
 #include "/lib/common/space.glsl"
 #include "/lib/post/tonemap.glsl"
 #include "/lib/post/bloom.glsl"
+#if NIGHT_STYLE == 1
+#include "/lib/post/night_vision.glsl"
+#endif
 
 uniform sampler2D colortex3;
 uniform sampler2D colortex4;
@@ -33,6 +36,9 @@ flat out float exposure;
 flat out vec3 whiteBalance;
 flat out float daylight;
 flat out float photopic;
+#if NIGHT_STYLE == 1
+flat out float nightView;   // outdoors at night: share of the night vision model
+#endif
 #if defined DOF && defined TAA
 flat out float focusD;
 #endif
@@ -49,6 +55,14 @@ void main() {
     daylight = smoothstep(0.03, 0.3, sunDirW.y) * (1.0 - 0.8 * rainStrength) * smoothstep(0.1, 0.6, eyeSkyLight());
 #ifndef WORLD_OVERWORLD
     daylight = 0.0;
+#endif
+#if NIGHT_STYLE == 1
+    // The eye under the open night sky (in a cave or a lamp-lit room at night it keeps the
+    // classic Purkinje shift). 0 by day: the day is untouched.
+    nightView = nightAmount(sunDirW.y) * smoothstep(0.1, 0.6, eyeSkyLight());
+  #ifndef WORLD_OVERWORLD
+    nightView = 0.0;
+  #endif
 #endif
 #ifdef USE_INDOOR_ADAPTATION
     // In a room by day the eye is adapted to daylight (cone vision): no Purkinje shift on
@@ -82,6 +96,9 @@ void main() {
 #ifdef FSH
 flat in float daylight;
 flat in float photopic;
+#if NIGHT_STYLE == 1
+flat in float nightView;
+#endif
 uniform sampler2D colortex0;
 #if !(defined DOF && defined TAA)
 uniform sampler2D depthtex0;
@@ -254,6 +271,16 @@ void main() {
     }
 #endif
 
+#if NIGHT_STYLE == 1
+    // Night vision of the eye (lib/post/night_vision.glsl), outdoors at night; blended
+    // with the classic shift below at dusk, at dawn and on the way indoors.
+    float rods = 0.0;
+    if (nightView > 0.0) {
+        vec4 nv = nightVisionColor(color);
+        rods = nv.a;
+        color = mix(purkinjeClassic(color, photopic), nv.rgb, nightView);
+    } else
+#endif
     // Purkinje shift: in very dim light the eye relies on rods, which see no color
     // and peak in the blue-green. Applied on absolute scene luminance.
     if (PURKINJE > 0.0) {
@@ -284,6 +311,10 @@ void main() {
 #endif
     color *= exposure * whiteBalance;
     color = tonemap(color);
+#if NIGHT_STYLE == 1
+    // Low-key night picture: the dim parts darken, the lamps stay lamps.
+    if (nightView > 0.0) color = nightDisplayTone(color, rods, nightView);
+#endif
 #if defined LENS_FLARE && defined WORLD_OVERWORLD
     color += lensFlare(texcoord);
 #endif
