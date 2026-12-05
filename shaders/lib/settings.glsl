@@ -132,8 +132,12 @@ const float shadowDistance = 160.0; // [64.0 96.0 128.0 160.0 192.0 224.0 256.0]
 
 // ---------------------------------------------------------------- Water & reflections
 #define WATER_WAVES
-// 0 = classic (long regular swells), 1 = natural (swell + choppy ripples in gusty patches).
-#define WATER_WAVE_STYLE 1 // [0 1]
+// 0 = classic (long regular swells), 1 = natural (swell + choppy ripples in gusty patches),
+// 2 = gentle swell (smooth rolling waves about a block long, reflection-driven contrast).
+#define WATER_WAVE_STYLE 2 // [0 1 2]
+// Gentle swell only: steps of the parallax march through the waves (0 = off). Seen at a
+// grazing angle the crests hide the backs of the waves behind them.
+#define WATER_WAVE_PARALLAX 8 // [0 4 8 12]
 #define WATER_WAVE_HEIGHT 1.0 // [0.0 0.25 0.5 0.75 1.0 1.5 2.0]
 #define WATER_WAVE_SPEED 1.0 // [0.5 0.75 1.0 1.5 2.0]
 #define WATER_OCTAVES 6 // [3 4 6 8]

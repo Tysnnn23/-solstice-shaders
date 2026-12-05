@@ -1200,9 +1200,13 @@ SCENES = {
     "pool_night":  dict(world="poolside", cam=(-5.5, 64.8, -5.0), target=(7.0, 64.2, 1.0), time=18000),
     "pool_rain":   dict(world="poolside", cam=(-5.5, 64.8, -5.0), target=(7.0, 64.2, 1.0), time=11300, rain=1.0),
     "pool_dry":    dict(world="poolside", cam=(-3.0, 64.8, 13.0), target=(7.0, 64.2, 18.0), time=11300),
+    # Gentle swell on a large lake at dusk, 1.8 blocks above the water, looking down about
+    # 30 degrees east (away from the afterglow) towards a wooded shore 30 blocks away with two
+    # boats (reference framing).
+    "waves_dusk":  dict(world="lakedusk", cam=(-28.0, 64.7, 0.0), target=(-19.3, 59.7, 0.0), time=13000, far=256.0),
 }
-WORLD_DIRS = {"beamroom": "world0", "beamroom_planks": "world0", "lamps": "world0", "room": "world0", "gallery": "world0", "gallery_lit": "world0", "leakhouse": "world0", "leakdark": "world0", "overworld": "world0", "sea": "world0", "lab": "world0", "nether": "world-1", "end": "world1", "lamplab": "world0", "poolside": "world0", "cornell": "world0", "cornell_lit": "world0"}
-WORLD_BUILDERS = {"beamroom": S.beamroom, "beamroom_planks": lambda: S.beamroom("planks"), "lamps": S.lamps, "room": S.room, "gallery": S.gallery, "gallery_lit": lambda: S.gallery(True), "leakhouse": S.leakhouse, "leakdark": lambda: S.leakhouse(False), "overworld": S.overworld, "sea": S.sea, "lab": S.lab, "nether": S.nether, "end": S.end, "lamplab": S.lamplab, "poolside": S.poolside, "cornell": S.cornell, "cornell_lit": lambda: S.cornell(True)}
+WORLD_DIRS = {"beamroom": "world0", "beamroom_planks": "world0", "lamps": "world0", "room": "world0", "gallery": "world0", "gallery_lit": "world0", "leakhouse": "world0", "leakdark": "world0", "overworld": "world0", "sea": "world0", "lab": "world0", "nether": "world-1", "end": "world1", "lamplab": "world0", "poolside": "world0", "lakedusk": "world0", "cornell": "world0", "cornell_lit": "world0"}
+WORLD_BUILDERS = {"beamroom": S.beamroom, "beamroom_planks": lambda: S.beamroom("planks"), "lamps": S.lamps, "room": S.room, "gallery": S.gallery, "gallery_lit": lambda: S.gallery(True), "leakhouse": S.leakhouse, "leakdark": lambda: S.leakhouse(False), "overworld": S.overworld, "sea": S.sea, "lab": S.lab, "nether": S.nether, "end": S.end, "lamplab": S.lamplab, "poolside": S.poolside, "lakedusk": S.lakedusk, "cornell": S.cornell, "cornell_lit": lambda: S.cornell(True)}
 
 
 def main():

@@ -153,13 +153,17 @@ screen.WATER=Eau et reflets
 option.WATER_WAVES=Vagues
 option.WATER_WAVES.comment=Vagues animées à la surface de l'eau.
 option.WATER_WAVE_STYLE=Style des vagues
-option.WATER_WAVE_STYLE.comment=Naturel : longue houle portant un clapot serré, plus agité par rafales qui dérivent. Classique : la longue houle régulière des versions précédentes.
+option.WATER_WAVE_STYLE.comment=Houle douce : vagues rondes et lisses d'environ un bloc de long, aux crêtes fines, éclairées par le reflet du ciel et de la rive. Naturel : longue houle portant un clapot serré, plus agité par rafales qui dérivent. Classique : la longue houle régulière des versions précédentes.
 value.WATER_WAVE_STYLE.0=Classique
 value.WATER_WAVE_STYLE.1=Naturel
+value.WATER_WAVE_STYLE.2=Houle douce
 option.WATER_WAVE_HEIGHT=Hauteur des vagues
 option.WATER_WAVE_SPEED=Vitesse des vagues
 option.WATER_OCTAVES=Détail des vagues
 option.WATER_OCTAVES.comment=Nombre de couches de vagues. Plus = rides plus fines, un peu plus lent.
+option.WATER_WAVE_PARALLAX=Relief des vagues
+option.WATER_WAVE_PARALLAX.comment=Houle douce seulement. Nombre de pas pour trouver où le regard touche les vagues : vues en rasant, les crêtes cachent le dos des vagues derrière elles et la houle au loin forme de fines lignes de crête nettes. Désactivé = eau plate avec les normales des vagues. Plus de pas = plus exact, plus lent.
+value.WATER_WAVE_PARALLAX.0=Désactivé
 option.WATER_REFRACTION=Réfraction
 option.WATER_REFRACTION.comment=À quel point les vagues déforment ce qui est sous l'eau.
 option.WATER_CLARITY=Clarté de l'eau
