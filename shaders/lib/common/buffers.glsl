@@ -47,6 +47,16 @@
                                                volume, or beyond the shadow map for the sun bounce).
  colortex12 RG16F           half   yes         Ray-traced block light (RT_BLOCKLIGHT): r = visible share accumulated,
                                                g = share of frames with a light in reach.
+ colortex13 RGBA32F         1/8    no          Local exposure (LOCAL_EXPOSURE, lib/post/local_exposure.glsl),
+                                               own size: size.buffer.colortex13 = 0.125 0.125. composite10
+                                               (8x8 pixels per texel): r = mean EV, g = mean EV^2,
+                                               b = bright share (sky-lit), a = mean bright share x EV;
+                                               composite11: horizontal blur; composite12: rg = guided-filter
+                                               coefficients a, b, b = bright mean EV, a = area weight, read
+                                               by final. 32-bit floats on purpose:
+                                               the variance is mean(EV^2) - mean(EV)^2 with EV up to ~12,
+                                               half floats (ulp 0.06 at 64) would leave it noisy. The
+                                               buffer is 1/64 of the screen (0.5 MB at 1080p).
 
  Shadow buffers (shadow pass, shadowMapResolution, see lib/programs/shadow.glsl):
  shadowcolor0 RGBA8  (default) rgb = transmittance of the closest translucent caster,
@@ -57,6 +67,12 @@
 
  The half-resolution passes use `scale.<pass> = 0.5` and recompute their uv from
  gl_FragCoord, so they stay correct even if the scale directive were ignored.
+ colortex13 is the only buffer with its own size: its passes (composite10-12) render at
+ that size (Iris sets the viewport from the draw buffer), and every read goes through uv.
+
+ Composite pass map: composite (volumetric light), composite1 (clouds), composite2 (main:
+ water, glass, reflections, rain), composite3-5 (DOF), composite6 (TAA, eye adaptation),
+ composite7 (motion blur), composite8-9 (bloom), composite10-12 (local exposure), final.
 ================================================================================
 */
 
@@ -74,6 +90,7 @@ const int colortex9Format = RGBA16F;
 const int colortex10Format = RGBA16F;
 const int colortex11Format = RGBA16F;
 const int colortex12Format = RG16F;
+const int colortex13Format = RGBA32F;
 
 const bool colortex0Clear = false;
 const bool colortex1Clear = true;
@@ -92,6 +109,7 @@ const vec4 colortex9ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 const bool colortex10Clear = false;
 const bool colortex11Clear = false;
 const bool colortex12Clear = false;
+const bool colortex13Clear = false;
 */
 
 // Sky LUT layout inside colortex4 (texels).

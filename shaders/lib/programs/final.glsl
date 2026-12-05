@@ -1,4 +1,5 @@
-// final: exposure, white balance, tonemap, grading, vignette, dithering.
+// final: exposure (global, then local: LOCAL_EXPOSURE), white balance, tonemap, grading,
+// vignette, dithering.
 #include "/lib/settings.glsl"
 #include "/lib/common/uniforms.glsl"
 #include "/lib/common/math.glsl"
@@ -175,6 +176,12 @@ vec2 heatHazeOffset(vec2 fragCoord) {
 #include "/lib/post/lens_water.glsl"
 #endif
 
+#ifdef LOCAL_EXPOSURE
+#include "/lib/post/local_exposure.glsl"
+// Coefficients of the local exposure (composite12, 1/8 resolution).
+uniform sampler2D colortex13;
+#endif
+
 in vec2 texcoord;
 flat in float exposure;
 flat in vec3 whiteBalance;
@@ -257,6 +264,14 @@ void main() {
         color = mix(color, scotopic * rodTint, rods);
     }
 
+#ifdef LOCAL_EXPOSURE
+    // Local exposure gain (lib/post/local_exposure.glsl), from this pixel's EV (the guide)
+    // and the smooth coefficients of its neighbourhood.
+    vec2 leRes = leSize();
+    vec4 leCoef = leSampleBSpline(colortex13, gl_FragCoord.xy / viewSize * leRes, leRes);
+    float localGain = leGain(leCoef, leEv(color, leLogExposure(exposure)), LOCAL_EXPOSURE_STRENGTH);
+#endif
+
 #ifdef BLOOM
     // Energy-conserving: a small fraction of the light is spread by the lens. More of
     // it in rain and fog (droplets scatter), and underwater.
@@ -264,6 +279,9 @@ void main() {
     color = mix(color, bloomAt(texcoord), bloomAmount);
 #endif
 
+#ifdef LOCAL_EXPOSURE
+    color *= localGain;
+#endif
     color *= exposure * whiteBalance;
     color = tonemap(color);
 #if defined LENS_FLARE && defined WORLD_OVERWORLD
