@@ -1033,6 +1033,8 @@ SCENES = {
     "clouds_frontlit": dict(world="overworld", cam=(-8, 74, 40), target=(60, 96, 10), time=8500),
     "clouds_dusk_east": dict(world="overworld", cam=(-8, 74, 40), target=(60, 92, 30), time=12200),
     # Night clouds without a moon (new moon): dark shapes against the stars.
+    # Night clouds against the moon (full moon, ~40 degrees up): silver edges.
+    "clouds_moon": dict(world="overworld", cam=(-8, 74, 40), target=(-43, 103, 68), time=20000, cold=1.0),
     "clouds_newmoon": dict(world="overworld", cam=(-8, 74, 40), target=(30, 92, -20), time=20000, cold=1.0, moonPhase=4),
     "rain_lake":   dict(world="overworld", cam=(-10, 68, 36), target=(5, 61, 18), time=6000, rain=1.0),
     "rain_water_close": dict(world="overworld", cam=(-2, 64.2, 27), target=(4, 62, 20), time=6000, rain=1.0),

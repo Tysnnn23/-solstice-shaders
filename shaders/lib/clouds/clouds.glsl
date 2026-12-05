@@ -453,6 +453,7 @@ vec4 renderClouds(vec3 dir, float maxDist, float dither, vec3 lightDir, vec3 lig
         float moonlit = smoothstep(0.02, -0.08, sunW.y);
         float msScale = mix(1.0, 0.5, smoothstep(0.0, 0.9, mu)) * mix(1.0, 0.3, moonlit);
         for (int k = 1; k < CLOUD_MS_OCTAVES; ++k) ph[k] *= msScale;
+        ph[0] *= mix(1.0, 1.8, moonlit);
 #endif
         // Rain clouds are thicker and hold more water: darker, greyer.
 #if CLOUD_STYLE >= 1
