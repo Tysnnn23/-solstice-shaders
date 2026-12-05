@@ -326,6 +326,20 @@ option.DRAGON_DEATH_FX=Mort du dragon
 option.DRAGON_DEATH_FX.comment=Le corps de l'Ender Dragon se consume peu à peu, avec des bords incandescents, des rayons de lumière violette et une lueur qui éclaire l'île.
 option.DRAGON_RAY_STRENGTH=Force des rayons du dragon
 option.DRAGON_RAY_STRENGTH.comment=Luminosité des rayons de lumière à la mort de l'Ender Dragon.
+option.SUN_BOUNCE=Rebond du soleil
+option.SUN_BOUNCE.comment=Une tache de soleil au sol éclaire la pièce autour d'elle, chaude ou colorée comme le sol : lumière renvoyée par les surfaces ensoleillées des pièces, des entrées de grotte et des sous-bois. Le path tracing le fait lui-même quand il est actif.
+option.SUN_BOUNCE_STRENGTH=Force du rebond du soleil
+option.SUN_BOUNCE_STRENGTH.comment=Quantité de lumière du soleil renvoyée. 1.0 = physique.
+option.SUN_BOUNCE_SAMPLES=Qualité du rebond du soleil
+option.SUN_BOUNCE_SAMPLES.comment=Points rassemblés par pixel et par image. Plus = moins de grain après un mouvement de caméra, plus lent.
+option.INDOOR_SKY=Lumière du jour en intérieur
+option.INDOOR_SKY.comment=Sous un toit, la lumière du ciel baisse comme à travers de vraies fenêtres, bien plus vite que la lumière vanilla : la tache de soleil et son rebond éclairent la pièce, les coins loin des fenêtres restent sombres. Demande les lumières colorées ; le path tracing le fait lui-même.
+option.INDOOR_SHAFTS=Rayons de soleil en intérieur
+option.INDOOR_SHAFTS.comment=Poussière dans l'air d'une pièce en journée : les rayons du soleil qui entrent par les fenêtres deviennent visibles. Demande la lumière volumétrique.
+option.INDOOR_DUST=Poussière en intérieur
+option.INDOOR_DUST.comment=Quantité de poussière dans l'air des pièces (rayons de soleil en intérieur).
+option.INDOOR_ADAPTATION=Adaptation de l'œil en intérieur
+option.INDOOR_ADAPTATION.comment=Dans une pièce en journée, l'œil s'adapte complètement à la pièce : elle reste lisible, la tache de soleil et les fenêtres restent bien plus claires. Rien ne change dehors, la nuit et dans les grottes.
 option.PATH_TRACING=Path tracing (GI)
 option.PATH_TRACING.comment=Lumière indirecte calculée par des rayons lancés dans les blocs autour du joueur : lumière renvoyée par le sol et les murs, couleurs qui débordent, ciel bloqué sous les surplombs et dans les grottes. Nécessite les lumières colorées. Coûteux.
 option.PT_STEPS=Portée des rayons

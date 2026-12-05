@@ -326,6 +326,20 @@ option.DRAGON_DEATH_FX=Dragon death
 option.DRAGON_DEATH_FX.comment=The body of the Ender Dragon burns away little by little, with glowing edges, shafts of violet light and a glow that lights the island.
 option.DRAGON_RAY_STRENGTH=Dragon ray strength
 option.DRAGON_RAY_STRENGTH.comment=Brightness of the shafts of light when the Ender Dragon dies.
+option.SUN_BOUNCE=Sun bounce
+option.SUN_BOUNCE.comment=A patch of sun on the floor lights the room around it, warm or colored like the floor: sunlight sent back by the sunlit surfaces of rooms, cave mouths and undergrowth. Path tracing does it itself when on.
+option.SUN_BOUNCE_STRENGTH=Sun bounce strength
+option.SUN_BOUNCE_STRENGTH.comment=Amount of sunlight sent back. 1.0 = physical.
+option.SUN_BOUNCE_SAMPLES=Sun bounce quality
+option.SUN_BOUNCE_SAMPLES.comment=Points gathered per pixel and frame. More = less grain after a camera move, slower.
+option.INDOOR_SKY=Indoor daylight
+option.INDOOR_SKY.comment=Under a roof the sky light fades the way it does through real windows, much faster than the vanilla light: the patch of sun and its bounce carry the room, corners far from the windows get dark. Needs colored lights; path tracing does it itself.
+option.INDOOR_SHAFTS=Indoor sunbeams
+option.INDOOR_SHAFTS.comment=Dust in the air of a room by day: the beams of sun coming through the windows show. Needs volumetric light.
+option.INDOOR_DUST=Indoor dust
+option.INDOOR_DUST.comment=Amount of dust in the air of rooms (indoor sunbeams).
+option.INDOOR_ADAPTATION=Indoor eye adaptation
+option.INDOOR_ADAPTATION.comment=In a room by day the eye adapts fully to the room: the room stays readable while the patch of sun and the windows stay far brighter. Outdoors, at night and in caves nothing changes.
 option.PATH_TRACING=Path tracing (GI)
 option.PATH_TRACING.comment=Indirect light computed with rays cast through the blocks around the player: light bounced by the ground and walls, color bleeding, sky blocked under overhangs and in caves. Needs colored lights. Expensive.
 option.PT_STEPS=Ray reach

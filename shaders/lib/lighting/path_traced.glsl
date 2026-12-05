@@ -1,12 +1,19 @@
 // Reads the path-traced indirect light (lib/programs/deferred_pt.glsl) at full
 // resolution: depth- and normal-aware 3x3 filter of the half-resolution result, wider
 // where the history is still short (just disoccluded, noisy).
-// Requires: uniforms, math, encoding. Defines USE_PATH_TRACING when available.
+// Without path tracing, the same pass and filter carry the sun bounce (SUN_BOUNCE,
+// lib/lighting/sun_bounce.glsl): samplePathTraced() then returns that light alone.
+// Requires: uniforms, math, encoding. Defines USE_PATH_TRACING or USE_SUN_BOUNCE when available.
 #ifndef SOLSTICE_PATH_TRACED
 #define SOLSTICE_PATH_TRACED
 
 #if defined PATH_TRACING && defined COLORED_LIGHTS && defined IRIS_FEATURE_CUSTOM_IMAGES
 #define USE_PATH_TRACING
+#elif defined SUN_BOUNCE && defined SHADOWS && defined WORLD_OVERWORLD
+#define USE_SUN_BOUNCE
+#endif
+
+#if defined USE_PATH_TRACING || defined USE_SUN_BOUNCE
 uniform sampler2D colortex10;
 uniform sampler2D colortex11;
 
@@ -45,7 +52,7 @@ vec4 samplePathTraced(vec2 fragCoord, float dist, vec3 flatNormal) {
     return vec4(sum / wsum, weight / wsum);
 }
 
-#if defined RT_BLOCKLIGHT
+#if defined RT_BLOCKLIGHT && defined USE_PATH_TRACING
 #define USE_RT_BLOCKLIGHT_SHADOW
 uniform sampler2D colortex12;
 

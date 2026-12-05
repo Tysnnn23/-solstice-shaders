@@ -20,6 +20,10 @@ uniform sampler2D colortex4;
 #define SKY_LUT_SAMPLER colortex4
 #include "/lib/atmosphere/atmosphere.glsl"
 #include "/lib/post/dof.glsl"
+#if defined INDOOR_ADAPTATION && defined AUTO_EXPOSURE && defined WORLD_OVERWORLD
+#define USE_INDOOR_ADAPTATION
+#include "/lib/lighting/indoor.glsl"
+#endif
 
 // Manual exposure: sky- and block-light based estimate (used when AUTO_EXPOSURE is off,
 // and as a sanity anchor for the automatic one).
@@ -69,10 +73,20 @@ void main() {
     float avgLum = exp2(sumLog / max(sumW, 1e-6));
     // Partial adaptation: night stays darker than day, caves darker than outdoors.
     // In the dark the eye adapts less than a camera would: lights stay lights.
-    float target = 0.18 / (pow(avgLum, 0.75) * pow(0.25, 0.25));
-    target = clamp(target, 0.08, 32.0);
+    float slope = 0.75;
+    float maxExposure = 32.0;
+#ifdef USE_INDOOR_ADAPTATION
+    // In a room by day the eye is in daylight vision and adapts fully to the room: the
+    // room reads, the patch of sun and the windows stay far brighter (and bloom).
+    float indoor = indoorDaylight();
+    slope = mix(0.75, 1.0, indoor);
+    maxExposure = mix(32.0, 64.0, indoor);
+#endif
+    // All curves meet at an average luminance of 0.25 (open daylight).
+    float target = 0.18 / (pow(avgLum, slope) * pow(0.25, 1.0 - slope));
+    target = clamp(target, 0.08, maxExposure);
     // No usable sample at all (or a driver that lets NaN through clamp): manual estimate.
-    if (sumW < 1e-4 || !(target >= 0.08 && target <= 32.0)) target = manualExposure();
+    if (sumW < 1e-4 || !(target >= 0.08 && target <= maxExposure)) target = manualExposure();
     if (!valid) {
         exposure = target;
     } else {

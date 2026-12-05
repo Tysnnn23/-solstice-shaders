@@ -1094,9 +1094,16 @@ SCENES = {
     "lab_pen14": dict(world="lab", cam=(12.932, 75.0, -11.726), target=(12.932, 69.0, -11.926), time=10000),
     "lab_pen18": dict(world="lab", cam=(16.484, 75.0, -13.562), target=(16.484, 69.0, -13.762), time=10000),
     "lab_glass_tint": dict(world="lab", cam=(12.6, 67.2, 23.6), target=(15.5, 65, 21.5), time=1500),
+    # Interior lighting (world "room"): sunlight through plain glass windows into a closed
+    # room, no block light. White walls and a plank floor (house A), plank walls (house B).
+    "interior_morning": dict(world="room", cam=(2.0, 65.6, 6.8), target=(9.0, 64.6, 2.5), time=2500),
+    "interior_morning_back": dict(world="room", cam=(8.6, 65.6, 6.6), target=(1.5, 65.0, 2.0), time=2500),
+    "interior_evening": dict(world="room", cam=(2.0, 65.6, 7.0), target=(9.5, 64.6, 3.5), time=11600),
+    "interior_evening_window": dict(world="room", cam=(8.6, 65.6, 6.6), target=(0.5, 65.6, 4.0), time=11600),
+    "cabin_morning": dict(world="room", cam=(2.0, 65.6, -13.2), target=(9.0, 64.6, -17.5), time=2500),
 }
-WORLD_DIRS = {"leakhouse": "world0", "leakdark": "world0", "overworld": "world0", "sea": "world0", "lab": "world0", "nether": "world-1", "end": "world1"}
-WORLD_BUILDERS = {"leakhouse": S.leakhouse, "leakdark": lambda: S.leakhouse(False), "overworld": S.overworld, "sea": S.sea, "lab": S.lab, "nether": S.nether, "end": S.end}
+WORLD_DIRS = {"room": "world0", "leakhouse": "world0", "leakdark": "world0", "overworld": "world0", "sea": "world0", "lab": "world0", "nether": "world-1", "end": "world1"}
+WORLD_BUILDERS = {"room": S.room, "leakhouse": S.leakhouse, "leakdark": lambda: S.leakhouse(False), "overworld": S.overworld, "sea": S.sea, "lab": S.lab, "nether": S.nether, "end": S.end}
 
 
 def main():

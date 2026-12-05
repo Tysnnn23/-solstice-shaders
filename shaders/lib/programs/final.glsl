@@ -13,6 +13,10 @@ uniform sampler2D colortex3;
 uniform sampler2D colortex4;
 #define SKY_LUT_SAMPLER colortex4
 #include "/lib/atmosphere/atmosphere.glsl"
+#if defined INDOOR_ADAPTATION && defined AUTO_EXPOSURE && defined WORLD_OVERWORLD
+#define USE_INDOOR_ADAPTATION
+#include "/lib/lighting/indoor.glsl"
+#endif
 #if defined DOF && defined TAA
 // Depth of field: no sharpening where the picture is out of focus.
 #define DOF_PIXEL_COC
@@ -27,6 +31,7 @@ out vec2 texcoord;
 flat out float exposure;
 flat out vec3 whiteBalance;
 flat out float daylight;
+flat out float photopic;
 #if defined DOF && defined TAA
 flat out float focusD;
 #endif
@@ -43,6 +48,13 @@ void main() {
     daylight = smoothstep(0.03, 0.3, sunDirW.y) * (1.0 - 0.8 * rainStrength) * smoothstep(0.1, 0.6, eyeSkyLight());
 #ifndef WORLD_OVERWORLD
     daylight = 0.0;
+#endif
+#ifdef USE_INDOOR_ADAPTATION
+    // In a room by day the eye is adapted to daylight (cone vision): no Purkinje shift on
+    // the shaded walls, however dark they are in absolute terms.
+    photopic = indoorDaylight();
+#else
+    photopic = 0.0;
 #endif
     gl_Position = ftransform();
     texcoord = gl_MultiTexCoord0.xy;
@@ -68,6 +80,7 @@ void main() {
 
 #ifdef FSH
 flat in float daylight;
+flat in float photopic;
 uniform sampler2D colortex0;
 #if !(defined DOF && defined TAA)
 uniform sampler2D depthtex0;
@@ -239,7 +252,7 @@ void main() {
     if (PURKINJE > 0.0) {
         float lum = luminance(color);
         float scotopic = dot(color, vec3(0.04, 0.55, 0.41));
-        float rods = PURKINJE / (1.0 + pow(lum / 0.006, 1.5));
+        float rods = PURKINJE / (1.0 + pow(lum / 0.006, 1.5)) * (1.0 - photopic);
         const vec3 rodTint = vec3(0.62, 0.78, 1.0) / 0.762;
         color = mix(color, scotopic * rodTint, rods);
     }

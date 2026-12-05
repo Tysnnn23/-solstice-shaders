@@ -36,12 +36,22 @@
                                                radius, b = near-field mask (composite3, mip-mapped by composite4).
                                                Bloom (1/4 res, composite9): rgb = weighted average of the
                                                coarse bloom levels, read by final.
- colortex10 RGBA16F         half   yes         Path tracing (deferred1, PATH_TRACING only): rgb = accumulated
+ colortex10 RGBA16F         half   yes         Path tracing (deferred1, PATH_TRACING): rgb = accumulated
                                                indirect irradiance, a = number of frames accumulated.
- colortex11 RGBA16F         half   yes         Path tracing data: r = linear depth, gb = flat normal (octahedral),
-                                               a = weight of the traced result (0 outside the voxel volume).
+                                               Without path tracing, SUN_BOUNCE: rgb = accumulated sun bounce
+                                               (reflective shadow map), a = frames accumulated.
+ colortex11 RGBA16F         half   yes         Path tracing / sun bounce data: r = linear depth, gb = flat normal
+                                               (octahedral), a = weight of the result (0 outside the voxel
+                                               volume, or beyond the shadow map for the sun bounce).
  colortex12 RG16F           half   yes         Ray-traced block light (RT_BLOCKLIGHT): r = visible share accumulated,
                                                g = share of frames with a light in reach.
+
+ Shadow buffers (shadow pass, shadowMapResolution, see lib/programs/shadow.glsl):
+ shadowcolor0 RGBA8  (default) rgb = transmittance of the closest translucent caster,
+                               a = 1 glass-like caster, 0 water. Cleared to white.
+ shadowcolor1 RGBA8  (default) SUN_BOUNCE: rgb = sqrt(linear albedo * cover) of the opaque caster,
+                               a = its normal (encodeNormalByte). Cleared to white, read only
+                               where shadowtex1 holds a caster.
 
  The half-resolution passes use `scale.<pass> = 0.5` and recompute their uv from
  gl_FragCoord, so they stay correct even if the scale directive were ignored.

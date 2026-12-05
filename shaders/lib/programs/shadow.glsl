@@ -8,6 +8,9 @@
 //   shadowcolor0 rgb = transmittance of the closest translucent caster,
 //                a   = 1 for glass-like casters, 0 for water (absorption computed later).
 // Cleared to white by Iris, so texels without a translucent caster read as "no tint".
+//   shadowcolor1 (SUN_BOUNCE, opaque casters only): rgb = sqrt(linear albedo * cover),
+//                a = normal (encodeNormalByte). cover = 1 under a roof, 0 under the open sky
+//                (see lib/lighting/sun_bounce.glsl). Read only where shadowtex1 holds a caster.
 #include "/lib/settings.glsl"
 #include "/lib/common/uniforms.glsl"
 #include "/lib/common/math.glsl"
@@ -15,6 +18,15 @@
 #include "/lib/common/materials.glsl"
 #include "/lib/common/waving.glsl"
 #include "/lib/lighting/shadow_space.glsl"
+
+// Reflective shadow map for the sun bounce: the opaque casters also store their albedo
+// and normal. The translucent pass leaves it alone (a pane above a sunlit floor must not
+// hide the floor), so it keeps a single render target. Not needed when the path tracer
+// runs (it bounces the sun itself, see lib/lighting/path_traced.glsl).
+#if defined SUN_BOUNCE && defined SHADOWS && defined WORLD_OVERWORLD && !defined PROG_SHADOW_WATER && !(defined PATH_TRACING && defined COLORED_LIGHTS && defined IRIS_FEATURE_CUSTOM_IMAGES)
+#define SHADOW_RSM
+#include "/lib/common/encoding.glsl"
+#endif
 
 #if defined COLORED_LIGHTS && defined IRIS_FEATURE_CUSTOM_IMAGES && !defined PROG_SHADOW_ENTITY
 #define VOXELIZE
@@ -165,11 +177,27 @@ void voxelizeEntity(vec3 playerPos) {
 out vec2 texcoord;
 out vec3 tint;
 flat out int materialId;
+#ifdef SHADOW_RSM
+flat out vec3 rsmNormal;  // world space
+flat out float rsmCover;  // 1 = under cover, 0 = open sky (sends no bounce light)
+#endif
 
 void main() {
     texcoord = (gl_TextureMatrix[0] * gl_MultiTexCoord0).xy;
     tint = gl_Color.rgb;
     materialId = int(mc_Entity.x + 0.5);
+#ifdef SHADOW_RSM
+    rsmNormal = mat3(shadowModelViewInverse) * normalize(gl_NormalMatrix * gl_Normal);
+  #ifdef PROG_SHADOW_ENTITY
+    // Entities move and animate: no bounce light from them (it would flicker).
+    rsmCover = 0.0;
+  #else
+    // Vanilla sky light of the face: 15 under the open sky, less under a roof, in a cave
+    // mouth or under leaves. Full weight from level 13 down.
+    float skyLevel = clamp(((gl_TextureMatrix[1] * gl_MultiTexCoord1).y - 1.0 / 32.0) * (16.0 / 15.0), 0.0, 1.0) * 15.0;
+    rsmCover = 1.0 - smoothstep(13.0, 14.8, skyLevel);
+  #endif
+#endif
 #ifdef DRAGON_DISSOLVE
     dragonAlpha = entityId == MAT_DRAGON ? gl_Color.a : 1.0;
 #endif
@@ -208,9 +236,19 @@ flat in int materialId;
 #ifdef DRAGON_DISSOLVE
 flat in float dragonAlpha;
 #endif
+#ifdef SHADOW_RSM
+flat in vec3 rsmNormal;
+flat in float rsmCover;
+#endif
 
+#ifdef SHADOW_RSM
+/* RENDERTARGETS: 0,1 */
+layout(location = 0) out vec4 outShadowColor;
+layout(location = 1) out vec4 outShadowData;
+#else
 /* RENDERTARGETS: 0 */
 layout(location = 0) out vec4 outShadowColor;
+#endif
 
 void main() {
     vec4 albedo = texture(gtexture, texcoord);
@@ -236,6 +274,9 @@ void main() {
     // Opaque casters: black, so the bilinear tint lookup at a glass / wall junction
     // never blends in the white of a texel without translucent caster (light leak).
     outShadowColor = vec4(0.0, 0.0, 0.0, 1.0);
+  #ifdef SHADOW_RSM
+    outShadowData = vec4(sqrt(srgbToLinear(albedo.rgb) * rsmCover), encodeNormalByte(normalize(rsmNormal)));
+  #endif
 #endif
 }
 #endif
