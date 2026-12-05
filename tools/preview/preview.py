@@ -600,6 +600,17 @@ void main() {
         # Pretend the player stands far from the world origin (float precision tests).
         coord = np.array(sc.get("coordOffset", (0.0, 0.0, 0.0)), float)
         fog = sc.get("fogColor", (0.6, 0.7, 0.9))
+        # Lightning: "boltAge" = age of the bolt (s) at the last frame of the render
+        # (--frames), the bolt only exists from its age 0 on (custom uniform
+        # lightningAgeSmooth = smooth(lightningBoltPosition.w, 10, 0) = 1 - 2^-age).
+        # Without it the bolt exists in every frame, half a second old at the first one.
+        bolt_age = None
+        if "bolt" in sc:
+            last = getattr(self, "frames", 1) - 1
+            bolt_age = sc["boltAge"] - (last - frame) / 60.0 if "boltAge" in sc else 0.5 + frame / 60.0
+            if bolt_age < 0.0:
+                bolt_age = None
+        self.bolt_active = bolt_age is not None
         self.uvals = dict(
             gbufferModelView=view, gbufferModelViewInverse=np.linalg.inv(view), gbufferProjection=proj,
             gbufferProjectionInverse=np.linalg.inv(proj), gbufferPreviousModelView=prev_view, gbufferPreviousProjection=proj,
@@ -614,7 +625,8 @@ void main() {
             isEyeInWater=sc.get("eyeInWater", 0), heldItemId=sc.get("heldId", -1), heldItemId2=-1, heldBlockLightValue=sc.get("held", 0),
             heldBlockLightValue2=0, renderStage=0, eyeBrightness=(bl * 16, sl * 16), eyeBrightnessSmooth=(bl * 16, sl * 16),
             fogColor=fog, skyColor=(0.5, 0.7, 1.0), entityColor=(0, 0, 0, 0), entityId=-1, blockEntityId=-1,
-            lightningBoltPosition=tuple(sc["bolt"]) + (1,) if "bolt" in sc else (0, 0, 0, 0), endFlashIntensity=sc.get("endFlash", 0.0),
+            lightningBoltPosition=tuple(sc["bolt"]) + (1,) if bolt_age is not None else (0, 0, 0, 0),
+            lightningAgeSmooth=0.0 if bolt_age is None else 1.0 - 2.0 ** -bolt_age, endFlashIntensity=sc.get("endFlash", 0.0),
             endFlashPosition=v3 @ (np.array(sc.get("flashDir", (0.0, 1.0, 0.0))) / np.linalg.norm(sc.get("flashDir", (0.0, 1.0, 0.0)))) * 100,
             temperature=0.8, rainfall=0.4, humiditySmooth=0.4, coldSmooth=sc.get("cold", 0.0), biome_precipitation=1,
             centerDepthSmooth=(self.center_depth if sc.get("autofocus") and getattr(self, "center_depth", None) is not None else
@@ -680,8 +692,13 @@ void main() {
             return
         if not hasattr(self, "extra_tex"):
             self.extra_tex = {}
-        for e in S.EXTRAS[sc["extras"]](dict(sc, _world=self.world)):
+        entries = []
+        for name in sc["extras"].split("+"):
+            entries += S.EXTRAS[name](dict(sc, _world=self.world))
+        for e in entries:
             if e["stage"] != stage or len(e["verts"]) == 0:
+                continue
+            if e["prog"] == "gbuffers_lightning" and "bolt" in sc and not self.bolt_active:
                 continue
             saved, saved_atlas = dict(self.uvals), self.atlas
             self.uvals.update(e.get("uniforms", {}))
@@ -976,9 +993,33 @@ SCENES = {
                         fogColor=(0.05, 0.25, 0.45)),
     "underwater_up": dict(world="overworld", cam=(-7, 60.5, 27), target=(-4, 66, 21), time=4500, eyeInWater=1,
                         fogColor=(0.1, 0.3, 0.6)),
+    # Deep sea bench (world "reef"): 8 blocks under the surface, sand floor 15 blocks
+    # down (6 to 10 on the bank behind the camera), vanilla underwater fog color (#050533).
+    # Forward, up at the surface, down at the bank, low sun, towards the island, night.
+    "underwater_sea_noon": dict(world="reef", cam=(0, 55, 0), target=(20, 52.5, -8), time=6000, eyeInWater=1,
+                        fogColor=(0.0196, 0.0196, 0.2), far=192.0),
+    "underwater_sea_up": dict(world="reef", cam=(0, 55, 0), target=(2.2, 62.5, -2.0), time=4500, eyeInWater=1,
+                        fogColor=(0.0196, 0.0196, 0.2), far=192.0),
+    "underwater_sea_down": dict(world="reef", cam=(0, 55, 0), target=(-6, 49, 9), time=6000, eyeInWater=1,
+                        fogColor=(0.0196, 0.0196, 0.2), far=192.0),
+    "underwater_sea_low": dict(world="reef", cam=(0, 55, 0), target=(-20, 58.5, 2), time=11300, eyeInWater=1,
+                        fogColor=(0.0196, 0.0196, 0.2), far=192.0),
+    "underwater_sea_shore": dict(world="reef", cam=(0, 55, 0), target=(20, 60.5, -5), time=4500, eyeInWater=1,
+                        fogColor=(0.0196, 0.0196, 0.2), far=192.0),
+    "underwater_sea_night": dict(world="reef", cam=(0, 55, 0), target=(6, 49, -10), time=18000, eyeInWater=1,
+                        fogColor=(0.0196, 0.0196, 0.2), far=192.0),
     "waterfall":   dict(world="overworld", cam=(5, 67, 34), target=(10, 66, 27), time=4000),
     "night_sky":   dict(world="overworld", cam=(-8, 74, 40), target=(20, 120, 0), time=18000, cold=1.0),
     "night_wide":  dict(world="overworld", cam=(-8, 74, 40), target=(30, 92, -20), time=20000, cold=1.0),
+    # Night look (NIGHT_STYLE): the moon rising over the lake (moon and its reflection in
+    # view), a low moon from the side (moonlit faces against shadowed ones), the same
+    # landscape against the moon (backlit), and the night scene under a new moon and a
+    # quarter moon (moonPhase: 0 full, 2 last quarter, 4 new).
+    "night_moonrise": dict(world="overworld", cam=(-30, 74, 30), target=(30, 70, 44), time=14500),
+    "night_side":  dict(world="overworld", cam=(5, 74, -40), target=(0, 66, 10), time=21000),
+    "night_backlit": dict(world="overworld", cam=(40, 74, 20), target=(0, 72, 15), time=21000),
+    "night_new":   dict(world="overworld", cam=(-8, 72, 40), target=(10, 64, 10), time=18000, moonPhase=4),
+    "night_quarter": dict(world="overworld", cam=(-8, 72, 40), target=(10, 64, 10), time=18000, moonPhase=2),
     "sunset_sky":  dict(world="overworld", cam=(-8, 74, 40), target=(-60, 84, 20), time=12600),
     "sunrise":     dict(world="overworld", cam=(-8, 74, 40), target=(60, 80, 30), time=23300),
     "rainbow":     dict(world="overworld", cam=(-8, 74, 40), target=(-60, 86, 20), time=2200, wet=1.0),
@@ -987,6 +1028,14 @@ SCENES = {
     "sky_day":     dict(world="overworld", cam=(-8, 74, 40), target=(30, 110, -20), time=4000),
     "sky_evening": dict(world="overworld", cam=(-8, 74, 40), target=(-60, 90, 20), time=11800),
     "storm":       dict(world="overworld", cam=(-8, 74, 40), target=(30, 95, -20), time=6000, rain=1.0, thunder=1.0),
+    # Cumulus lit from behind the viewer (afternoon sun in the west, looking east), and the
+    # sky opposite a setting sun: lit tops against shaded bases, warm light against cool shade.
+    "clouds_frontlit": dict(world="overworld", cam=(-8, 74, 40), target=(60, 96, 10), time=8500),
+    "clouds_dusk_east": dict(world="overworld", cam=(-8, 74, 40), target=(60, 92, 30), time=12200),
+    # Night clouds without a moon (new moon): dark shapes against the stars.
+    # Night clouds against the moon (full moon, ~40 degrees up): silver edges.
+    "clouds_moon": dict(world="overworld", cam=(-8, 74, 40), target=(-43, 103, 68), time=20000, cold=1.0),
+    "clouds_newmoon": dict(world="overworld", cam=(-8, 74, 40), target=(30, 92, -20), time=20000, cold=1.0, moonPhase=4),
     "rain_lake":   dict(world="overworld", cam=(-10, 68, 36), target=(5, 61, 18), time=6000, rain=1.0),
     "rain_water_close": dict(world="overworld", cam=(-2, 64.2, 27), target=(4, 62, 20), time=6000, rain=1.0),
     "lake_house":  dict(world="overworld", cam=(4, 66, 32), target=(14, 65, 22), time=4000),
@@ -1063,14 +1112,33 @@ SCENES = {
     "pt_move_house": dict(world="overworld", cam=(5.2, 66.3, 30.5), target=(14, 65.3, 23.5), time=4000,
                           moveFrom=((6, 66.5, 29), (14, 65.5, 25.2), 23)),
     "motion_pan":  dict(world="overworld", cam=(6, 66.5, 29), target=(14, 65.5, 25.2), time=4000, camVel=(0.0, 0.0, 0.35)),
-    "bolt_0":      dict(world="overworld", cam=(12, 68.5, 44), target=(2, 69, 30), time=6000, rain=1.0, thunder=1.0, extras="rain",
-                        bolt=(-16.0, -4.0, -22.0), t0=10.00400),
-    "bolt_1":      dict(world="overworld", cam=(12, 68.5, 44), target=(2, 69, 30), time=6000, rain=1.0, thunder=1.0, extras="rain",
-                        bolt=(-16.0, -4.0, -22.0), t0=10.04945),
-    "bolt_2":      dict(world="overworld", cam=(12, 68.5, 44), target=(2, 69, 30), time=6000, rain=1.0, thunder=1.0, extras="rain",
-                        bolt=(-16.0, -4.0, -22.0), t0=10.09491),
-    "bolt_3":      dict(world="overworld", cam=(12, 68.5, 44), target=(2, 69, 30), time=6000, rain=1.0, thunder=1.0, extras="rain",
-                        bolt=(-16.0, -4.0, -22.0), t0=10.14036),
+    # Lightning: the vanilla bolt is drawn (scene.bolt) from its strike point "bolt"
+    # (relative to the camera); "boltAge" = its age at the last of 24 frames (--frames 24).
+    # Strokes of this bolt with LIGHTNING_STYLE 1: 0, 71, 170 and 233 ms.
+    # bolt_0: first return stroke, bolt_1: between two strokes, bolt_2: second stroke,
+    # bolt_3: afterglow of the flash.
+    "bolt_0":      dict(world="overworld", cam=(12, 68.5, 44), target=(2, 69, 30), time=6000, rain=1.0, thunder=1.0, extras="rain+bolt",
+                        bolt=(-16.0, -4.0, -22.0), t0=10.00400, boltAge=0.008),
+    "bolt_1":      dict(world="overworld", cam=(12, 68.5, 44), target=(2, 69, 30), time=6000, rain=1.0, thunder=1.0, extras="rain+bolt",
+                        bolt=(-16.0, -4.0, -22.0), t0=10.04945, boltAge=0.045),
+    "bolt_2":      dict(world="overworld", cam=(12, 68.5, 44), target=(2, 69, 30), time=6000, rain=1.0, thunder=1.0, extras="rain+bolt",
+                        bolt=(-16.0, -4.0, -22.0), t0=10.09491, boltAge=0.078),
+    "bolt_3":      dict(world="overworld", cam=(12, 68.5, 44), target=(2, 69, 30), time=6000, rain=1.0, thunder=1.0, extras="rain+bolt",
+                        bolt=(-16.0, -4.0, -22.0), t0=10.14036, boltAge=0.30),
+    # The same strike at night, first stroke.
+    "bolt_night":  dict(world="overworld", cam=(12, 68.5, 44), target=(2, 69, 30), time=18000, rain=1.0, thunder=1.0, extras="rain+bolt",
+                        bolt=(-16.0, -4.0, -22.0), t0=10.00400, boltAge=0.008),
+    # Landscape lit by a strike behind the hill, seen from above (direction of the light,
+    # shadows away from it), day and night.
+    "storm_bolt":  dict(world="overworld", cam=(-8, 74, 40), target=(30, 80, -20), time=6000, rain=1.0, thunder=1.0, extras="bolt",
+                        bolt=(52.0, -10.0, -52.0), t0=10.004, boltAge=0.008),
+    "storm_bolt_night": dict(world="overworld", cam=(-8, 74, 40), target=(30, 80, -20), time=18000, rain=1.0, thunder=1.0, extras="bolt",
+                        bolt=(52.0, -10.0, -52.0), t0=10.004, boltAge=0.008),
+    # A strike far away (about 220 blocks), in the rain.
+    "storm_bolt_far": dict(world="overworld", cam=(-8, 74, 40), target=(30, 95, -20), time=6000, rain=1.0, thunder=1.0, extras="bolt",
+                        bolt=(150.0, -10.0, -160.0), t0=10.004, boltAge=0.008),
+    # Discharge inside the cloud deck (STORM_LIGHTNING, style 1 schedule: one starts at 12.96 s).
+    "storm_sheet": dict(world="overworld", cam=(-8, 74, 40), target=(30, 95, -20), time=18000, rain=1.0, thunder=1.0, t0=12.59),
     # Far terrain (Distant Horizons emulated: dh_* programs, dhDepthTex, dhProjection).
     "lod_valley":  dict(world="overworld", cam=(6, 110, 29), target=(-300, 60, -160), time=4000, far=72.0, lod=True),
     "lod_sunset":  dict(world="overworld", cam=(6, 110, 29), target=(-300, 80, 60), time=11800, far=72.0, lod=True),
@@ -1207,9 +1275,21 @@ SCENES = {
     "pool_night":  dict(world="poolside", cam=(-5.5, 64.8, -5.0), target=(7.0, 64.2, 1.0), time=18000),
     "pool_rain":   dict(world="poolside", cam=(-5.5, 64.8, -5.0), target=(7.0, 64.2, 1.0), time=11300, rain=1.0),
     "pool_dry":    dict(world="poolside", cam=(-3.0, 64.8, 13.0), target=(7.0, 64.2, 18.0), time=11300),
+    # The evening scenes above lie in the shadow of a cloud (2D cloud map at t0 = 10 s): the
+    # same sun with the cloud shadows off. East of the bridge, over the water: the foot of
+    # the east wall and the underside of the overhang; then from under the bridge, its
+    # shaded underside.
+    "pool_wall":   dict(world="poolside", cam=(2.5, 64.3, 2.5), target=(7.0, 63.9, -1.5), time=11300,
+                        options={"CLOUD_SHADOWS": False}),
+    "pool_under":  dict(world="poolside", cam=(0.5, 63.3, -3.5), target=(0.5, 64.1, 0.5), time=11300,
+                        options={"CLOUD_SHADOWS": False}),
+    # Gentle swell on a large lake at dusk, 1.8 blocks above the water, looking down about
+    # 30 degrees east (away from the afterglow) towards a wooded shore 30 blocks away with two
+    # boats (reference framing).
+    "waves_dusk":  dict(world="lakedusk", cam=(-28.0, 64.7, 0.0), target=(-19.3, 59.7, 0.0), time=13000, far=256.0),
 }
-WORLD_DIRS = {"lights": "world0", "beamroom": "world0", "beamroom_planks": "world0", "lamps": "world0", "room": "world0", "gallery": "world0", "gallery_lit": "world0", "leakhouse": "world0", "leakdark": "world0", "overworld": "world0", "sea": "world0", "lab": "world0", "nether": "world-1", "end": "world1", "lamplab": "world0", "poolside": "world0", "cornell": "world0", "cornell_lit": "world0"}
-WORLD_BUILDERS = {"lights": S.lights, "beamroom": S.beamroom, "beamroom_planks": lambda: S.beamroom("planks"), "lamps": S.lamps, "room": S.room, "gallery": S.gallery, "gallery_lit": lambda: S.gallery(True), "leakhouse": S.leakhouse, "leakdark": lambda: S.leakhouse(False), "overworld": S.overworld, "sea": S.sea, "lab": S.lab, "nether": S.nether, "end": S.end, "lamplab": S.lamplab, "poolside": S.poolside, "cornell": S.cornell, "cornell_lit": lambda: S.cornell(True)}
+WORLD_DIRS = {"lights": "world0", "beamroom": "world0", "beamroom_planks": "world0", "lamps": "world0", "room": "world0", "gallery": "world0", "gallery_lit": "world0", "leakhouse": "world0", "leakdark": "world0", "overworld": "world0", "sea": "world0", "lab": "world0", "nether": "world-1", "end": "world1", "lamplab": "world0", "poolside": "world0", "reef": "world0", "lakedusk": "world0", "cornell": "world0", "cornell_lit": "world0"}
+WORLD_BUILDERS = {"lights": S.lights, "beamroom": S.beamroom, "beamroom_planks": lambda: S.beamroom("planks"), "lamps": S.lamps, "room": S.room, "gallery": S.gallery, "gallery_lit": lambda: S.gallery(True), "leakhouse": S.leakhouse, "leakdark": lambda: S.leakhouse(False), "overworld": S.overworld, "sea": S.sea, "lab": S.lab, "nether": S.nether, "end": S.end, "lamplab": S.lamplab, "poolside": S.poolside, "reef": S.reef, "lakedusk": S.lakedusk, "cornell": S.cornell, "cornell_lit": lambda: S.cornell(True)}
 
 
 def main():
@@ -1261,10 +1341,13 @@ def main():
         # waterTint: biome water color of the scene (name in scene.WATER_TINTS); the mesh is
         # rebuilt for each tint.
         tint = sc.get("waterTint")
-        key = (wname, sc.get("lod") or None)
+        # "options": option values forced by the scene (e.g. no cloud shadow over a bench
+        # that must stay in the sun); --set still wins.
+        scene_opts = sc.get("options", {})
+        key = (wname, sc.get("lod") or None, tuple(sorted(scene_opts.items())))
         wkey = (wname, tint)
         if key not in renderers:
-            renderers[key] = Renderer(WORLD_DIRS[wname], args.width, args.height, overrides, lod=key[1])
+            renderers[key] = Renderer(WORLD_DIRS[wname], args.width, args.height, {**scene_opts, **overrides}, lod=key[1])
         r = renderers[key]
         if getattr(r, "world_key", None) != wkey:
             if wkey not in worlds:
@@ -1274,6 +1357,7 @@ def main():
             r.set_scene(worlds[wkey])
             r.world_key = wkey
         r.reset_history()
+        r.frames = args.frames
         t0 = time.time()
         for f in range(args.frames):
             r.render_frame(sc, f)

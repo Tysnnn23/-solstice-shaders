@@ -889,6 +889,67 @@ def sea():
     return w
 
 
+def reef():
+    """Underwater bench: a sea about 15 blocks deep (surface at y 62) over a sand floor with
+    low dunes, a sand bank rising to 6 blocks under the surface behind the camera, stone
+    boulders and an arch, green kelp-like columns, sea lanterns on the floor (night) and a
+    grassy island to the east (window and total reflection tests).
+    The camera scenes stand around (0, 55, 0), 8 blocks under the surface."""
+    w = World(sx=128, sy=40, sz=128, y0=36)
+    w.sky_loss = 1
+    rng = np.random.default_rng(11)
+    xs = np.arange(w.sx) + w.origin[0]
+    zs = np.arange(w.sz) + w.origin[2]
+    X, Z = np.meshgrid(xs, zs, indexing="ij")
+    h = 47 + 1.6 * np.sin(X * 0.17) * np.cos(Z * 0.13) + 1.2 * np.sin(X * 0.05 + Z * 0.08)
+    h += 22 * np.exp(-((X - 34) ** 2 + (Z + 6) ** 2) / 90.0)   # island to the east
+    h += 9 * np.exp(-((X + 6) ** 2 + (Z - 8) ** 2) / 120.0)     # sand bank behind the camera
+    h = np.round(h).astype(int)
+    for i in range(w.sx):
+        for k in range(w.sz):
+            top = h[i, k]
+            w.b[i, :max(top - 3 - w.y0, 0), k] = IDX["stone"]
+            w.b[i, max(top - 3 - w.y0, 0):top + 1 - w.y0, k] = IDX["grass_block"] if top >= 63 else IDX["sand"]
+            if top < 62:
+                w.b[i, top + 1 - w.y0:63 - w.y0, k] = IDX["water"]
+
+    def put(x, y, z, name):
+        w.set(x, y, z, name)
+
+    def floor(x, z):
+        return int(h[x - w.origin[0], z - w.origin[2]])
+
+    # Boulders: rough stone clusters on the floor.
+    for (bx, bz, r) in [(14, -12, 2.6), (-10, -16, 2.0), (22, 8, 3.0), (-18, 6, 2.2), (8, 18, 1.8)]:
+        for dx in range(-3, 4):
+            for dz in range(-3, 4):
+                for dy in range(0, 4):
+                    if dx * dx + dz * dz + (dy * 1.4) ** 2 < r * r + rng.random():
+                        put(bx + dx, floor(bx + dx, bz + dz) + 1 + dy, bz + dz, "stone")
+    # A stone arch ahead of the camera (shafts and shadows under it).
+    ax, az = 18, -4
+    for y in range(floor(ax, az) + 1, 56):
+        put(ax, y, az - 3, "stone"); put(ax, y, az + 3, "stone")
+    for z in range(az - 3, az + 4):
+        put(ax, 56, z, "stone"); put(ax, 57, z, "stone")
+    # Kelp-like columns of green blocks, some reaching close to the surface.
+    for _ in range(26):
+        kx = int(rng.integers(-30, 26))
+        kz = int(rng.integers(-34, 26))
+        if abs(kx) < 4 and abs(kz) < 4:
+            continue
+        base = floor(kx, kz)
+        if base >= 58:
+            continue
+        top = min(base + int(rng.integers(3, 14)), 60)
+        for y in range(base + 1, top + 1):
+            put(kx, y, kz, "green_concrete")
+    # Sea lanterns on the floor (night scene).
+    put(6, floor(6, -9) + 1, -9, "sea_lantern")
+    put(-6, floor(-6, -14) + 1, -14, "sea_lantern")
+    return w
+
+
 def nether():
     w = World(sy=64, y0=20)
     w.has_sky = False
@@ -946,11 +1007,14 @@ def flood_light(w, sky=True):
             opaque |= w.b == i
     filt = (w.b == IDX["water"]) | (w.b == IDX["oak_leaves"])  # water/leaves attenuate skylight
     skyl = np.zeros(w.b.shape, np.int32)
+    # Sky light lost per block of water or leaves straight down (vanilla: 1; the older
+    # bench worlds keep 2).
+    loss = getattr(w, "sky_loss", 2)
     if sky:
         sx, sy, sz = w.b.shape
         for y in range(sy - 1, -1, -1):
             above = skyl[:, y + 1, :] if y + 1 < sy else np.full((sx, sz), 15)
-            v = np.where(opaque[:, y, :], 0, np.where(filt[:, y, :], np.maximum(above - 2, 0), above))
+            v = np.where(opaque[:, y, :], 0, np.where(filt[:, y, :], np.maximum(above - loss, 0), above))
             skyl[:, y, :] = v
     blk = np.zeros(w.b.shape, np.int32)
     for name, lv in LIGHT_EMIT.items():
@@ -1324,7 +1388,84 @@ def dofprops(sc):
     return out
 
 
-EXTRAS = {"dragon_death": dragon_death, "rain": rain, "dofprops": dofprops}
+class _JavaRandom:
+    """java.util.Random / Minecraft's SingleThreadedRandomSource (same LCG and nextInt)."""
+
+    def __init__(self, seed):
+        self.s = (seed ^ 0x5DEECE66D) & ((1 << 48) - 1)
+
+    def next(self, bits):
+        self.s = (self.s * 0x5DEECE66D + 0xB) & ((1 << 48) - 1)
+        v = self.s >> (48 - bits)
+        return v - (1 << bits) if v >= 1 << (bits - 1) and bits == 32 else v
+
+    def next_int(self, bound):
+        if bound & (bound - 1) == 0:
+            return (bound * self.next(31)) >> 31
+        while True:
+            bits = self.next(31)
+            val = bits % bound
+            if bits - val + (bound - 1) < (1 << 31):
+                return val
+
+
+def bolt(sc):
+    """The vanilla lightning bolt (LightningBoltRenderer of Minecraft 26.2, read from the
+    client jar): 4 nested square shells (half-width 0.1 to 0.7, widening upwards) along a
+    jagged path of 8 pieces of 16 blocks, plus two short branches, color (0.45, 0.45, 0.5)
+    alpha 0.3, drawn with gbuffers_lightning (POSITION_COLOR, additive, writes depth).
+    Scene keys: bolt = strike point relative to the camera, boltSeed."""
+    if "bolt" not in sc:
+        return []
+    o = np.array(sc["cam"], float) + np.array(sc["bolt"], float)
+    seed = sc.get("boltSeed", 1234567)
+    rnd = _JavaRandom(seed)
+    xs, zs = [0.0] * 8, [0.0] * 8
+    xo = zo = 0.0
+    for i in range(7, -1, -1):
+        xs[i], zs[i] = xo, zo
+        xo += rnd.next_int(11) - 5
+        zo += rnd.next_int(11) - 5
+    col = (0.45, 0.45, 0.5, 0.3)
+    out = []
+
+    def quad(n, o_, p, q, r, w, x, b1, b2, b3, b4):
+        pts = [(n + (x if b1 else -x), p * 16, o_ + (x if b2 else -x)),
+               (q + (w if b1 else -w), (p + 1) * 16, r + (w if b2 else -w)),
+               (q + (w if b3 else -w), (p + 1) * 16, r + (w if b4 else -w)),
+               (n + (x if b3 else -x), p * 16, o_ + (x if b4 else -x))]
+        for pt in pts:
+            out.append(_vert(o + np.array(pt, float), (0, 0), (240, 240), col))
+
+    for j in range(4):
+        rnd2 = _JavaRandom(seed)
+        for k in range(3):
+            l, m = 7, 0
+            if k > 0:
+                l = 7 - k
+                m = l - 2
+            n, o_ = xs[l] - xo, zs[l] - zo
+            for p in range(l, m - 1, -1):
+                q, r = n, o_
+                if k == 0:
+                    n += rnd2.next_int(11) - 5
+                    o_ += rnd2.next_int(11) - 5
+                else:
+                    n += rnd2.next_int(31) - 15
+                    o_ += rnd2.next_int(31) - 15
+                w = 0.1 + j * 0.2
+                x = 0.1 + j * 0.2
+                if k == 0:
+                    w *= p * 0.1 + 1.0
+                    x *= (p - 1) * 0.1 + 1.0
+                quad(n, o_, p, q, r, w, x, False, False, True, False)
+                quad(n, o_, p, q, r, w, x, True, False, True, True)
+                quad(n, o_, p, q, r, w, x, True, True, False, True)
+                quad(n, o_, p, q, r, w, x, False, True, False, False)
+    return [dict(prog="gbuffers_lightning", verts=np.array(out, np.float32).reshape(-1, STRIDE), stage="forward")]
+
+
+EXTRAS = {"dragon_death": dragon_death, "rain": rain, "dofprops": dofprops, "bolt": bolt}
 def snow_texture():
     rng = np.random.default_rng(9)
     t = np.zeros((256, 64, 4), np.uint8)
@@ -1408,3 +1549,72 @@ def lod_terrain(sea_level=62, extent=2400, cell=32):
                 quad(water, [(x0, sea_level, z0), (x0, sea_level, z1), (x1, sea_level, z1), (x1, sea_level, z0)],
                      (0, 1, 0), (0.25, 0.42, 0.80, 0.6), 12)
     return np.array(opaque, np.float32).reshape(-1, STRIDE), np.array(water, np.float32).reshape(-1, STRIDE)
+
+
+def lakedusk():
+    """Wave bench (waves_dusk): a large deep lake (water y 36..62, surface 62.89) seen from
+    the middle, with a wooded shore about 30 blocks away towards +x (east, away from
+    the evening sun: grass, oak trees, a plank cabin with lanterns) and two plank boats
+    floating near that shore. Laid out in local coordinates: u along the shore (world z),
+    v towards it (world x)."""
+    w = World(sx=192, sy=60, sz=192, y0=24)
+    rng = np.random.default_rng(11)
+
+    def put(u, y, v, name):
+        w.set(v, y, u, name)
+
+    def get(u, y, v):
+        return w.get(v, y, u)
+
+    xs = np.arange(w.sx) + w.origin[0]
+    zs = np.arange(w.sz) + w.origin[2]
+    X, Z = np.meshgrid(xs, zs, indexing="ij")
+    U, V = Z, X
+    shore = 3.0 - 4.0 * np.sin(U * 0.05) - 2.0 * np.sin(U * 0.13 + 1.0)
+    land = np.clip((V - shore) * 0.2, 0.0, 1.0)
+    h = 36 + (29.5 + 1.5 * np.sin(U * 0.11) * np.cos(V * 0.09)) * land + 1.0 * np.sin(U * 0.07) * np.cos(V * 0.05)
+    h = np.round(h).astype(int)
+    for i in range(w.sx):
+        for k in range(w.sz):
+            top = h[i, k]
+            w.b[i, :max(top - 2 - w.y0, 0), k] = IDX["stone"]
+            w.b[i, max(top - 2 - w.y0, 0):top + 1 - w.y0, k] = IDX["grass_block"] if top >= 63 else IDX["sand"]
+            if top < 62:
+                w.b[i, top + 1 - w.y0:63 - w.y0, k] = IDX["water"]
+
+    def top_at(u, v):
+        return int(h[v - w.origin[0], u - w.origin[2]])
+
+    # Trees along the far shore.
+    for t in range(40):
+        tu = int(rng.integers(-90, 90))
+        tv = int(rng.integers(9, 44))
+        top = top_at(tu, tv)
+        if top < 63:
+            continue
+        base = top + 1
+        th = int(rng.integers(5, 9))
+        for y in range(base, base + th):
+            put(tu, y, tv, "oak_log")
+        for du in range(-3, 4):
+            for dv in range(-3, 4):
+                for dy in range(-2, 3):
+                    d = du * du + dv * dv + (dy * 1.6) ** 2
+                    if d < 9.5 + rng.random() * 3 and get(tu + du, base + th + dy - 1, tv + dv) == 0:
+                        put(tu + du, base + th + dy - 1, tv + dv, "oak_leaves")
+    # A plank cabin on the shore, lit by two lanterns.
+    cu, cv = 30, 12
+    cy = top_at(cu, cv) + 1
+    for u in range(cu - 3, cu + 4):
+        for v in range(cv - 2, cv + 3):
+            for y in range(cy, cy + 4):
+                wall = u in (cu - 3, cu + 3) or v in (cv - 2, cv + 2)
+                put(u, y, v, "planks" if wall or y == cy + 3 else "air")
+    put(cu - 4, cy, cv - 3, "lantern")
+    put(cu + 4, cy, cv - 3, "lantern")
+    # Two boats: plank hulls (slabs with a raised stern) floating on the water.
+    for bu, bv in ((-14, -6), (-9, -8)):
+        for u in range(bu, bu + 4):
+            put(u, 63, bv, "slab")
+        put(bu, 63, bv, "planks")
+    return w

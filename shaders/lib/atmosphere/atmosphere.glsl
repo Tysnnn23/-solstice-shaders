@@ -24,6 +24,41 @@ const float sunIlluminance  = 3.2;
 // The moon is ~400000x dimmer in reality; games need far less contrast than that.
 const float moonIlluminance = sunIlluminance * 0.0028;
 
+// ---------------------------------------------------------------------------
+// Night (NIGHT_STYLE 1). Shared by the sky LUT, the lighting, the eye adaptation and the
+// display transform.
+
+// 0 while the sun is above -1 degree (day, sunset: exactly 0, so the day is untouched),
+// 1 once it is 9 degrees under the horizon (end of the nautical twilight).
+float nightAmount(float sunY) {
+    return smoothstep(-0.02, -0.16, sunY);
+}
+
+// Share of the full-moon light for the current phase (moonPhase: 0 = full, 4 = new).
+// Lunar phase law of Allen (Astrophysical Quantities): the magnitude grows by
+// 0.026 |a| + 4e-9 a^4 with the phase angle a in degrees. The opposition surge makes the
+// full moon far brighter than "twice a quarter": first quarter ~1/11, crescent ~1/90.
+float moonPhaseLight() {
+    float a = float(moonPhase) * 45.0;
+    float dm = 0.026 * a + 4.0e-9 * a * a * a * a;
+    return exp2(-1.328771 * dm) * MOON_BRIGHTNESS;
+}
+
+// Light of the moonless night sky: airglow (the upper air glows faintly at ~90 km, so a
+// line of sight crosses more of the layer near the horizon: van Rhijn function) plus the
+// integrated starlight and the zodiacal light, nearly uniform. Jensen et al. 2001, "A
+// Physically-Based Night Sky Model". Radiance in the pack's HDR units, the colour as it is
+// before the eye's night vision (lib/post/night_vision.glsl) turns it blue-grey.
+vec3 nightSkyGlow(vec3 dir) {
+    float y = max(dir.y, 0.0);
+    // van Rhijn: 1 / sqrt(1 - (R / (R + h))^2 sin^2 z), R = 6371 km, h = 90 km.
+    float vanRhijn = inversesqrt(max(1.0 - 0.9723 * (1.0 - y * y), 0.02));
+    // Extinction of the glow on its way down (air mass, Rozenberg 1966).
+    float airMass = 1.0 / (y + 0.025 * exp(-11.0 * y));
+    float glow = vanRhijn * exp(-0.03 * airMass) + 0.6;
+    return vec3(0.78, 0.88, 1.0) * glow * 1.6e-5;
+}
+
 // Celestial rotation axis (matches Iris' sky rotation: Ry(-90) Rz(sunPathRotation) Rx(angle)).
 vec3 celestialAxis() {
     float r = radians(sunPathRotation);

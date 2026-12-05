@@ -9,6 +9,8 @@ const float WAVE_AMPLITUDE = 0.22;
 // calm weather (1st to 99th percentile of the height field).
 #if WATER_WAVE_STYLE == 1
 const float WAVE_CREST_HEIGHT = 0.05;
+#elif WATER_WAVE_STYLE == 2
+const float WAVE_CREST_HEIGHT = 0.14;
 #else
 const float WAVE_CREST_HEIGHT = 0.15;
 #endif
@@ -75,6 +77,22 @@ vec3 waterWaves(vec2 p, float t, int octaves, float minWavelength, vec4 warp, ou
     return sum / total;
 }
 
+#if WATER_WAVE_STYLE >= 1
+// Value noise that tiles over `cells` cells (q in cells).
+float tiledNoise(vec2 q, int cells) {
+    vec2 i = floor(q);
+    vec2 f = q - i;
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    ivec2 c0 = ivec2(mod(i, float(cells)));
+    ivec2 c1 = (c0 + 1) % cells;
+    float a = hash12(uvec2(c0));
+    float b = hash12(uvec2(c1.x, c0.y));
+    float d = hash12(uvec2(c0.x, c1.y));
+    float e = hash12(uvec2(c1));
+    return mix(mix(a, b, u.x), mix(d, e, u.x), u.y);
+}
+#endif
+
 #if WATER_WAVE_STYLE == 1
 // ---------------------------------------------------------------- Natural sea state
 // A few long swells (4.5 to 1.3 blocks) running with the wind, carrying a dense field of
@@ -99,20 +117,6 @@ const float NATURAL_SLOPE[NATURAL_WAVES] = float[NATURAL_WAVES](
     0.8, 0.9, 1.0, 1.0, 1.0, 1.0, 1.0, 1.05, 1.1, 1.15, 1.15, 1.1, 1.0, 0.9, 0.75, 0.6);
 // RMS slope of the whole surface at WATER_WAVE_HEIGHT = 1.
 const float NATURAL_RMS_SLOPE = 0.045;
-
-// Value noise that tiles over `cells` cells (q in cells).
-float tiledNoise(vec2 q, int cells) {
-    vec2 i = floor(q);
-    vec2 f = q - i;
-    vec2 u = f * f * (3.0 - 2.0 * f);
-    ivec2 c0 = ivec2(mod(i, float(cells)));
-    ivec2 c1 = (c0 + 1) % cells;
-    float a = hash12(uvec2(c0));
-    float b = hash12(uvec2(c1.x, c0.y));
-    float d = hash12(uvec2(c0.x, c1.y));
-    float e = hash12(uvec2(c1));
-    return mix(mix(a, b, u.x), mix(d, e, u.x), u.y);
-}
 
 // Returns vec3(height, d height / dx, d height / dz) (blocks, slopes). Waves shorter
 // than `minWavelength` are filtered out and their slope variance returned in `lostVar`.
@@ -157,6 +161,159 @@ vec3 waterWavesNatural(vec2 worldXZ, float t, int count, float minWavelength, ou
     }
     return sum;
 }
+#endif
+
+#if WATER_WAVE_STYLE == 2
+// ---------------------------------------------------------------- Gentle swell
+// A wind swell on a lake: a sum of smooth directional waves (Tessendorf 2001), with
+// wavelengths from 3.5 down to 0.45 block, spaced geometrically, and the amplitudes of a
+// peaked wind-sea spectrum (JONSWAP-like, after Frechot 2006): most of the slope sits in
+// the 0.8-1.6 block waves, the longer ones are gentle and the short ones fade out, so the
+// surface near the eye shows round rolling undulations and no fine grain. The directions
+// spread around the wind, +-30 degrees for the long waves, up to +-60 for the short ones.
+// Each wave has a trochoidal profile, cos(x + Q sin x): broad flat troughs and narrow
+// crests, like a Gerstner wave, but a pure height field (smooth everywhere, analytic
+// slopes, the same seen from above and from below).
+// The wave vectors lie on the lattice of the same 240-block tile as the natural style
+// (exact repetition, precise sines far from the origin, no jump when Iris shifts the
+// camera position by 30000 blocks).
+const float WAVE_TILE = 240.0;
+const int SWELL_WAVES = 16;
+const ivec2 SWELL_K[SWELL_WAVES] = ivec2[SWELL_WAVES](
+    ivec2(64, 24), ivec2(61, 49), ivec2(90, 6), ivec2(91, 49), ivec2(118, -13), ivec2(98, 94), ivec2(151, 36), ivec2(148, 100),
+    ivec2(205, -3), ivec2(215, 94), ivec2(162, 215), ivec2(308, 23), ivec2(228, 270), ivec2(367, -172), ivec2(367, 285), ivec2(516, 135));
+const float SWELL_PHASE[SWELL_WAVES] = float[SWELL_WAVES](
+    1.300, 5.183, 2.783, 0.383, 4.267, 1.867, 5.750, 3.350, 0.950, 4.833, 2.433, 0.033, 3.916, 1.516, 5.400, 3.000);
+// Slope (amplitude x wave number) of each wave, normalized so the sum has an RMS slope of 1.
+const float SWELL_SLOPE[SWELL_WAVES] = float[SWELL_WAVES](
+    0.170, 0.195, 0.223, 0.256, 0.293, 0.336, 0.386, 0.442, 0.507, 0.581, 0.500, 0.407, 0.332, 0.270, 0.220, 0.179);
+// RMS slope of the swell at WATER_WAVE_HEIGHT = 1, calm weather.
+const float SWELL_RMS_SLOPE = 0.15;
+// Trochoidal sharpening of the crests, and the slope variance and mean height of that
+// profile (unit amplitude): it keeps the RMS slope and a zero mean level.
+const float SWELL_Q = 0.8;
+const float SWELL_PROFILE_VAR = 0.7097;
+const float SWELL_PROFILE_MEAN = -0.3688;
+// Number of waves used on this profile (WATER_OCTAVES 3 / 4 / 6 / 8 -> 8 / 10 / 14 / 16).
+const int SWELL_COUNT = 2 * WATER_OCTAVES + 2 < SWELL_WAVES ? 2 * WATER_OCTAVES + 2 : SWELL_WAVES;
+
+// Slow noise (cells of 15 blocks, tiling with the waves) that shifts the phase of every
+// wave by its own amount: the crests bend and wander instead of running in straight
+// parallel lines. It varies slowly enough for the analytic slopes to ignore it.
+vec2 swellWarp(vec2 p) {
+    vec2 q = p * (16.0 / WAVE_TILE);
+    return vec2(tiledNoise(q + 3.1, 16), tiledNoise(q + vec2(11.7, 5.3), 16)) - 0.5;
+}
+float swellShift(vec2 warp, int i) {
+    float a = SWELL_PHASE[i];
+    return (warp.x * cos(a) + warp.y * sin(a)) * 4.0;
+}
+
+// Wave `j` of the `count` used: spread over the whole spectrum (as for the natural style),
+// each one stronger when fewer are used so that the surface keeps its slope.
+int swellIndex(int j, int count) {
+    return count >= SWELL_WAVES ? j : int(float(j) * float(SWELL_WAVES - 1) / float(max(count - 1, 1)) + 0.5);
+}
+
+// Visibility of a wave of direction d and wavelength `wavelength` for a pixel footprint
+// fp = (horizontal view direction, size of the pixel across it, along it) in blocks.
+// A pixel is stretched along the view on the water: the waves running towards the eye
+// are filtered earlier than those running across. Fades out between 6 and 3 pixels per
+// wavelength.
+float swellVisibility(vec2 d, float wavelength, vec4 fp) {
+    float c = dot(d, fp.xy);
+    float size = sqrt(fp.w * fp.w * c * c + fp.z * fp.z * (1.0 - c * c));
+    return smoothstep(3.0 * size, 6.0 * size, wavelength);
+}
+
+// Returns vec3(height, d height / dx, d height / dz) (blocks, slopes) at WATER_WAVE_HEIGHT
+// = 1. Waves shorter than the footprint are filtered out and their slope variance is
+// returned in `lostVar` (LEAN mapping, Olano & Baker 2010: the unresolved waves become
+// roughness, so the far water gets a soft, steady reflection instead of shimmering).
+vec3 waterWavesSwell(vec2 worldXZ, float t, int count, vec4 fp, out float lostVar) {
+    vec2 p = mod(worldXZ, WAVE_TILE);
+    vec2 warp = swellWarp(p);
+    float norm = SWELL_RMS_SLOPE * sqrt(float(SWELL_WAVES) / float(count) * 0.5 / SWELL_PROFILE_VAR);
+    vec3 sum = vec3(0.0);
+    lostVar = 0.0;
+    for (int j = 0; j < count; ++j) {
+        int i = swellIndex(j, count);
+        vec2 kv = vec2(SWELL_K[i]) * (TAU / WAVE_TILE);
+        float k = length(kv);
+        vec2 d = kv / k;
+        float slope = SWELL_SLOPE[i] * norm;
+        float vis = swellVisibility(d, TAU / k, fp);
+        if (vis > 0.0) {
+            // Deep-water dispersion, slowed down (a gentle lake swell).
+            float omega = sqrt(9.8 * k) * 0.5;
+            float x = dot(kv, p) - omega * t + SWELL_PHASE[i] + swellShift(warp, i);
+            float s = sin(x);
+            float y = x + SWELL_Q * s;
+            float amp = slope / k;
+            float dh = -sin(y) * (1.0 + SWELL_Q * cos(x));
+            sum += vis * vec3(amp * (cos(y) - SWELL_PROFILE_MEAN), d * (dh * slope));
+        }
+        lostVar += (1.0 - vis * vis) * slope * slope * SWELL_PROFILE_VAR;
+    }
+    return sum;
+}
+
+#if WATER_WAVE_PARALLAX > 0
+// Height of the swell (blocks, WATER_WAVE_HEIGHT = 1), filtered as above (the waves
+// filtered out cost nothing). `warp`: swellWarp() near that point.
+const int SWELL_MARCH_WAVES = SWELL_COUNT < 10 ? SWELL_COUNT : 10;
+float swellHeight(vec2 worldXZ, float t, vec4 fp, vec2 warp) {
+    vec2 p = mod(worldXZ, WAVE_TILE);
+    const int count = SWELL_COUNT;
+    float norm = SWELL_RMS_SLOPE * sqrt(float(SWELL_WAVES) / float(count) * 0.5 / SWELL_PROFILE_VAR);
+    float h = 0.0;
+    // The longest waves only: they make most of the height (the march stays cheap).
+    for (int j = 0; j < SWELL_MARCH_WAVES; ++j) {
+        int i = swellIndex(j, count);
+        vec2 kv = vec2(SWELL_K[i]) * (TAU / WAVE_TILE);
+        float k = length(kv);
+        float vis = swellVisibility(kv / k, TAU / k, fp);
+        if (vis <= 0.0) continue;
+        float x = dot(kv, p) - sqrt(9.8 * k) * 0.5 * t + SWELL_PHASE[i] + swellShift(warp, i);
+        h += vis * SWELL_SLOPE[i] * norm / k * (cos(x + SWELL_Q * sin(x)) - SWELL_PROFILE_MEAN);
+    }
+    return h;
+}
+
+// Where the view ray really meets the swell (a parallax occlusion march through the
+// height field, Tessendorf's displaced surface seen as a height map): at a grazing angle
+// the crests hide the backs of the waves behind them and the faces turned towards the eye
+// fill the view, so the far swell shows thin crisp crest lines. `dir` is the unit view
+// direction (from the eye, looking down), `amp` the height scale. Returns the horizontal
+// offset from the flat surface point.
+vec2 swellParallax(vec2 worldXZ, vec3 dir, vec4 fp, float t, float amp) {
+    // Highest crest above the mean level (the heights stay within ~2.5x their RMS).
+    float top = 0.085 * amp;
+    if (top < 1e-3 || dir.y > -0.02) return vec2(0.0);
+    vec2 g = dir.xz / dir.y;                 // horizontal shift per block of height
+    // Steps of at most a quarter of a block across the ground: none needed looking down.
+    float travel = 2.0 * top * length(g);
+    int steps = clamp(int(ceil(travel / 0.25)), 1, WATER_WAVE_PARALLAX);
+    float dy = 2.0 * top / float(steps);
+    vec2 warp = swellWarp(mod(worldXZ, WAVE_TILE));
+    float y0 = top;
+    float f0 = y0 - amp * swellHeight(worldXZ + g * y0, t, fp, warp);
+    if (f0 <= 0.0) return g * y0;
+    for (int i = 1; i <= WATER_WAVE_PARALLAX; ++i) {
+        if (i > steps) break;
+        float y1 = top - float(i) * dy;
+        float f1 = y1 - amp * swellHeight(worldXZ + g * y1, t, fp, warp);
+        if (f1 <= 0.0) {
+            // Secant step between the last point above the surface and the first below.
+            float y = y0 - f0 * (y1 - y0) / (f1 - f0);
+            return g * y;
+        }
+        y0 = y1;
+        f0 = f1;
+    }
+    return g * (-top);
+}
+#endif
 #endif
 
 #if RAIN_STYLE == 1
@@ -225,27 +382,8 @@ vec3 rainImpacts(vec2 p, float t, float pixel) {
 }
 #endif
 
-// Normal of the water top surface at a world position. `footprint` is the size of a
-// pixel on the surface (blocks) used to filter the waves; `ringFootprint` the (isotropic)
-// one used for the rain rings, which must not fade as early at grazing angles. `alpha`
-// returns the GGX roughness that stands for the ripples too small to be resolved.
-vec3 waterNormal(vec3 worldPos, float footprint, float ringFootprint, float exposedToRain, out float alpha) {
-    vec2 slope = vec2(0.0);
-    // Capillary ripples are never resolved: a little roughness everywhere, more once a
-    // pixel covers a patch of them.
-    float variance = mix(0.0010, 0.0050, saturate(footprint * 6.0));
-#ifdef WATER_WAVES
-    float lostVar;
-  #if WATER_WAVE_STYLE == 1
-    vec3 w = waterWavesNatural(worldPos.xz, waveTime(), min(2 * WATER_OCTAVES + 2, NATURAL_WAVES), 2.0 * footprint, lostVar);
-    float amp = WATER_WAVE_HEIGHT * waveWeather();
-  #else
-    vec3 w = waterWaves(worldPos.xz, waveTime(), WATER_OCTAVES, 2.0 * footprint, waveWarp(worldPos.xz), lostVar);
-    float amp = WAVE_AMPLITUDE * WATER_WAVE_HEIGHT * waveWeather();
-  #endif
-    slope = w.yz * amp;
-    variance += lostVar * amp * amp;
-#endif
+// Rain drops on the water: ring waves (slope) and the roughness of their unresolved part.
+void addRainRipples(vec3 worldPos, float ringFootprint, float exposedToRain, inout vec2 slope, inout float variance) {
 #ifdef RAIN_RIPPLES
     float rain = rainStrength * exposedToRain;
   #if RAIN_STYLE == 1
@@ -267,6 +405,52 @@ vec3 waterNormal(vec3 worldPos, float footprint, float ringFootprint, float expo
     }
   #endif
 #endif
+}
+
+#if WATER_WAVE_STYLE == 2
+// Same as below for the gentle swell, filtered with the anisotropic pixel footprint
+// fp = (horizontal view direction, size of the pixel across it, along it) in blocks.
+vec3 waterNormal(vec3 worldPos, vec4 fp, float ringFootprint, float exposedToRain, out float alpha) {
+    vec2 slope = vec2(0.0);
+    float variance = mix(0.0010, 0.0050, saturate(sqrt(fp.z * fp.w) * 6.0));
+#ifdef WATER_WAVES
+    float lostVar;
+    vec3 w = waterWavesSwell(worldPos.xz, waveTime(), SWELL_COUNT, fp, lostVar);
+    float amp = WATER_WAVE_HEIGHT * waveWeather();
+    slope = w.yz * amp;
+    variance += lostVar * amp * amp;
+#endif
+    addRainRipples(worldPos, ringFootprint, exposedToRain, slope, variance);
+    alpha = sqrt(2.0 * variance);
+    return normalize(vec3(-slope.x, 1.0, -slope.y));
+}
+#endif
+
+// Normal of the water top surface at a world position. `footprint` is the size of a
+// pixel on the surface (blocks) used to filter the waves; `ringFootprint` the (isotropic)
+// one used for the rain rings, which must not fade as early at grazing angles. `alpha`
+// returns the GGX roughness that stands for the ripples too small to be resolved.
+vec3 waterNormal(vec3 worldPos, float footprint, float ringFootprint, float exposedToRain, out float alpha) {
+    vec2 slope = vec2(0.0);
+    // Capillary ripples are never resolved: a little roughness everywhere, more once a
+    // pixel covers a patch of them.
+    float variance = mix(0.0010, 0.0050, saturate(footprint * 6.0));
+#ifdef WATER_WAVES
+    float lostVar;
+  #if WATER_WAVE_STYLE == 2
+    vec3 w = waterWavesSwell(worldPos.xz, waveTime(), SWELL_COUNT, vec4(1.0, 0.0, footprint, footprint), lostVar);
+    float amp = WATER_WAVE_HEIGHT * waveWeather();
+  #elif WATER_WAVE_STYLE == 1
+    vec3 w = waterWavesNatural(worldPos.xz, waveTime(), min(2 * WATER_OCTAVES + 2, NATURAL_WAVES), 2.0 * footprint, lostVar);
+    float amp = WATER_WAVE_HEIGHT * waveWeather();
+  #else
+    vec3 w = waterWaves(worldPos.xz, waveTime(), WATER_OCTAVES, 2.0 * footprint, waveWarp(worldPos.xz), lostVar);
+    float amp = WAVE_AMPLITUDE * WATER_WAVE_HEIGHT * waveWeather();
+  #endif
+    slope = w.yz * amp;
+    variance += lostVar * amp * amp;
+#endif
+    addRainRipples(worldPos, ringFootprint, exposedToRain, slope, variance);
     // GGX alpha of a surface whose slopes have this variance (Beckmann equivalence).
     alpha = sqrt(2.0 * variance);
     return normalize(vec3(-slope.x, 1.0, -slope.y));

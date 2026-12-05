@@ -33,6 +33,9 @@ flat out float emissionScale;
 #if BLOCKLIGHT_STYLE == 1
 flat out float lampEmissionScale;
 #endif
+#if NIGHT_STYLE == 1
+flat out float moonDiscScale;   // local adaptation of the eye to the moon disk (1 by day)
+#endif
 uniform sampler2D colortex3;
 #ifdef USE_ROOM_ESTIMATE
 // The room estimate of composite_taa (lib/lighting/indoor.glsl), from the last frame.
@@ -50,16 +53,30 @@ void main() {
     // Glowing surfaces follow the eye adaptation only halfway: a lamp must not burn to
     // white because the cave around it is dark, nor look dead in full daylight.
     float exposureNow = texelFetch(colortex3, ivec2(0), 0).a;
-    if (!(exposureNow > 0.01 && exposureNow < 100.0)) exposureNow = 4.0;
+    // (Up to 200 outdoors at night with NIGHT_STYLE 1: same validity range as `final`.)
+    if (!(exposureNow > 0.01 && exposureNow < 1e4)) exposureNow = 4.0;
     emissionScale = EMISSION_STRENGTH * clamp(sqrt(4.0 / exposureNow), 0.6, 2.0);
 #if BLOCKLIGHT_STYLE == 1
     // Light sources (realistic style): their glowing texels follow the eye adaptation
     // almost fully, so on screen a white texel is about 4.5 by day, 6 in a cave and 8 at
     // night (scale * exposure): a lamp stays a bright, readable object whatever the
     // adaptation, and the tonemap and bloom keep the texture of its darker texels.
+    // This is the only scaling of the lamp blocks: the NIGHT_STYLE cap below applies to
+    // the other glowing surfaces (emissionScale).
     lampEmissionScale = EMISSION_STRENGTH * 4.5 * pow(exposureNow, -0.85);
 #endif
+#if NIGHT_STYLE == 1
+    // Past the cave cap (outdoors at night) glowing surfaces keep following the eye
+    // adaptation halfway: a portal must not flood the rainy night with glare.
+    if (exposureNow > 32.0) emissionScale *= sqrt(32.0 / exposureNow);
+#endif
     sunDir   = normalize(mat3(gbufferModelViewInverse) * sunPosition);
+#if NIGHT_STYLE == 1
+    // Looking at the moon, the eye adapts to it locally: its seas show, the disk is not a
+    // white blob thousands of times over the white point of the dark-adapted eye. Its
+    // brightest part lands just under the top of the display curve.
+    moonDiscScale = mix(1.0, min(1.0, 2.2 / (exposureNow * exp2(EXPOSURE_BIAS) * moonDiskPeak())), nightAmount(sunDir.y));
+#endif
     moonDir  = normalize(mat3(gbufferModelViewInverse) * moonPosition);
     lightDir = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
     lightColor = skyConstant(SKYC_LIGHT);
@@ -123,6 +140,11 @@ flat in float roomness;
 #endif
 // Sunlight mirrored by the water nearby (WATER_REFLECTED_CAUSTICS): defines USE_REFLECTED_CAUSTICS.
 #include "/lib/water/reflected_caustics.glsl"
+#if UNDERWATER_STYLE == 1 && defined USE_SHADOWS
+// Daylight of submerged surfaces fading with the depth of the water (lib/water/underwater.glsl).
+#define USE_UNDERWATER_LIGHT
+#include "/lib/water/underwater.glsl"
+#endif
 
 uniform sampler2D colortex1;
 uniform sampler2D colortex2;
@@ -138,6 +160,9 @@ flat in vec3 zenithTransmittance;
 flat in float emissionScale;
 #if BLOCKLIGHT_STYLE == 1
 flat in float lampEmissionScale;
+#endif
+#if NIGHT_STYLE == 1
+flat in float moonDiscScale;
 #endif
 
 /* RENDERTARGETS: 0 */
@@ -156,16 +181,35 @@ vec3 renderSky(vec3 dir, float dither) {
     sky *= twilightTint(dir, sunDir);
     sky += sunDisk(dir, sunDir, sunTransmittance * horizonFade);
     sky += sunGlare(dir, sunDir, sunTransmittance * horizonFade) * (1.0 - 0.8 * rainStrength);
+#if NIGHT_STYLE == 1
+    sky += moonDisk(dir, moonDir, viewT) * moonDiscScale;
+#else
     sky += moonDisk(dir, moonDir, viewT);
+#endif
+    vec3 night = viewT * (1.0 - rainStrength) * smoothstep(0.06, -0.14, sunDir.y);
+#if NIGHT_STYLE == 1
+    // Glow and aureole of the moon (phase-dependent), finer stars whose blur follows the
+    // pixel size. A night without a moon shows the Milky Way; a bright moon washes it out.
+    float phaseLight = moonPhaseLight();
+    sky += moonGlowNight(dir, moonDir, viewT, phaseLight, wetness, moonDiscScale) * (1.0 - 0.8 * rainStrength);
+    float pixelAngle = 2.0 / (viewHeight * gbufferProjection[1][1]);
+    sky += starFieldNight(dir, sunDir, pixelAngle) * viewT * (1.0 - rainStrength) * smoothstep(0.1, -0.1, sunDir.y);
+    float moonWash = phaseLight * smoothstep(-0.05, 0.3, moonDir.y);
+#else
     // Soft halo of the moon in the haze.
     sky += viewT * moonIlluminance * 0.02 * exp((dot(dir, moonDir) - 1.0) * 180.0);
-    vec3 night = viewT * (1.0 - rainStrength) * smoothstep(0.06, -0.14, sunDir.y);
     // Stars come out in the twilight and are gone in daylight.
     sky += starField(dir, sunDir) * viewT * (1.0 - rainStrength) * smoothstep(0.1, -0.1, sunDir.y);
+#endif
     if (maxOf(night) > 1e-4) {
 #ifdef NIGHT_SKY
         vec3 c = toCelestialFrame(dir, sunDir);
+  #if NIGHT_STYLE == 1
+        // Milky Way as bright as the dark sky around it (it is unresolved starlight).
+        sky += (milkyWay(c) * (0.05 / (1.0 + 6.0 * moonWash)) + planets(c) + airglow(dir) * 0.3 + shootingStars(dir)) * night;
+  #else
         sky += (milkyWay(c) + planets(c) + airglow(dir) + shootingStars(dir)) * night;
+  #endif
 #endif
 #if AURORA > 0
         float amount = auroraAmount();
@@ -268,6 +312,33 @@ float handLightShadow(vec3 viewPos, float dither) {
 }
 #endif
 
+#if defined WORLD_OVERWORLD && defined LIGHTNING_FLASH && LIGHTNING_STYLE == 1 && LIGHTNING_DETAIL >= 2
+// Shadows of the lightning flash: a screen-space march from the surface towards the
+// channel, with growing steps (about 15 blocks in all). Walls, trees and houses then
+// cast their shadow away from the bolt. Returns the visibility of the flash.
+float lightningShadow(vec3 viewPos, vec3 lightView, float dither) {
+    float dist = -viewPos.z;
+    const int steps = 12;
+    float stepLen = 0.12 + 0.004 * dist;
+    vec3 p = viewPos + lightView * (stepLen * (0.5 + dither));
+    float bias = 0.02 + 0.003 * dist;
+    for (int i = 0; i < steps; ++i) {
+        if (p.z > -near) break;
+        vec3 s = viewToScreen(p);
+        if (any(lessThan(s.xy, vec2(0.0))) || any(greaterThanEqual(s.xy, vec2(1.0)))) break;
+        float d = texelFetch(depthtex0, ivec2(s.xy * viewSize), 0).r;
+        if (!isHand(d)) {
+            float behind = -p.z - linearDepth(d);
+            // Thick enough for trunks and walls, not for the whole landscape behind.
+            if (behind > bias && behind < 2.5 + 0.03 * dist) return 0.0;
+        }
+        p += lightView * stepLen;
+        stepLen *= 1.35;
+    }
+    return 1.0;
+}
+#endif
+
 // True while shading the far terrain of a LOD mod (lib/common/lod.glsl): the buffers
 // computed per pixel from the game's depth (path tracing, ray-traced block light,
 // contact shadows) hold nothing there.
@@ -280,6 +351,16 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao, float
     applyWetness(wet, g.porosity, g.albedo, g.smoothness);
     float rainSplash;
     g.normal = wetSurfaceNormal(wet, g.normal, g.flatNormal, worldPos, g.smoothness, rainSplash);
+#ifdef USE_UNDERWATER_LIGHT
+    // Camera under water, submerged surface: vanilla sky light loses a level per block of
+    // water, so a deep floor would get neither the sun (leak guard below) nor the sky. Give
+    // the water back to the light level and fade the sky light with the depth instead, red
+    // first, as the daylight really does (composite then leaves the colour of this surface
+    // alone). Seen from above the water, the classic lighting is kept.
+    bool underwaterView = isEyeInWater == 1;
+    float waterAbove = !underwaterView || lodSurface || g.id == MAT_HAND ? 0.0 : submergedDepth(playerPos, lightDir);
+    if (waterAbove > 0.0) g.lightmap.y = min(g.lightmap.y + waterAbove / 15.0, 1.0);
+#endif
 
     vec3 v = -viewDirWorld;
     vec3 n = g.normal;
@@ -317,7 +398,17 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao, float
         thickness = sh.thickness;
 #ifdef WATER_CAUSTICS
         // Light that went through water is focused by the waves.
+  #ifdef USE_UNDERWATER_LIGHT
+        // Sharper network of lines, the same as the shafts seen under water
+        // (lib/water/underwater.glsl), at the vertical depth of this point.
+        if (underwaterView && sh.waterDepth > 0.0 && maxOf(shadow) > 0.004) {
+            float d = sh.waterDepth * lightDir.y;
+            float c = underwaterCaustics(worldPos, underwaterLightDir(lightDir), d, 0.0, 7);
+            shadow *= max(mix(1.0, c, mix(0.4, 1.0, exp(-d / 12.0)) * CAUSTICS_STRENGTH), 0.0);
+        } else if (sh.waterDepth > 0.0 && maxOf(shadow) > 0.004) shadow *= waterCaustics(worldPos + lightDir * sh.waterDepth, sh.waterDepth);
+  #else
         if (sh.waterDepth > 0.0 && maxOf(shadow) > 0.004) shadow *= waterCaustics(worldPos + lightDir * sh.waterDepth, sh.waterDepth);
+  #endif
 #endif
 #ifdef CONTACT_SHADOWS
         // Plants light up by transmission and the hand has its own depth range: skip both.
@@ -406,6 +497,9 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao, float
     skyLight = mix(skyLight, skyConstant(SKYC_SH0), indoor);
 #endif
     vec3 ambient = skyLight * skylightFalloff(g.lightmap.y) * aoColor;
+#ifdef USE_UNDERWATER_LIGHT
+    ambient *= exp(-waterExtinction() * (UNDERWATER_KD * waterAbove));
+#endif
     float canopyShade = 1.0;
 #if defined CANOPY_SHADE && AO_MODE > 0
     // Foliage and roofs overhead hide most of the sky (see canopyCover in deferred_ao).
@@ -512,8 +606,32 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao, float
 #endif
     blockLight *= aoColor;
     diffuse += blockLight;
-    diffuse += minimumLight() * aoColor;
-#if defined WORLD_OVERWORLD && defined LIGHTNING_FLASH
+    // Cave floor light; under the open night sky the sky is the ambient (NIGHT_STYLE 1).
+    vec3 minLight = minimumLightSky(g.lightmap.y, nightAmount(sunDir.y));
+    diffuse += minLight * aoColor;
+#if defined WORLD_OVERWORLD && defined LIGHTNING_FLASH && LIGHTNING_STYLE == 1
+    // The flash, from the channel (lib/atmosphere/lightning.glsl): direct light from the
+    // bolt's side, shadowed away from it, plus the glow of the cloud deck it lights. Under
+    // a roof only what comes in by the openings (sky light).
+    vec3 boltDir = vec3(0.0, 1.0, 0.0);
+    vec3 boltDirect = vec3(0.0);
+    if (lightningBoltPosition.w > 0.5) {
+        float open = skylightFalloff(g.lightmap.y);
+        if (open > 0.0) {
+            vec3 flash = lightningSurfaceLight(playerPos, n, boltDir, boltDirect);
+  #if LIGHTNING_DETAIL >= 2
+            if (maxOf(boltDirect) > 1e-4 && g.id != MAT_HAND && !lodSurface) {
+                float lit = lightningShadow(playerToView(playerPos), mat3(gbufferModelView) * boltDir,
+                                            ignTemporal(gl_FragCoord.xy + 17.0, frameCounter));
+                flash -= boltDirect * (1.0 - lit);
+                boltDirect *= lit;
+            }
+  #endif
+            diffuse += flash * (open * aoColor);
+            boltDirect *= open;
+        }
+    }
+#elif defined WORLD_OVERWORLD && defined LIGHTNING_FLASH
     {
         // The light comes from the channel, high above the point struck: faces turned
         // to it are lit hard, the others only by what the clouds and the rain send back.
@@ -530,6 +648,13 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao, float
     // Specular highlight from the sun/moon (lib/lighting/specular.glsl).
     color += direct * sunSpecular(n, v, lightDir, roughness, f0, g.f0, g.albedo,
                                   maxOf(direct) > 0.0 ? specularAaAlpha2(colortex2, roughness) : 0.0);
+#if defined WORLD_OVERWORLD && defined LIGHTNING_FLASH && LIGHTNING_STYLE == 1
+    // The flash glints on wet ground and shiny blocks (the channel is long: a wider lobe).
+    if (maxOf(boltDirect) > 0.0) {
+        float boltNoL = saturate(dot(n, boltDir) * 0.9 + 0.1);
+        color += boltDirect / boltNoL * specularGGX(n, v, boltDir, sqrt(roughness * roughness + 0.01), f0);
+    }
+#endif
 #ifdef SNOW_SPARKLE
     // Snow crystals: each tiny facet faces its own way; the few that mirror the sun
     // towards the eye flash, and others take over as the view moves.
@@ -554,7 +679,7 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao, float
     // from the room uses `ambient`, which already carries it (and the room light).
     color += envSpecular(envSky * indoorSky, specAlbedo, g.lightmap.y, ao, n, g.flatNormal, v, roughness, ambient) * (1.0 - ssrShare);
     // Nearby block lights seen in glossy surfaces (keeps metals readable in caves).
-    color += (blockLight + minimumLight() * ao) * specAlbedo;
+    color += (blockLight + minLight * ao) * specAlbedo;
 
 #if defined RAIN_SPLASHES && RAIN_STYLE == 0
     // Spray of the rain drops bursting on the ground: a faint matte haze, never a white

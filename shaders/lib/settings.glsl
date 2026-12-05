@@ -118,6 +118,17 @@ const float shadowDistance = 160.0; // [64.0 96.0 128.0 160.0 192.0 224.0 256.0]
 #define SCREEN_GODRAYS
 #define GODRAY_STRENGTH 1.5 // [0.5 0.75 1.0 1.5 2.0 3.0 4.0]
 #define UNDERWATER_RAYS
+// View with the camera under water. 0 = classic (1.12). 1 = deep: daylight fades with the
+// depth of the eye and along the view (red first: dark blue towards the depths, bright
+// towards the surface), the floor takes the color of the water above it, the sun comes
+// down in bright shafts that drift with the waves (screen-space version without
+// VOLUMETRIC_LIGHT), Snell's window shows the sky and the clouds overhead, the surface
+// around it mirrors the depths.
+#define UNDERWATER_STYLE 1 // [0 1]
+// Visibility under water (UNDERWATER_STYLE 1): density of the water seen from inside.
+#define UNDERWATER_FOG 0.75 // [0.5 0.75 1.0 1.25 1.5 2.0 3.0]
+// Brightness of the sun shafts under water (UNDERWATER_STYLE 1).
+#define UNDERWATER_RAY_STRENGTH 2.0 // [0.0 0.5 1.0 1.5 2.0 3.0 4.0]
 // Dust in the air of a room by day: the sunbeams of the windows show. Needs VOLUMETRIC_LIGHT.
 #define INDOOR_SHAFTS
 #define INDOOR_DUST 1.0 // [0.5 1.0 1.5 2.0 3.0]
@@ -141,8 +152,12 @@ const float shadowDistance = 160.0; // [64.0 96.0 128.0 160.0 192.0 224.0 256.0]
 
 // ---------------------------------------------------------------- Water & reflections
 #define WATER_WAVES
-// 0 = classic (long regular swells), 1 = natural (swell + choppy ripples in gusty patches).
-#define WATER_WAVE_STYLE 1 // [0 1]
+// 0 = classic (long regular swells), 1 = natural (swell + choppy ripples in gusty patches),
+// 2 = gentle swell (smooth rolling waves about a block long, reflection-driven contrast).
+#define WATER_WAVE_STYLE 2 // [0 1 2]
+// Gentle swell only: steps of the parallax march through the waves (0 = off). Seen at a
+// grazing angle the crests hide the backs of the waves behind them.
+#define WATER_WAVE_PARALLAX 8 // [0 4 8 12]
 #define WATER_WAVE_HEIGHT 1.0 // [0.0 0.25 0.5 0.75 1.0 1.5 2.0]
 #define WATER_WAVE_SPEED 1.0 // [0.5 0.75 1.0 1.5 2.0]
 #define WATER_OCTAVES 6 // [3 4 6 8]
@@ -157,6 +172,12 @@ const float shadowDistance = 160.0; // [64.0 96.0 128.0 160.0 192.0 224.0 256.0]
 // (twilight colors, clouds as large and as bright as the volumetric ones). 0 = the look
 // of 1.10 (bright cyan and white streaks on the waves facing a low sun).
 #define WATER_STYLE 1 // [0 1]
+// Light the water body scatters back up towards the eye, seen from above. 1 = physical:
+// only the backscattered part of the scattering comes back up (about half of the
+// scattering of pure water, under 2% of that of particles), so deep water is a dark body
+// under the reflection of the sky and shallow water takes its color from the bottom.
+// 0 = classic (1.12): all of the scattering, a brighter, milkier body.
+#define WATER_BODY_SCATTER 1 // [0 1]
 #define WATER_SHORE_FOAM
 // Mist lying on the water at dawn.
 #define WATER_MIST
@@ -169,6 +190,10 @@ const float shadowDistance = 160.0; // [64.0 96.0 128.0 160.0 192.0 224.0 256.0]
 // the default is a little above it, the ambient light of shaded undersides being generous.
 #define WATER_REFLECTED_CAUSTICS
 #define REFLECTED_CAUSTICS_STRENGTH 1.5 // [0.5 0.75 1.0 1.5 2.0 3.0]
+// 0 = soft (1.11/1.12): broad, faint bands from the swell. 1 = sharp: the network of thin
+// bright lines and darker cells drawn by the short ripples, moving with them (same mean
+// light: the lines carry the light the cells lose).
+#define REFLECTED_CAUSTICS_STYLE 1 // [0 1]
 #define CLOUD_REFLECTIONS
 // Where screen-space reflections miss, the water traces a short ray through the block
 // volume of the colored lights: the shore and the trees are mirrored instead of the
@@ -262,6 +287,19 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #define SUN_HALO
 // Moonlight and the moonlit sky lean blue-grey, as the dark-adapted eye sees them (off: the physical, slightly warm moonlight).
 #define COOL_MOONLIGHT
+// Look of the night. 0 = classic (1.12). 1 = realistic night: the dark-adapted eye sees the
+// moonlit world in a cool light with faded hues, its shadows navy and the lamps warm (mesopic model,
+// Thompson et al. 2002), deep blue sky darker than the moonlit ground, crisp moon with a glow
+// and a wide aureole, fine stars that fade under a bright moon, dark new-moon nights.
+#define NIGHT_STYLE 1 // [0 1]
+// Brightness of the night as the eye adapts to it (NIGHT_STYLE 1).
+#define NIGHT_BRIGHTNESS 1.0 // [0.5 0.7 0.85 1.0 1.2 1.4 1.7 2.0]
+// Brightness of the moonlight and the moonlit sky (NIGHT_STYLE 1).
+#define MOON_BRIGHTNESS 1.0 // [0.5 0.75 1.0 1.25 1.5 2.0]
+// Contrast of the night: depth of the moon shadows and of the dark parts (NIGHT_STYLE 1).
+#define NIGHT_CONTRAST 1.0 // [0.0 0.5 0.75 1.0 1.25 1.5 2.0]
+// Blue of the night: navy shadows and night sky, as in a night picture (NIGHT_STYLE 1).
+#define NIGHT_TINT 1.0 // [0.0 0.5 0.75 1.0 1.25 1.5]
 #define RAINBOW
 #define FOG_DENSITY 1.0 // [0.0 0.25 0.5 0.75 1.0 1.5 2.0 3.0]
 #define BORDER_FOG
@@ -282,12 +320,29 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #define CIRRUS
 #define CIRRUS_AMOUNT 0.5 // [0.0 0.25 0.5 0.75 1.0]
 #define CLOUD_SHADOWS
-#define CLOUD_STYLE 1 // [0 1]
+// Look of the volumetric clouds. 0 = classic soft clouds, 1 = detailed (1.10), 2 = realistic:
+// cloud kinds (flat stratocumulus to towering cumulus), sharp flat bases, cauliflower
+// tops with self-shadowed lumps, torn wispy rims, silver lining against the sun.
+#define CLOUD_STYLE 2 // [0 1 2]
 //#define ALTOCUMULUS
 #define ALTOCUMULUS_AMOUNT 0.5 // [0.25 0.5 0.75 1.0]
 #define LIGHTNING_FLASH
 // Lightning inside the clouds during thunderstorms.
 #define STORM_LIGHTNING
+// Look of the lightning. 0 = classic (1.12: the vanilla bolt as a glowing column, the
+// scene lit from above), 1 = realistic: a thin, jagged, branched channel with a violet
+// glow and a halo in the rain, return strokes, the landscape lit from the bolt.
+#define LIGHTNING_STYLE 1 // [0 1]
+// Realistic lightning flickers with its return strokes, a few hundredths of a second
+// apart. Off: one soft flash instead (players sensitive to flashing lights).
+#define LIGHTNING_FLICKER
+// Realistic lightning: brightness of the channel, and of the light it throws on the
+// landscape, the clouds and the rain (0 = no flash at all).
+#define LIGHTNING_BOLT_BRIGHTNESS 1.0 // [0.25 0.5 0.75 1.0 1.5 2.0]
+#define LIGHTNING_FLASH_STRENGTH 1.0 // [0.0 0.25 0.5 0.75 1.0 1.5 2.0]
+// Realistic lightning: pieces of the channel (16, 24 or 32), and the screen-space
+// shadows of its flash from level 2.
+#define LIGHTNING_DETAIL 2 // [1 2 3]
 // Curtains of rain in the distance.
 #define RAIN_DEPTH
 #define REALISTIC_RAIN
@@ -478,6 +533,8 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #ifdef LIGHTNING_FLASH
 #endif
 #ifdef STORM_LIGHTNING
+#endif
+#ifdef LIGHTNING_FLICKER
 #endif
 #ifdef RAIN_DEPTH
 #endif
