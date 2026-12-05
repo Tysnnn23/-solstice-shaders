@@ -343,7 +343,9 @@ option.SUN_BOUNCE_STRENGTH.comment=Quantité de lumière du soleil renvoyée. 1.
 option.SUN_BOUNCE_SAMPLES=Qualité du rebond du soleil
 option.SUN_BOUNCE_SAMPLES.comment=Points rassemblés par pixel et par image. Plus = moins de grain après un mouvement de caméra, plus lent.
 option.INDOOR_SKY=Lumière du jour en intérieur
-option.INDOOR_SKY.comment=Sous un toit, la lumière du ciel baisse comme à travers de vraies fenêtres, bien plus vite que la lumière vanilla : la tache de soleil et son rebond éclairent la pièce, les coins loin des fenêtres restent sombres. Demande les lumières colorées ; le path tracing le fait lui-même.
+option.INDOOR_SKY.comment=Sous un toit, la lumière du ciel baisse comme à travers de vraies fenêtres, bien plus vite que la lumière vanilla : la tache de soleil et son rebond éclairent la pièce, les coins loin des fenêtres restent sombres. Test du toit avec les lumières colorées, sinon les surfaces couvertes autour de vous quand vous êtes dans une pièce (pas dans une forêt dense). Le path tracing le fait lui-même.
+option.INDOOR_BOUNCE=Lumière de la pièce
+option.INDOOR_BOUNCE.comment=La lumière qui entre par les fenêtres (ciel près de l'horizon, sol ensoleillé dehors, rebond du soleil) fait le tour de la pièce sur ses murs et prend leur couleur : chaude dans une pièce en planches, neutre dans une pièce blanche. S'adapte en une seconde environ, comme les yeux. Demande la lumière du jour en intérieur.
 option.INDOOR_SHAFTS=Rayons de soleil en intérieur
 option.INDOOR_SHAFTS.comment=Poussière dans l'air d'une pièce en journée : les rayons du soleil qui entrent par les fenêtres deviennent visibles. Demande la lumière volumétrique.
 option.INDOOR_DUST=Poussière en intérieur

@@ -97,7 +97,10 @@ def parse_settings():
 
 def eval_pp_expr(expr, values):
     """Evaluate a C-preprocessor style condition against option values (dict name -> str/True)."""
-    e = re.sub(r"defined\s*\(?\s*([A-Za-z_]\w*)\s*\)?", lambda m: " 1 " if m.group(1) in values else " 0 ", expr)
+    # "defined X" or "defined(X)": a closing parenthesis belongs to the operand only when
+    # it opened one ("!(defined A && defined B)" keeps its own).
+    e = re.sub(r"defined\s*(?:\(\s*([A-Za-z_]\w*)\s*\)|([A-Za-z_]\w*))",
+               lambda m: " 1 " if (m.group(1) or m.group(2)) in values else " 0 ", expr)
 
     def ident(m):
         name = m.group(0)
