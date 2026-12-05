@@ -899,6 +899,13 @@ SCENES = {
     "leak_stairs_night_dark": dict(world="leakdark", cam=(123.5, 66.2, -4.5), target=(128.8, 65.0, 0.8), time=18000),
     "leak_slab_night_dark": dict(world="leakdark", cam=(155.5, 66.2, -4.5), target=(160.8, 65.0, 0.8), time=18000),
     "leak_opendoor_night_dark": dict(world="leakdark", cam=(187.5, 66.2, -4.5), target=(192.8, 65.0, 0.8), time=18000),
+    # Sunlight leaks: closed houses without lamps, low morning sun and noon, seen from inside.
+    "sunleak_stone_low": dict(world="leakdark", cam=(4.5, 65.6, 4.5), target=(1.0, 64.8, 1.0), time=800),
+    "sunleak_planks_low": dict(world="leakdark", cam=(36.5, 65.6, 4.5), target=(33.0, 64.8, 1.0), time=800),
+    "sunleak_stairs_low": dict(world="leakdark", cam=(132.5, 65.6, 4.5), target=(129.0, 64.8, 1.0), time=800),
+    "sunleak_slab_low": dict(world="leakdark", cam=(164.5, 65.6, 4.5), target=(161.0, 64.8, 1.0), time=800),
+    "sunleak_stone_noon": dict(world="leakdark", cam=(4.5, 65.6, 4.5), target=(1.0, 64.8, 1.0), time=6000),
+    "sunleak_slab_noon": dict(world="leakdark", cam=(164.5, 65.6, 4.5), target=(161.0, 64.8, 1.0), time=6000),
     "leak_stone_night": dict(world="leakhouse", cam=(-4.5, 66.2, -4.5), target=(0.8, 65.0, 0.8), time=18000),
     "leak_stone_day": dict(world="leakhouse", cam=(-4.5, 66.2, -4.5), target=(0.8, 65.0, 0.8), time=6000),
     "leak_stone_in": dict(world="leakhouse", cam=(4.5, 65.6, 4.5), target=(1.0, 64.8, 1.0), time=18000),
