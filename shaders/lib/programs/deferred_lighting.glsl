@@ -96,7 +96,8 @@ vec3 renderSky(vec3 dir, float dither) {
     // Soft halo of the moon in the haze.
     sky += viewT * moonIlluminance * 0.02 * exp((dot(dir, moonDir) - 1.0) * 180.0);
     vec3 night = viewT * (1.0 - rainStrength) * smoothstep(0.06, -0.14, sunDir.y);
-    sky += starField(dir, sunDir) * viewT * (1.0 - rainStrength);
+    // Stars come out in the twilight and are gone in daylight.
+    sky += starField(dir, sunDir) * viewT * (1.0 - rainStrength) * smoothstep(0.1, -0.1, sunDir.y);
     if (maxOf(night) > 1e-4) {
 #ifdef NIGHT_SKY
         vec3 c = toCelestialFrame(dir, sunDir);
