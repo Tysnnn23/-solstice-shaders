@@ -212,7 +212,7 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao) {
     Wetness wet = surfaceWetness(worldPos, g.flatNormal, g.lightmap.y, g.id);
     applyWetness(wet, g.porosity, g.albedo, g.smoothness);
     float rainSplash;
-    g.normal = wetSurfaceNormal(wet, g.normal, g.flatNormal, worldPos, rainSplash);
+    g.normal = wetSurfaceNormal(wet, g.normal, g.flatNormal, worldPos, g.smoothness, rainSplash);
 
     vec3 v = -viewDirWorld;
     vec3 n = g.normal;
@@ -376,9 +376,10 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao) {
     // Nearby block lights seen in glossy surfaces (keeps metals readable in caves).
     color += (blockLight + minimumLight() * ao) * specAlbedo;
 
-#ifdef RAIN_SPLASHES
+#if defined RAIN_SPLASHES && RAIN_STYLE == 0
     // Spray of the rain drops bursting on the ground: a faint matte haze, never a white
-    // mark (the wave they push in the water film does most of the work).
+    // mark (the wave they push in the water film does most of the work). RAIN_STYLE 1
+    // has none: the drops land on the ground as on the water (craters, droplets).
     color += vec3(0.25) * diffuse * rainSplash;
 #endif
 

@@ -68,7 +68,11 @@ vec3 waterWaves(vec2 p, float t, int octaves, float minWavelength, vec4 warp, ou
     return sum / total;
 }
 
-// Expanding rings of rain drops. p in blocks; returns the slope (d/dx, d/dz).
+#if RAIN_STYLE == 1
+#include "/lib/water/rain_impacts.glsl"
+#endif
+
+// Expanding rings of rain drops (RAIN_STYLE 0). p in blocks; returns the slope (d/dx, d/dz).
 vec2 rainRipples(vec2 p, float t) {
     p *= 2.2;
     vec2 cell = floor(p);
@@ -88,9 +92,9 @@ vec2 rainRipples(vec2 p, float t) {
     return slope * 2.2 * 0.06;
 }
 
-#ifdef RAIN_SPLASHES
-// Rain drops hitting the ground or the water. Every cell of a 0.4-block grid gets a drop from time
-// to time, at a new place each time. An impact lasts a fifth of a second: a crown of
+#if defined RAIN_SPLASHES && RAIN_STYLE == 0
+// Rain drops hitting the ground or the water (RAIN_STYLE 0). Every cell of a 0.4-block
+// grid gets a drop from time to time, at a new place each time. An impact lasts a fifth of a second: a crown of
 // water that opens, and the droplet thrown back up in its center.
 // Returns x = white water of the splash (0..1), yz = slope of the small wave it pushes.
 // `pixel` is the size of a pixel on the surface (blocks): the crown never gets thinner
@@ -147,10 +151,24 @@ vec3 waterNormal(vec3 worldPos, float footprint, float exposedToRain, out float 
 #endif
 #ifdef RAIN_RIPPLES
     float rain = rainStrength * exposedToRain;
+  #if RAIN_STYLE == 1
+    // Only where it rains (not in snowy biomes).
+    rain *= biome_precipitation == 1 ? 1.0 : 0.0;
+    if (rain > 0.01) {
+    #ifdef RAIN_SPLASHES
+        vec3 rings = rainRingWaves(worldPos.xz, frameTimeCounter, footprint, rain, true);
+    #else
+        vec3 rings = rainRingWaves(worldPos.xz, frameTimeCounter, footprint, rain, false);
+    #endif
+        slope += rings.xy;
+        variance += rings.z;
+    }
+  #else
     if (rain > 0.01) {
         slope += rainRipples(worldPos.xz, frameTimeCounter) * rain * (1.0 - smoothstep(0.15, 0.45, footprint));
         variance += 0.004 * rain;
     }
+  #endif
 #endif
     // GGX alpha of a surface whose slopes have this variance (Beckmann equivalence).
     alpha = sqrt(2.0 * variance);

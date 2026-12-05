@@ -91,6 +91,61 @@ void main() {
 }
 #endif
 
+#ifdef GSH
+// gbuffers_weather only. Passes the vertices through and hands every fragment the height
+// span of its rain sheet. A vanilla sheet is one upright quad per block column, from the
+// top of the column (water included: it ends a little above the water surface) up into
+// the sky; each triangle of the quad has a vertex at both ends, so its lowest and highest
+// vertex give the span. The drops use it to fade out before the bottom of the sheet
+// instead of stopping dead on an invisible line over the water.
+layout(triangles) in;
+layout(triangle_strip, max_vertices = 3) out;
+
+in vec2 texcoord[];
+in vec2 lmcoord[];
+in vec4 vertexColor[];
+in vec3 worldNormal[];
+in vec3 playerPos[];
+flat in int materialId[];
+flat in vec3 lightDir[];
+flat in vec3 lightColor[];
+out vec2 gTexcoord;
+out vec2 gLmcoord;
+out vec4 gVertexColor;
+out vec3 gWorldNormal;
+out vec3 gPlayerPos;
+flat out int gMaterialId;
+flat out vec3 gLightDir;
+flat out vec3 gLightColor;
+flat out vec2 sheetSpan;
+#if defined PROG_WEATHER && defined REALISTIC_RAIN
+flat in float rainSheet[];
+flat out float gRainSheet;
+#endif
+
+void main() {
+    vec2 span = vec2(min(min(playerPos[0].y, playerPos[1].y), playerPos[2].y),
+                     max(max(playerPos[0].y, playerPos[1].y), playerPos[2].y));
+    for (int i = 0; i < 3; ++i) {
+        gl_Position = gl_in[i].gl_Position;
+        gTexcoord = texcoord[i];
+        gLmcoord = lmcoord[i];
+        gVertexColor = vertexColor[i];
+        gWorldNormal = worldNormal[i];
+        gPlayerPos = playerPos[i];
+        gMaterialId = materialId[i];
+        gLightDir = lightDir[i];
+        gLightColor = lightColor[i];
+        sheetSpan = span;
+#if defined PROG_WEATHER && defined REALISTIC_RAIN
+        gRainSheet = rainSheet[i];
+#endif
+        EmitVertex();
+    }
+    EndPrimitive();
+}
+#endif
+
 #ifdef FSH
 #include "/lib/lighting/brdf.glsl"
 #include "/lib/lighting/lighting.glsl"
@@ -105,9 +160,25 @@ void main() {
 #include "/lib/lighting/shadows.glsl"
 #endif
 
+#include "/lib/atmosphere/rain.glsl"
+
 uniform sampler2D gtexture;
 #ifdef PROG_ENTITY_FORWARD
 uniform vec4 entityColor;
+#endif
+
+#ifdef PROG_WEATHER
+// gbuffers_weather has a geometry shader (above): its outputs carry a "g" prefix.
+#define texcoord gTexcoord
+#define lmcoord gLmcoord
+#define vertexColor gVertexColor
+#define worldNormal gWorldNormal
+#define playerPos gPlayerPos
+#define materialId gMaterialId
+#define lightDir gLightDir
+#define lightColor gLightColor
+#define rainSheet gRainSheet
+flat in vec2 sheetSpan;
 #endif
 
 in vec2 texcoord;
@@ -141,6 +212,54 @@ flat in float rainSheet;
 // another at their own speed, and a drop shows where the sheet passes through it. Drops
 // therefore have their place in space: they slide past each other when the player moves
 // and never line up like the streaks of a texture. Returns the coverage of the pixel.
+#if RAIN_STYLE == 1
+// A drop is 1.5 to 4 mm across and falls at 6 to 9.5 blocks per second; the eye (or a
+// camera at 1/30 s) sees the short blur it leaves: a thin, uniform, translucent streak a
+// quarter of a block long, never a white thread. Whether a sheet shows a drop and how wide
+// the drop looks are two separate things: a drop is shown when the sheet passes within
+// `hit` of it (a fixed few millimetres, or more once a pixel is wider, so the number of
+// drops does not depend on their size), and it is drawn with its real width (at least
+// about half a pixel, fading in proportion when it is thinner).
+// sheetDir: horizontal direction of the sheet. Returns the opacity of the pixel.
+float rainSlice(vec3 pos, vec2 lean, float viewDist, vec2 sheetDir) {
+    float pixel = viewDist * 2.0 / (gbufferProjection[1][1] * viewHeight);
+    float coverage = 0.0;
+    float squall = 0.7 + 0.6 * valueNoise2(pos.xz * 0.06 + frameTimeCounter * vec2(0.5, 0.3));
+    pos.xz += lean * pos.y;
+    vec2 sheetPerp = vec2(-sheetDir.y, sheetDir.x);
+    float hit = max(0.009, 0.6 * pixel);
+    const int layers = RAIN_AMOUNT > 2.0 ? 4 : (RAIN_AMOUNT > 1.0 ? 3 : 2);
+    const float amount = 0.62 * RAIN_AMOUNT * 2.0 / float(layers);
+    for (int layer = 0; layer < layers; ++layer) {
+        float grid = layer == 0 ? 0.07 : (layer == 1 ? 0.093 : (layer == 2 ? 0.081 : 0.105));
+        vec2 p = pos.xz + float(layer) * vec2(0.37, 0.19);
+        vec2 cell = floor(p / grid);
+        ivec2 ci = ivec2(cell) & 4095;
+        vec3 h = hash33(uvec3(ci, 53 + layer));
+        // Big drops fall faster (terminal velocity).
+        float speed = 6.0 + 3.5 * h.y;
+        // The streaks are short: rows closer than in style 0 keep as many drops in view.
+        const float rowHeight = 1.1;
+        float fall = (pos.y + frameTimeCounter * speed) / rowHeight + h.x * 9.0;
+        float row = floor(fall);
+        vec3 k = hash33(uvec3(ci.x + (int(row) & 1023) * 4096, ci.y, 71 + layer));
+        if (k.z > amount * (1.0 + 0.45 * thunderStrength) * squall) continue;
+        vec2 delta = p - (cell + 0.15 + 0.7 * k.xy) * grid;
+        if (abs(dot(delta, sheetPerp)) > hit) continue;
+        // The blur of the drop during 1/30 s, uniform along its length, soft ends.
+        float len = speed / 30.0 / rowHeight;
+        float y = (fract(fall) - (1.0 - len) * fract(k.y * 7.3)) / len;
+        if (y <= 0.0 || y >= 1.0) continue;
+        float body = smoothstep(0.0, 0.1, y) * (1.0 - smoothstep(0.9, 1.0, y));
+        float radius = 0.0008 + 0.0012 * h.y;
+        float w = max(radius, 0.7 * pixel);
+        float profile = 1.0 - smoothstep(0.45 * w, w, abs(dot(delta, sheetDir)));
+        // Thinner than about half a pixel, the streak keeps its width and fades in proportion.
+        coverage += profile * body * saturate(2.5 * radius / w) * (0.7 + 0.3 * k.x);
+    }
+    return min(coverage * RAIN_STREAK_OPACITY, 0.85);
+}
+#else
 float rainSlice(vec3 pos, vec2 lean, float viewDist) {
     float pixel = viewDist * 2.0 / (gbufferProjection[1][1] * viewHeight);
     float coverage = 0.0;
@@ -178,6 +297,7 @@ float rainSlice(vec3 pos, vec2 lean, float viewDist) {
     }
     return min(coverage, 1.0);
 }
+#endif
 #endif
 
 vec3 ambientAndBlock(vec3 n, vec2 lm) {
@@ -268,6 +388,30 @@ void main() {
         sheetDir *= inversesqrt(max(dot(sheetDir, sheetDir), 1e-12));
         const vec2 windDir = vec2(0.8, 0.6);
         vec2 lean = sheetDir * dot(sheetDir, windDir) * RAIN_WIND * (0.22 + 0.18 * thunderStrength);
+      #if RAIN_STYLE == 1
+        float drops = rainSlice(playerPos + mod(cameraPosition, 256.0), lean, viewDist, sheetDir);
+        // Right in front of the eyes a drop is a blur: let it go. Further than the sheets
+        // reach, the far rain of composite takes over (same drops, same light).
+        // (vanilla alpha: rain level and a fade towards the edge of the rain area)
+        drops *= saturate(vertexColor.a * 1.5) * smoothstep(1.0, 3.0, viewDist) * (1.0 - smoothstep(8.5, 11.5, viewDist));
+        // The sheet ends on the top of the block column, a little above the water: fade
+        // the drops out over the last stretch, where the rings and droplets take over.
+        drops *= smoothstep(0.0, 0.25, playerPos.y - sheetSpan.x);
+        if (drops < 0.002) discard;
+        {
+            float skyVis = skylightFalloff(lmcoord.y);
+            vec3 viewDir = playerPos / viewDist;
+            vec3 block = blockLighting(lmcoord.x, playerPos, -viewDir, -viewDir);
+          #ifdef HAND_LIGHT
+            block += handLighting(playerPos, -viewDir);
+          #endif
+            vec3 L = rainDropLight(viewDir, lightDir, lightColor, skyVis, block);
+            // A bolt of lightning freezes every drop in white light.
+            L += LIGHTNING_COLOR * lightningFlash(playerPos) * 0.05 * skyVis;
+            outColor = vec4(L, drops);
+        }
+        return;
+      #else
         float drops = rainSlice(playerPos + mod(cameraPosition, 256.0), lean, viewDist);
         // Right in front of the eyes a drop is a blur: let it go.
         drops *= vertexColor.a * smoothstep(1.0, 3.0, viewDist);
@@ -283,6 +427,7 @@ void main() {
         dropLight += LIGHTNING_COLOR * lightningFlash(playerPos) * 0.12 * skylightFalloff(lmcoord.y);
         outColor = vec4(vec3(0.82, 0.87, 0.94) * dropLight, drops * 0.78);
         return;
+      #endif
     }
     #endif
     if (albedo.a < 0.01) discard;
@@ -293,6 +438,19 @@ void main() {
     // towards the sun or the moon. Rain and snow share this program: the rain texture
     // is blue, snow is white (also true for most resource packs), told apart per texel.
     float rainTexel = smoothstep(0.04, 0.2, albedo.b - albedo.r);
+      #if RAIN_STYLE == 1
+    if (rainTexel > 0.0) {
+        // Same light as the drops above; the streaks of the texture stay faint.
+        vec3 viewDir = normalize(playerPos);
+        float skyVis = skylightFalloff(lmcoord.y);
+        vec3 water = rainDropLight(viewDir, lightDir, lightColor, skyVis, blockLighting(lmcoord.x, playerPos, -viewDir, -viewDir))
+                   + LIGHTNING_COLOR * lightningFlash(playerPos) * 0.05 * skyVis;
+        vec3 snow = srgbToLinear(albedo.rgb) * (skyIrradiance(vec3(0.0, 1.0, 0.0)) * 1.6 * skyVis + lightColor * 0.15);
+        float opacity = albedo.a * mix(0.35, 0.25 * RAIN_STREAK_OPACITY / 0.7, rainTexel);
+        outColor = vec4(mix(snow, water, rainTexel), opacity);
+        return;
+    }
+      #else
     if (rainTexel > 0.0) {
         vec3 viewDir = normalize(playerPos);
         float forwardGlow = pow(saturate(dot(viewDir, lightDir)), 6.0);
@@ -306,6 +464,7 @@ void main() {
         outColor = vec4(mix(snow, water, rainTexel), opacity);
         return;
     }
+      #endif
     #endif
     vec3 c = srgbToLinear(albedo.rgb);
     vec3 light = skyIrradiance(vec3(0.0, 1.0, 0.0)) * 1.6 * skylightFalloff(lmcoord.y) + lightColor * 0.15;
@@ -313,17 +472,39 @@ void main() {
 
   #elif defined PROG_PARTICLES
     if (albedo.a < 0.1) discard;
-    #ifdef RAIN_SPLASHES
+    #if defined RAIN_SPLASHES || RAIN_STYLE == 1
     // Vanilla splash sprites (rain bouncing off the ground, fishing, boats...) are flat
     // blue pixels. Shade them as what they are: droplets of clear water that take the
     // light of the sky and glitter towards the sun, the moon and the lamps.
+    // RAIN_STYLE 1 does it in every profile: left flat blue they read as paint.
     if (albedo.b > 0.72 && albedo.b < 0.88 && albedo.r < 0.32 && albedo.g > 0.17 && albedo.g < 0.47) {
+      #if RAIN_STYLE == 1
+        // Lit as the falling drops, translucent, with the blocky pixel-art edge softened
+        // (average of the sprite alpha over its 3x3 texels). Where the procedural droplets
+        // of composite already bounce off the surfaces, the sprites stay in the background
+        // (they still show for fishing lines and boats, which use the same sprite).
+        vec2 texel = 1.0 / vec2(textureSize(gtexture, 0));
+        float soft = 0.0;
+        for (int i = 0; i < 9; ++i) soft += textureLod(gtexture, texcoord + vec2(i % 3 - 1, i / 3 - 1) * texel, 0.0).a;
+        soft /= 9.0;
+        vec3 toEye = normalize(playerPos);
+        float skyVis = skylightFalloff(lmcoord.y);
+        vec3 L = rainDropLight(toEye, lightDir, lightColor, skyVis, blockLighting(lmcoord.x, playerPos, -toEye, -toEye));
+        #ifdef RAIN_SPLASH_DROPLETS
+        float alpha = rainStrength > 0.1 ? 0.15 : 0.35;
+        #else
+        float alpha = 0.35;
+        #endif
+        outColor = vec4(L, alpha * soft);
+        return;
+      #else
         vec3 toEye = normalize(playerPos);
         float glitter = pow(saturate(dot(toEye, lightDir)), 6.0);
         vec3 dropLight = ambientAndBlock(vec3(0.0, 1.0, 0.0), lmcoord) * 1.6
                        + lightColor * (0.2 + 1.2 * glitter) * skylightFalloff(lmcoord.y);
         outColor = vec4(vec3(0.84, 0.9, 0.96) * dropLight, 0.72);
         return;
+      #endif
     }
     #endif
     vec3 c = srgbToLinear(albedo.rgb);
@@ -398,8 +579,9 @@ void main() {
             vec3 wn = waterNormal(playerPos + cameraPosition, footprint, exposed, waterAlpha);
             // Tilt the face normal by the waves: flowing water keeps its slope.
             n = normalize(n + vec3(wn.x, 0.0, wn.z) * sign(flatN.y));
-    #ifdef RAIN_SPLASHES
-            // Rain drops slapping the water. Nothing is painted on the surface: each
+    #if defined RAIN_SPLASHES && RAIN_STYLE == 0
+            // Rain drops slapping the water (RAIN_STYLE 1: craters and ring waves in
+            // waterNormal, droplets in composite). Nothing is painted on the surface: each
             // impact is a short, steep dimple with its rim, so the reflection of the sky
             // breaks and glints there for an instant, then the rings of RAIN_RIPPLES
             // carry on. Two sizes over each other: the heavy drops and the fine ones.

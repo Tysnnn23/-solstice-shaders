@@ -41,7 +41,7 @@ PROGRAMS = {
     "gbuffers_block_translucent":    ("gbuffers_forward.glsl", ["PROG_ENTITY_FORWARD"], "vf", "410", None),
     "gbuffers_textured":      ("gbuffers_forward.glsl", ["PROG_PARTICLES"], "vf", "410", None),
     "gbuffers_textured_lit":  ("gbuffers_forward.glsl", ["PROG_PARTICLES"], "vf", "410", None),
-    "gbuffers_weather":       ("gbuffers_forward.glsl", ["PROG_WEATHER"], "vf", "410", None),
+    "gbuffers_weather":       ("gbuffers_forward.glsl", ["PROG_WEATHER"], "vgf", "410", None),
     "gbuffers_spidereyes":    ("gbuffers_forward.glsl", ["PROG_EMISSIVE", "PROG_EYES"], "vf", "410", None),
     "gbuffers_beaconbeam":    ("gbuffers_forward.glsl", ["PROG_EMISSIVE"], "vf", "410", None),
     "gbuffers_lightning":     ("gbuffers_forward.glsl", ["PROG_LIGHTNING"], "vf", "410", None),
