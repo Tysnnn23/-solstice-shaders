@@ -481,6 +481,12 @@ vec3 shadeWater(GBuffer g, ivec2 px, vec2 uv, float depth0, vec3 viewPos0, vec3 
         if (waveRough > 0.005) {
             vec2 xi = vec2(dither, ign(gl_FragCoord.xy + 29.0 + float(frameCounter & 63) * 5.3));
             vec2 j = vec2(cos(xi.x * TAU), sin(xi.x * TAU)) * sqrt(xi.y) * waveRough * 0.6;
+#if WATER_WAVE_STYLE == 2
+            // A tilt across the view turns the reflected ray sideways by only tan(view
+            // elevation) of what the same tilt along the view does to its height: at a
+            // grazing angle the reflections of the shore stretch into vertical streaks.
+            j.x *= clamp(r.y / max(length(r.xz), 1e-3), 0.15, 1.0);
+#endif
             vec3 t1 = normalize(cross(r, vec3(0.0, 1.0, 0.0)) + vec3(1e-4, 0.0, 0.0));
             r = normalize(r + t1 * j.x + cross(r, t1) * j.y);
         }

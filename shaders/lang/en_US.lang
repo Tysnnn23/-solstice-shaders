@@ -153,13 +153,17 @@ screen.WATER=Water & reflections
 option.WATER_WAVES=Waves
 option.WATER_WAVES.comment=Animated waves on the water surface.
 option.WATER_WAVE_STYLE=Wave style
-option.WATER_WAVE_STYLE.comment=Natural: long swells carrying dense choppy ripples, rougher in drifting gusts. Classic: the long regular swells of earlier versions.
+option.WATER_WAVE_STYLE.comment=Gentle swell: smooth rolling waves about a block long, with sharp crests, lit by the reflection of the sky and the shore. Natural: long swells carrying dense choppy ripples, rougher in drifting gusts. Classic: the long regular swells of earlier versions.
 value.WATER_WAVE_STYLE.0=Classic
 value.WATER_WAVE_STYLE.1=Natural
+value.WATER_WAVE_STYLE.2=Gentle swell
 option.WATER_WAVE_HEIGHT=Wave height
 option.WATER_WAVE_SPEED=Wave speed
 option.WATER_OCTAVES=Wave detail
 option.WATER_OCTAVES.comment=Number of wave layers. More = finer ripples, a bit slower.
+option.WATER_WAVE_PARALLAX=Wave relief
+option.WATER_WAVE_PARALLAX.comment=Gentle swell only. Steps of the search for where the view meets the waves: at a grazing angle the crests hide the backs of the waves behind them, and the far swell shows thin crisp crest lines. Off = flat water with wave normals. More steps = more exact, slower.
+value.WATER_WAVE_PARALLAX.0=Off
 option.WATER_REFRACTION=Refraction
 option.WATER_REFRACTION.comment=How much the waves distort what is under the water.
 option.WATER_CLARITY=Water clarity

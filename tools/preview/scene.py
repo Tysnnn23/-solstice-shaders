@@ -1421,3 +1421,72 @@ def lod_terrain(sea_level=62, extent=2400, cell=32):
                 quad(water, [(x0, sea_level, z0), (x0, sea_level, z1), (x1, sea_level, z1), (x1, sea_level, z0)],
                      (0, 1, 0), (0.25, 0.42, 0.80, 0.6), 12)
     return np.array(opaque, np.float32).reshape(-1, STRIDE), np.array(water, np.float32).reshape(-1, STRIDE)
+
+
+def lakedusk():
+    """Wave bench (waves_dusk): a large deep lake (water y 36..62, surface 62.89) seen from
+    the middle, with a wooded shore about 30 blocks away towards +x (east, away from
+    the evening sun: grass, oak trees, a plank cabin with lanterns) and two plank boats
+    floating near that shore. Laid out in local coordinates: u along the shore (world z),
+    v towards it (world x)."""
+    w = World(sx=192, sy=60, sz=192, y0=24)
+    rng = np.random.default_rng(11)
+
+    def put(u, y, v, name):
+        w.set(v, y, u, name)
+
+    def get(u, y, v):
+        return w.get(v, y, u)
+
+    xs = np.arange(w.sx) + w.origin[0]
+    zs = np.arange(w.sz) + w.origin[2]
+    X, Z = np.meshgrid(xs, zs, indexing="ij")
+    U, V = Z, X
+    shore = 3.0 - 4.0 * np.sin(U * 0.05) - 2.0 * np.sin(U * 0.13 + 1.0)
+    land = np.clip((V - shore) * 0.2, 0.0, 1.0)
+    h = 36 + (29.5 + 1.5 * np.sin(U * 0.11) * np.cos(V * 0.09)) * land + 1.0 * np.sin(U * 0.07) * np.cos(V * 0.05)
+    h = np.round(h).astype(int)
+    for i in range(w.sx):
+        for k in range(w.sz):
+            top = h[i, k]
+            w.b[i, :max(top - 2 - w.y0, 0), k] = IDX["stone"]
+            w.b[i, max(top - 2 - w.y0, 0):top + 1 - w.y0, k] = IDX["grass_block"] if top >= 63 else IDX["sand"]
+            if top < 62:
+                w.b[i, top + 1 - w.y0:63 - w.y0, k] = IDX["water"]
+
+    def top_at(u, v):
+        return int(h[v - w.origin[0], u - w.origin[2]])
+
+    # Trees along the far shore.
+    for t in range(40):
+        tu = int(rng.integers(-90, 90))
+        tv = int(rng.integers(9, 44))
+        top = top_at(tu, tv)
+        if top < 63:
+            continue
+        base = top + 1
+        th = int(rng.integers(5, 9))
+        for y in range(base, base + th):
+            put(tu, y, tv, "oak_log")
+        for du in range(-3, 4):
+            for dv in range(-3, 4):
+                for dy in range(-2, 3):
+                    d = du * du + dv * dv + (dy * 1.6) ** 2
+                    if d < 9.5 + rng.random() * 3 and get(tu + du, base + th + dy - 1, tv + dv) == 0:
+                        put(tu + du, base + th + dy - 1, tv + dv, "oak_leaves")
+    # A plank cabin on the shore, lit by two lanterns.
+    cu, cv = 30, 12
+    cy = top_at(cu, cv) + 1
+    for u in range(cu - 3, cu + 4):
+        for v in range(cv - 2, cv + 3):
+            for y in range(cy, cy + 4):
+                wall = u in (cu - 3, cu + 3) or v in (cv - 2, cv + 2)
+                put(u, y, v, "planks" if wall or y == cy + 3 else "air")
+    put(cu - 4, cy, cv - 3, "lantern")
+    put(cu + 4, cy, cv - 3, "lantern")
+    # Two boats: plank hulls (slabs with a raised stern) floating on the water.
+    for bu, bv in ((-14, -6), (-9, -8)):
+        for u in range(bu, bu + 4):
+            put(u, 63, bv, "slab")
+        put(bu, 63, bv, "planks")
+    return w

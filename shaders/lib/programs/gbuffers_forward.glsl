@@ -599,7 +599,34 @@ void main() {
   #else
             float waveFootprint = footprint;
   #endif
+  #if WATER_WAVE_STYLE == 2
+            // The pixel is stretched along the view on the water, by 1 / sin(view
+            // elevation): the swell is filtered with that anisotropic footprint.
+            float sinE = max(abs(playerPos.y) / dist, 0.02);
+            vec2 viewXZ = normalize(playerPos.xz + vec2(1e-5, 0.0));
+            vec4 swellFp = vec4(viewXZ, dist * pixelAngle, dist * pixelAngle / sinE);
+            vec3 wavePos = playerPos + cameraPosition;
+    #if WATER_WAVE_PARALLAX > 0
+            // Seen from above: where the view ray really meets the swell.
+            if (flatN.y > 0.5 && flow <= 0.0)
+                wavePos.xz += swellParallax(wavePos.xz, playerPos / dist, swellFp, waveTime(), WATER_WAVE_HEIGHT * waveWeather());
+    #endif
+            vec3 wn = waterNormal(wavePos, swellFp, footprint, exposed, waterAlpha);
+            if (flatN.y > 0.5) {
+                // The backs of the waves steeper than the view hide behind the crests:
+                // the slope falling away from the eye stays under the view's own slope
+                // (soft limit), the crest tops and the faces turned to the eye fill the view.
+                vec2 sl = -wn.xz / wn.y;
+                float away = -dot(sl, viewXZ);
+                float lim = 0.85 * sinE / sqrt(1.0 - sinE * sinE);
+                float knee = 0.5 * lim;
+                float kept = away <= knee ? away : lim - (lim - knee) * exp(-(away - knee) / (lim - knee));
+                sl += viewXZ * (away - kept);
+                wn = normalize(vec3(-sl.x, 1.0, -sl.y));
+            }
+  #else
             vec3 wn = waterNormal(playerPos + cameraPosition, waveFootprint, footprint, exposed, waterAlpha);
+  #endif
             // Tilt the face normal by the waves: flowing water keeps its slope.
   #if WATER_WAVE_STYLE == 1
             // At a grazing angle the eye only sees the faces of the waves turned towards
