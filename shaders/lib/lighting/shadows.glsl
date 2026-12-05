@@ -179,4 +179,33 @@ float shadowSimple(vec3 playerPos) {
     return compareOpaque(coord);
 }
 
+// Colored sun visibility at a single point, no filtering (volumetric light: one tap per
+// step). Opaque casters first (shadowtex1), then the translucent caster closest to the
+// light (shadowtex0 + shadowcolor0): stained glass tints, tinted glass blocks, water
+// absorbs over the depth below its surface when waterAbsorbs is set (the camera is in
+// the air) and is left to the caller otherwise (the camera is in that water).
+// coord: distorted shadow uv + biased depth. Same tint rules as sampleShadows().
+vec3 shadowColoredPoint(vec3 coord, bool waterAbsorbs) {
+    float lit = compareOpaque(coord);
+#ifdef COLORED_SHADOWS
+    if (lit > 0.0) {
+        float litAll = compareAll(coord);
+        float covered = lit - litAll;
+        if (covered > 1e-3) {
+            vec4 tint = textureLod(shadowcolor0, coord.xy, 0.0);
+            vec3 transmit = tint.rgb;
+            if (tint.a < 0.5) {
+                transmit = vec3(1.0);
+                if (waterAbsorbs) {
+                    float surface = textureLod(shadowtex0, coord.xy, 0.0).r;
+                    transmit = exp(-waterExtinction() * shadowDepthToBlocks(max(coord.z - surface, 0.0)));
+                }
+            }
+            return vec3(litAll) + covered * transmit;
+        }
+    }
+#endif
+    return vec3(lit);
+}
+
 #endif

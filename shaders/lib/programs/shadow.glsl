@@ -220,7 +220,9 @@ void main() {
   #ifdef DRAGON_DISSOLVE
     if (dragonAlpha < 0.999 && dragonDissolveEdge(texcoord, dragonAlpha) < 0.0) discard;
   #endif
-    outShadowColor = vec4(1.0);
+    // Opaque casters: black, so the bilinear tint lookup at a glass / wall junction
+    // never blends in the white of a texel without translucent caster (light leak).
+    outShadowColor = vec4(0.0, 0.0, 0.0, 1.0);
 #endif
 }
 #endif

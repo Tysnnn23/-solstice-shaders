@@ -110,6 +110,8 @@ const float shadowDistance = 160.0; // [64.0 96.0 128.0 160.0 192.0 224.0 256.0]
 // Sand is wet (darker, shinier) next to water. Needs COLORED_LIGHTS (voxel volume).
 #define WET_SHORE
 #define AMBIENT_LIFE
+// Fireflies on clear nights (part of AMBIENT_LIFE). Off by default.
+//#define FIREFLIES
 #define DAY_GRADE
 #define LENS_WATER
 // Depth of field: out-of-focus blur around the point looked at.
@@ -232,6 +234,8 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #ifdef WIND_GUSTS
 #endif
 #ifdef AMBIENT_LIFE
+#endif
+#ifdef FIREFLIES
 #endif
 #ifdef DAY_GRADE
 #endif

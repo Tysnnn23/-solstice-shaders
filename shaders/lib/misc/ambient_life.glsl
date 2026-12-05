@@ -113,7 +113,9 @@ vec3 ambientLife(vec3 dir, float dist) {
     float night = smoothstep(-0.02, -0.15, sunDirW.y) * (1.0 - clamp(coldSmooth, 0.0, 1.0));
     vec3 c = vec3(0.0);
     if (day > 0.01) c += lifeSpecks(dir, dist, 0, day * clear * open);
+#ifdef FIREFLIES
     if (night > 0.01) c += lifeSpecks(dir, dist, 1, night * clear * clear * open);
+#endif
     return c;
 }
 

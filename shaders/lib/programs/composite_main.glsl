@@ -169,11 +169,25 @@ vec3 screenGodrays(vec2 uv, vec3 dir) {
     const int samples = 12;
     float jitter = ignTemporal(gl_FragCoord.xy, frameCounter);
     vec2 delta = (lightUv - uv) / float(samples);
-    float rays = 0.0;
+    vec3 rays = vec3(0.0);
     for (int i = 0; i < samples; ++i) {
         vec2 suv = uv + delta * (float(i) + jitter);
         if (any(lessThan(suv, vec2(0.0))) || any(greaterThan(suv, vec2(1.0)))) break;
-        rays += step(1.0, texelFetch(depthtex0, ivec2(suv * viewSize), 0).r);
+        ivec2 sp = ivec2(suv * viewSize);
+        // Sky behind the opaque geometry only: windows let the sun through.
+        if (texelFetch(depthtex1, sp, 0).r < 1.0) continue;
+        if (texelFetch(depthtex0, sp, 0).r >= 1.0) { rays += 1.0; continue; }
+        // Glass (or water) in front of the sky: its transmission, as in main() below.
+        vec4 a = texelFetch(colortex1, sp, 0);
+        vec2 a1 = unpack2x8(a.y);
+        int id = int(round(a1.y * 255.0));
+        if (id == MAT_TINTED_GLASS) { rays += 0.15; continue; }
+        if (id == MAT_GLASS || id == MAT_STAINED_GLASS || id == MAT_ICE) {
+            vec3 albedo = srgbToLinear(vec3(unpack2x8(a.x), a1.x));
+            rays += mix(vec3(1.0), albedo, unpack2x8(a.w).x);
+        } else {
+            rays += 1.0;
+        }
     }
     rays /= float(samples);
     float mu = dot(dir, lightDir);
@@ -326,17 +340,41 @@ vec3 shadeWater(GBuffer g, ivec2 px, vec2 uv, float depth0, vec3 viewPos0, vec3 
     }
 #endif
 #if defined WATER_SHORE_FOAM && !defined WORLD_NETHER
-    if (!fromBelow && flow < 0.9 && abs(g.flatNormal.y) > 0.5) {
-        // Thin water against a shore or a wall: a lace of foam lapping in and out.
-        float thick = depth1 >= 1.0 ? 64.0 : distance(viewPos0, screenToView(uv, depth1));
-        vec3 wp = playerPos0 + cameraPosition;
-        float t = frameTimeCounter;
-        float lace = valueNoise2(wp.xz * 2.6 + vec2(t * 0.15, -t * 0.11)) * 0.6
-                   + valueNoise2(wp.xz * 6.1 - vec2(t * 0.23, t * 0.05)) * 0.4;
-        float lap = 0.5 + 0.5 * sin(thick * 14.0 - t * 1.6 + lace * 5.0);
-        float edge = 1.0 - smoothstep(0.05, 0.6 + 0.25 * lap, thick);
-        float shore = edge * smoothstep(0.35, 0.65, lace + 0.25 * lap);
-        foam = max(foam, shore * 0.7);
+    if (!fromBelow && flow < 0.9 && g.flatNormal.y > 0.5) {
+        // Foam lapping against the shore. It needs waves to break: none on a calm
+        // pond, a broken line in the wind and the rain. The distance to the shore is
+        // measured in the world (solid blocks around this water block in the voxel
+        // volume), never along the view ray: it must not depend on where the camera is,
+        // nor catch plants, entities or blocks lying just under the surface.
+        float shoreDist = 9.0;
+  #ifdef USE_SHORE_WETNESS
+        vec3 vp = playerToVoxel(playerPos0 - vec3(0.0, 0.1, 0.0));
+        ivec3 c = ivec3(floor(vp));
+        if (all(greaterThanEqual(c, ivec3(1))) && all(lessThan(c, VOXEL_SIZE - 1))) {
+            for (int i = 0; i < 9; ++i) {
+                if (i == 4) continue;
+                ivec3 q = c + ivec3(i % 3 - 1, 0, i / 3 - 1);
+                if ((texelFetch(voxelSampler, q, 0).r & VOXEL_SOLID_BIT) == 0u) continue;
+                vec2 d = max(max(vec2(q.xz) - vp.xz, vp.xz - vec2(q.xz) - 1.0), 0.0);
+                shoreDist = min(shoreDist, length(d));
+            }
+        }
+  #endif
+        float waves = saturate(max(rainStrength, thunderStrength)) * linearStep(0.87, 0.97, g.lightmap.y);
+        if (waves > 0.01 && shoreDist < 1.0) {
+            vec3 wp = playerPos0 + cameraPosition;
+            float t = frameTimeCounter;
+            float lace = valueNoise2(wp.xz * 2.6 + vec2(t * 0.15, -t * 0.11)) * 0.6
+                       + valueNoise2(wp.xz * 6.1 - vec2(t * 0.23, t * 0.05)) * 0.4;
+            float lap = 0.5 + 0.5 * sin(t * 1.3 + lace * 4.0);
+            float edge = 1.0 - smoothstep(0.04, 0.12 + 0.18 * lap * waves, shoreDist);
+            // A band a few pixels wide at most: fade it where it shrinks below a pixel.
+            float pixelAngle = 2.0 / (gbufferProjection[1][1] * viewHeight);
+            float footprint = dist0 * pixelAngle / max(abs(dir.y), 0.05);
+            edge *= 1.0 - smoothstep(0.05, 0.2, footprint);
+            float shore = edge * smoothstep(0.45, 0.75, lace + 0.2 * lap);
+            foam = max(foam, shore * 0.4 * waves);
+        }
     }
 #endif
     vec3 color = mix(body, refl, F);
@@ -548,7 +586,7 @@ vec3 opaqueReflections(vec3 color, ivec2 px, vec3 viewPos, vec3 playerPos, vec3 
 }
 
 // Camera inside water: absorption + scattering between the eye and the scene.
-vec3 underwaterFog(vec3 color, float dist, vec3 dir, float shafts) {
+vec3 underwaterFog(vec3 color, float dist, vec3 dir, vec3 shafts) {
     float eyeSky = eyeSkyLight();
     float eyeBlock = saturate(float(eyeBrightnessSmooth.x) / 240.0);
     vec3 ambient = waterAmbient(eyeSky, eyeBlock);
@@ -741,11 +779,11 @@ void main() {
     }
 #endif
     if (isEyeInWater == 1) {
-        float shafts = 1.0;
+        vec3 shafts = vec3(1.0);
 #if defined USE_VL && defined UNDERWATER_RAYS && !defined WORLD_NETHER
         vec4 rays = upsampleBilateral(colortex5, gl_FragCoord.xy, linearDepth0, 0.5);
         // Alpha 2 = the VL pass did not run (see below).
-        if (rays.a < 1.5) shafts = rays.r;
+        if (rays.a < 1.5) shafts = rays.rgb;
 #endif
         color = underwaterFog(color, dist, dir, shafts);
     } else if (isEyeInWater == 2) {

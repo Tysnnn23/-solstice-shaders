@@ -118,23 +118,25 @@ void main() {
         vec3 s0 = projectOrtho(shadowProjection, transformPoint(shadowModelView, vec3(0.0)));
         vec3 s1 = projectOrtho(shadowProjection, transformPoint(shadowModelView, dirW * maxW));
         const int stepsW = VL_STEPS / 2 + 4;
-        float sum = 0.0, wsum = 0.0;
+        vec3 sum = vec3(0.0);
+        float wsum = 0.0;
         for (int i = 0; i < stepsW; ++i) {
             float x = (float(i) + jitterW) / float(stepsW);
             float t = maxW * x;
             // What reaches the eye from there: the water absorbs the far samples.
             float w = exp(-t * 0.09);
             vec3 sc = mix(s0, s1, x);
-            float visible = 1.0;
+            vec3 visible = vec3(1.0);
             if (max(abs(sc.x), abs(sc.y)) < 1.0) {
                 vec3 coord = distortShadowClip(sc) * 0.5 + 0.5;
-                visible = compareOpaque(vec3(coord.xy, coord.z - 1e-4));
+                // The water we are in is handled by the underwater fog: glass only.
+                visible = shadowColoredPoint(vec3(coord.xy, coord.z - 1e-4), false);
             }
-            if (visible > 0.0) visible *= shaftPattern(dirW * t + cameraPosition);
+            if (maxOf(visible) > 0.0) visible *= shaftPattern(dirW * t + cameraPosition);
             sum += visible * w;
             wsum += w;
         }
-        outVolumetric = vec4(sum / max(wsum, 1e-4), 0.0, 0.0, 1.0);
+        outVolumetric = vec4(sum / max(wsum, 1e-4), 1.0);
         return;
     }
 #endif
@@ -215,11 +217,13 @@ void main() {
 
         vec3 sc = mix(shadowStart, shadowEnd, t / maxDist);
         vec3 coord = distortShadowClip(sc) * 0.5 + 0.5;
-        float visible = 1.0;
-        if (max(abs(sc.x), abs(sc.y)) < 1.0) visible = compareOpaque(vec3(coord.xy, coord.z - 1e-4));
+        // Colored: shafts through stained glass take its color, tinted glass and water
+        // above the camera (glass roof under a pool) absorb them, like on the surfaces.
+        vec3 visible = vec3(1.0);
+        if (max(abs(sc.x), abs(sc.y)) < 1.0) visible = shadowColoredPoint(vec3(coord.xy, coord.z - 1e-4), true);
   #ifdef WORLD_OVERWORLD
         // Cloud shadows carve shafts in the haze (only every other step: they are smooth).
-        if (visible > 0.0 && (i & 1) == 0) cloudVis = cloudShadow(p + cameraPosition, lightDir);
+        if (maxOf(visible) > 0.0 && (i & 1) == 0) cloudVis = cloudShadow(p + cameraPosition, lightDir);
         visible *= cloudVis;
   #endif
 
