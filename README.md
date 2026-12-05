@@ -1,23 +1,57 @@
 # Solstice Shaders
 
-Shader pack réaliste et optimisé pour **Minecraft Java 26.2**, chargé par **Iris 1.11+**.
-Inspiré de Photon, Complementary Unbound et Chocapic13, mais écrit de zéro.
+Shader pack réaliste pour **Minecraft Java 26.2**, chargé par **Iris 1.11+** (Sodium requis), rendu OpenGL.
+Inspiré de Photon, Complementary Unbound et Chocapic13, mais écrit de zéro (voir `CREDITS.md`).
 
-> 🚧 En développement. Le pack sera construit phase par phase (voir `PROMPT.md`).
+## Ce que fait le pack
+- **Ciel physique** : diffusion Rayleigh/Mie/ozone, couchers de soleil naturels, lune selon ses phases, étoiles, effet Purkinje la nuit.
+- **Ombres réalistes** : pénombre à la taille réelle du soleil (nette au pied, douce au loin), ombre des feuillages, ombres et rayons de lumière colorés à travers le verre, transmission dans les feuilles.
+- **Volumétrique** : godrays à travers les feuilles, brume matinale, brouillard plus dense sous la pluie.
+- **Lumières réalistes** : couleur réelle de chaque source (torche, lanterne, feu des âmes...), lumières colorées qui se mélangent, scintillement des flammes, lumière tenue en main, adaptation de l'œil ; la lumière des blocs ne traverse pas les murs.
+- **Eau** : réfraction, absorption, caustiques, reflets (SSR), vue sous l'eau, couleur selon le biome, vagues naturelles, flaques et surfaces mouillées, ronds et gouttelettes qui rebondissent sous la pluie.
+- **Nuages** : cumulus volumétriques détaillés (bases grises, bords lumineux), cirrus, ombres des nuages, couche grise sous la pluie, éclairs, ciel différent chaque jour.
+- **Matières** : relief et brillance tirés des textures du jeu (aucun pack de ressources requis), ou packs LabPBR (normal maps, relief POM).
+- **Terrain lointain** : compatible Distant Horizons et Voxy, avec éclairage, brume, eau et ombres du relief.
+- **Nether** : brume volumétrique teintée selon le biome, lueur de l'océan de lave, fumée, air chaud qui ondule.
+- **End** : ciel noir étoilé avec nébuleuse, brume violette en couches, lumière froide et diffuse, flashs de l'End.
+- **Post-process** : TAA, bloom physique, reflets d'objectif (optionnels), tonemap AgX ou ACES, étalonnage.
 
-## Objectifs
-- Atmosphère physique, couchers de soleil naturels, ombres douces
-- Godrays volumétriques à travers les feuilles
-- Lumières réalistes : vraies couleurs par source, scintillement, lumières colorées, adaptation de l'œil
-- Eau, reflets et nuages volumétriques
-- Overworld, Nether et End
-- 4 presets (Performance, Moyen, Haute, Ultra) calibrés sur une RTX 5060
+## Installation
+1. Installe **Iris 1.11+** (avec Sodium) pour Minecraft 26.2.
+2. Télécharge `dist/Solstice-<version>.zip` et mets-le **sans le dézipper** dans `.minecraft/shaderpacks/`.
+3. En jeu : Options → Vidéo → Packs de shaders → **Solstice**.
+4. Choisis un profil en haut du menu du pack : **Performance**, **Moyen**, **Haute** ou **Ultra**.
 
-## Pour développer avec Claude
-Ouvre une session Claude Code sur ce dépôt et colle le contenu de `PROMPT.md`.
+## Profils
+| Effet | Performance | Moyen | Haute | Ultra |
+|---|---|---|---|---|
+| Carte d'ombres | 1024, PCF | 2048, PCF | 2048, réaliste | 4096, réaliste |
+| Godrays / brume volumétrique | godrays écran | 8 pas | 12 pas | 20 pas |
+| Lumières colorées | non | non | 64 blocs | 96 blocs |
+| Nuages | plats | volumétriques ¼ rés. | ½ rés. | ½ rés., plus de pas |
+| Occlusion ambiante | non | SSAO | GTAO | GTAO+ |
+| Reflets SSR | ciel seul | eau | eau + surfaces brillantes | toutes surfaces |
+| Bloom | léger | oui | oui | oui + reflets d'objectif |
+
+Les profils ne visent pas une carte graphique précise : Performance pour les machines modestes, Moyen et Haute pour les cartes de milieu de gamme, Ultra (path tracing) pour le haut de gamme. Aucun chiffre de FPS n'est annoncé tant qu'il n'a pas été mesuré en jeu. Chaque effet reste réglable à la main dans les écrans du menu.
+
+## Monde de test
+`dist/SolsticeTestWorld-datapack.zip` construit un terrain d'essai pour le shader (Minecraft 26.2) :
+1. Crée un monde **Plat** (préréglage « Classique »), **commandes activées**, mode Créatif.
+2. Avant de le créer : **Packs de données** → glisse le zip dans la fenêtre → passe-le à droite (« Sélectionnés »).
+3. En jeu : `/function solstice:construire` (environ 20 s), puis `/function solstice:menu`.
+
+Le menu donne des boutons cliquables pour aller à chaque zone, changer l'heure (de l'aube à minuit, ou la figer) et la météo (pluie, orage). Zones : maison à lampes (fuite de lumière), maison ouverte, boîte de Cornell et pièce éclairée par un trou (path tracing), tunnel de 22 lumières colorées, cubes de verre, salle des vitraux (godrays colorés), murs de verre, matériaux, 6 lacs de biomes différents, mer avec ponton, laboratoire d'ombres, forêt, grotte souterraine avec puits de lumière.
+
+## Développement
+- `python3 tools/validate.py` : compile chaque programme pour chaque profil (glslang), vérifie le menu, les traductions et les buffers. `--gl` compile aussi avec le pilote OpenGL.
+- `python3 tools/gen_programs.py` : régénère les fichiers fins `world*/` à partir de `shaders/lib/programs/`.
+- `python3 tools/gen_noise.py` : régénère la texture de bruit 3D des nuages.
+- `python3 tools/package.py` : construit `dist/Solstice-<version>.zip` (version lue dans `CHANGELOG.md`).
+- `python3 tools/testworld/gen_testworld.py` : régénère le pack de données du monde de test.
+- `tools/preview/` : banc de rendu hors jeu (scènes de test simplifiées, aucune valeur de FPS représentative).
+
 Les règles du projet sont dans `CLAUDE.md`, les skills dans `.claude/skills/`.
 
-## Installation (une fois des versions publiées)
-1. Installe Iris (Sodium inclus) pour Minecraft 26.2.
-2. Mets le zip de `dist/` dans `.minecraft/shaderpacks/` sans le dézipper.
-3. En jeu : Options → Vidéo → Shader Packs → Solstice.
+## Licence
+Pas encore choisie par l'auteur (voir `CREDITS.md` pour les licences des projets dont Solstice s'inspire).

@@ -1,0 +1,453 @@
+// Deferred lighting of opaque geometry + sky background. Output: colortex0 (HDR).
+#include "/lib/settings.glsl"
+#include "/lib/common/uniforms.glsl"
+#include "/lib/common/math.glsl"
+#include "/lib/common/buffers.glsl"
+#include "/lib/common/encoding.glsl"
+#include "/lib/common/color.glsl"
+#include "/lib/common/noise.glsl"
+#include "/lib/common/materials.glsl"
+#include "/lib/common/space.glsl"
+#include "/lib/common/lod.glsl"
+#include "/lib/common/gbuffer.glsl"
+
+uniform sampler2D colortex4;
+#define SKY_LUT_SAMPLER colortex4
+#include "/lib/atmosphere/atmosphere.glsl"
+#include "/lib/atmosphere/celestial.glsl"
+#include "/lib/atmosphere/sky_extras.glsl"
+#include "/lib/atmosphere/dimension_fog.glsl"
+#include "/lib/atmosphere/end_sky.glsl"
+
+#ifdef VSH
+flat out vec3 sunDir;
+flat out vec3 moonDir;
+flat out vec3 lightDir;
+flat out vec3 lightColor;
+flat out vec3 sunTransmittance;
+flat out vec3 zenithTransmittance;
+flat out float emissionScale;
+uniform sampler2D colortex3;
+
+void main() {
+    gl_Position = ftransform();
+    // Glowing surfaces follow the eye adaptation only halfway: a lamp must not burn to
+    // white because the cave around it is dark, nor look dead in full daylight.
+    float exposureNow = texelFetch(colortex3, ivec2(0), 0).a;
+    if (!(exposureNow > 0.01 && exposureNow < 100.0)) exposureNow = 4.0;
+    emissionScale = EMISSION_STRENGTH * clamp(sqrt(4.0 / exposureNow), 0.6, 2.0);
+    sunDir   = normalize(mat3(gbufferModelViewInverse) * sunPosition);
+    moonDir  = normalize(mat3(gbufferModelViewInverse) * moonPosition);
+    lightDir = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
+    lightColor = skyConstant(SKYC_LIGHT);
+    vec3 ro = atmosphereViewer();
+    float mieMul = atmosphereMieMul();
+    sunTransmittance = transmittanceToSpace(ro, sunDir, mieMul, 16);
+    zenithTransmittance = transmittanceToSpace(ro, vec3(0.0, 1.0, 0.0), mieMul, 16);
+}
+#endif
+
+#ifdef FSH
+#include "/lib/lighting/brdf.glsl"
+#include "/lib/lighting/lighting.glsl"
+#include "/lib/lighting/blocklight.glsl"
+#include "/lib/water/waves.glsl"
+#define WETNESS_SHORE_VOXELS
+#include "/lib/lighting/wetness.glsl"
+#include "/lib/lighting/ssr.glsl"
+#include "/lib/clouds/clouds.glsl"
+#include "/lib/lighting/path_traced.glsl"
+#if defined SHADOWS && !defined WORLD_NETHER
+#define USE_SHADOWS
+#include "/lib/lighting/shadow_space.glsl"
+#include "/lib/lighting/shadows.glsl"
+#endif
+
+uniform sampler2D colortex1;
+uniform sampler2D colortex2;
+uniform sampler2D colortex5;
+uniform sampler2D depthtex0;
+
+flat in vec3 sunDir;
+flat in vec3 moonDir;
+flat in vec3 lightDir;
+flat in vec3 lightColor;
+flat in vec3 sunTransmittance;
+flat in vec3 zenithTransmittance;
+flat in float emissionScale;
+
+/* RENDERTARGETS: 0 */
+layout(location = 0) out vec4 outColor;
+
+vec3 renderSky(vec3 dir, float dither) {
+#if defined WORLD_NETHER
+    return sampleSkyLut(dir);
+#elif defined WORLD_END
+    return endSky(dir);
+#endif
+    vec3 sky = sampleSkyView(dir);
+    float horizonFade = smoothstep(-0.02, 0.02, dir.y);
+    // Approximate view transmittance from the zenith one (plane-parallel air mass).
+    vec3 viewT = pow(zenithTransmittance, vec3(1.0 / max(dir.y, 0.035))) * horizonFade;
+    sky *= twilightTint(dir, sunDir);
+    sky += sunDisk(dir, sunDir, sunTransmittance * horizonFade);
+    sky += sunGlare(dir, sunDir, sunTransmittance * horizonFade) * (1.0 - 0.8 * rainStrength);
+    sky += moonDisk(dir, moonDir, viewT);
+    // Soft halo of the moon in the haze.
+    sky += viewT * moonIlluminance * 0.02 * exp((dot(dir, moonDir) - 1.0) * 180.0);
+    vec3 night = viewT * (1.0 - rainStrength) * smoothstep(0.06, -0.14, sunDir.y);
+    // Stars come out in the twilight and are gone in daylight.
+    sky += starField(dir, sunDir) * viewT * (1.0 - rainStrength) * smoothstep(0.1, -0.1, sunDir.y);
+    if (maxOf(night) > 1e-4) {
+#ifdef NIGHT_SKY
+        vec3 c = toCelestialFrame(dir, sunDir);
+        sky += (milkyWay(c) + planets(c) + airglow(dir) + shootingStars(dir)) * night;
+#endif
+#if AURORA > 0
+        float amount = auroraAmount();
+        if (amount > 0.01) sky += aurora(dir, dither) * night * amount;
+#endif
+    }
+    return sky;
+}
+
+// Depth-aware upsample of the half-resolution AO (colortex5: r = AO, g = linear depth,
+// b = canopy cover). Returns (AO, canopy cover).
+vec2 upsampleAo(vec2 fragCoord, float dist) {
+#if AO_MODE == 0
+    return vec2(1.0, 0.0);
+#else
+    vec2 p = fragCoord * 0.5 - 0.5;
+    ivec2 base = ivec2(floor(p));
+    vec2 f = fract(p);
+    ivec2 maxPx = ivec2(viewSize * 0.5) - 1;
+    vec2 sum = vec2(0.0);
+    float wsum = 0.0;
+    for (int i = 0; i < 4; ++i) {
+        ivec2 o = ivec2(i & 1, i >> 1);
+        vec3 s = texelFetch(colortex5, clamp(base + o, ivec2(0), maxPx), 0).rgb;
+        float wb = (o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y);
+        float wd = exp(-abs(s.y - dist) / (0.02 * dist + 0.05) * 2.0);
+        float w = wb * wd + 1e-5;
+        sum += s.rb * w;
+        wsum += w;
+    }
+    return sum / wsum;
+#endif
+}
+
+// Multi-bounce approximation (Jimenez et al. 2016): bright albedos lose less light.
+vec3 multiBounceAo(float ao, vec3 albedo) {
+    vec3 a = 2.0404 * albedo - 0.3324;
+    vec3 b = -4.7951 * albedo + 0.6417;
+    vec3 c = 2.7552 * albedo + 0.6903;
+    return max(vec3(ao), ((ao * a + b) * ao + c) * ao);
+}
+
+#ifdef CONTACT_SHADOWS
+// Short screen-space march towards the light. It catches what the shadow map is too
+// coarse for: the foot of grass and flowers, ledges, items and entities on the ground.
+// Returns the visibility of the light (1 = lit).
+float contactShadow(vec3 viewPos, vec3 lightView, float dither) {
+    float dist = -viewPos.z;
+    if (dist > 96.0) return 1.0;
+    const int steps = 8;
+    // Longer rays far away so they still cover a few pixels.
+    float len = clamp(dist * 0.03, 0.14, 0.9);
+    vec3 stepV = lightView * (len / float(steps));
+    vec3 p = viewPos + stepV * (0.35 + dither);
+    float bias = 0.012 + 0.0025 * dist;
+    float thickness = 0.12 + 0.02 * dist;
+    for (int i = 0; i < steps; ++i) {
+        if (p.z > -near) break;
+        vec3 s = viewToScreen(p);
+        if (any(lessThan(s.xy, vec2(0.0))) || any(greaterThanEqual(s.xy, vec2(1.0)))) break;
+        float d = texelFetch(depthtex0, ivec2(s.xy * viewSize), 0).r;
+        if (!isHand(d)) {
+            float behind = -p.z - linearDepth(d);
+            if (behind > bias && behind < thickness) {
+                // Fade with the distance along the ray (soft tip) and far from the camera.
+                float along = (float(i) + dither) / float(steps);
+                return mix(1.0, smoothstep(0.55, 1.0, along), linearStep(96.0, 64.0, dist));
+            }
+        }
+        p += stepV;
+    }
+    return 1.0;
+}
+#endif
+
+#if defined HAND_LIGHT && defined HAND_LIGHT_SHADOWS
+// Shadows cast by the light held in hand: a screen-space march from the surface to the
+// hand. The light sits beside the eyes, so objects get a thin shadow on their far side,
+// like under a real torch. Returns the visibility of the held light.
+float handLightShadow(vec3 viewPos, float dither) {
+    vec3 lightView = mat3(gbufferModelView) * heldLightPosition(heldBlockLightValue >= heldBlockLightValue2 ? 1.0 : -1.0);
+    vec3 toLight = lightView - viewPos;
+    float len = length(toLight);
+    if (len < 0.6 || len > 14.0) return 1.0;
+    const int steps = 10;
+    vec3 stepV = toLight * (0.92 / float(steps));
+    vec3 p = viewPos + stepV * (0.3 + dither);
+    for (int i = 0; i < steps - 1; ++i) {
+        if (p.z > -near * 2.0) break;
+        vec3 s = viewToScreen(p);
+        if (any(lessThan(s.xy, vec2(0.0))) || any(greaterThanEqual(s.xy, vec2(1.0)))) break;
+        float d = texelFetch(depthtex0, ivec2(s.xy * viewSize), 0).r;
+        if (!isHand(d)) {
+            float behind = -p.z - linearDepth(d);
+            if (behind > 0.03 - 0.012 * p.z && behind < 1.5) return 0.15;
+        }
+        p += stepV;
+    }
+    return 1.0;
+}
+#endif
+
+// True while shading the far terrain of a LOD mod (lib/common/lod.glsl): the buffers
+// computed per pixel from the game's depth (path tracing, ray-traced block light,
+// contact shadows) hold nothing there.
+bool lodSurface = false;
+
+vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao, float canopy) {
+    vec3 worldPos = playerPos + cameraPosition;
+    // Rain: darker, glossier materials and puddles (composite repeats this for reflections).
+    Wetness wet = surfaceWetness(worldPos, g.flatNormal, g.lightmap.y, g.id);
+    applyWetness(wet, g.porosity, g.albedo, g.smoothness);
+    float rainSplash;
+    g.normal = wetSurfaceNormal(wet, g.normal, g.flatNormal, worldPos, g.smoothness, rainSplash);
+
+    vec3 v = -viewDirWorld;
+    vec3 n = g.normal;
+    float roughness = roughnessFromSmoothness(g.smoothness);
+    bool metal = isMetal(g.f0);
+    vec3 f0 = materialF0(g.f0, g.albedo);
+    float NoV = max(dot(n, v), 1e-4);
+#if AO_MODE > 0
+    float vanillaAoWeight = VANILLA_AO * 0.6;
+#else
+    float vanillaAoWeight = VANILLA_AO;
+#endif
+    float aoScalar = mix(1.0, g.ao, vanillaAoWeight) * pow(ssao, AO_STRENGTH);
+    vec3 aoColor = multiBounceAo(aoScalar, g.albedo);
+    float ao = aoScalar;
+
+    if (g.id == MAT_UNLIT) return g.albedo * 0.5;
+    // End portal / gateway: a window on space, it takes no light from the world.
+    if (g.id == MAT_END_PORTAL) return g.albedo * g.emission * emissionScale * 0.45;
+
+    // Direct light (sun or moon) with soft colored shadows.
+    float NoL = dot(n, lightDir);
+    float flatNoL = dot(g.flatNormal, lightDir);
+    vec3 shadow = vec3(1.0);
+    float thickness = 0.0;
+#ifdef USE_SHADOWS
+    // No sky light at all (caves): the leak guard below would zero the sun anyway,
+    // so the whole shadow lookup is skipped.
+    if (g.lightmap.y < 0.004) {
+        shadow = vec3(0.0);
+    } else if (maxOf(lightColor) > 1e-5 && (flatNoL > 0.0 || g.sss > 0.0)) {
+        float dither = ignTemporal(gl_FragCoord.xy, frameCounter);
+        ShadowSample sh = sampleShadows(playerPos, g.flatNormal, flatNoL, dither);
+        shadow = sh.light;
+        thickness = sh.thickness;
+#ifdef WATER_CAUSTICS
+        // Light that went through water is focused by the waves.
+        if (sh.waterDepth > 0.0 && maxOf(shadow) > 0.004) shadow *= waterCaustics(worldPos + lightDir * sh.waterDepth, sh.waterDepth);
+#endif
+#ifdef CONTACT_SHADOWS
+        // Plants light up by transmission and the hand has its own depth range: skip both.
+        if (g.sss <= 0.0 && g.id != MAT_HAND && !lodSurface && maxOf(shadow) > 0.02) {
+            shadow *= contactShadow(playerToView(playerPos), mat3(gbufferModelView) * lightDir, dither);
+        }
+#endif
+    } else if (g.sss <= 0.0) {
+        shadow = vec3(0.0);
+    }
+#else
+    // No shadow map: approximate with the sky lightmap.
+    shadow = vec3(linearStep(0.6, 0.95, g.lightmap.y));
+#endif
+#ifdef WORLD_OVERWORLD
+    shadow *= cloudShadow(worldPos, lightDir);
+#endif
+    // Far terrain is beyond the shadow map: its sky light stands in for the shadows.
+    if (lodSurface) {
+        shadow *= linearStep(0.5, 0.95, g.lightmap.y);
+#if defined USE_LOD && defined LOD_SHADOWS
+        if (flatNoL > 0.0 && maxOf(shadow) > 0.02 && maxOf(lightColor) > 1e-5) {
+            shadow *= lodShadow(playerPos, g.flatNormal, lightDir, ignTemporal(gl_FragCoord.xy, frameCounter));
+        }
+#endif
+    }
+    // Light leaking guard: deep inside caves the sun never reaches.
+    shadow *= linearStep(0.0, 0.25, g.lightmap.y);
+    vec3 direct = lightColor * shadow;
+
+    // Self-shadowing of normal-mapped detail on surfaces facing away from the light.
+    float NoLc = saturate(NoL) * step(0.0, flatNoL);
+    vec3 diffuse = direct * NoLc;
+
+    // Subsurface scattering (leaves, grass, snow): light transmitted through thin
+    // matter, attenuated by the occluder thickness from the shadow map.
+    if (g.sss > 0.0) {
+#if SHADOW_FILTER == 2 && defined USE_SHADOWS
+        // The realistic filter measures the matter crossed right in front of the receiver.
+        // A leaf block is mostly air between a few leaves: it lets more light through
+        // than a solid slab of the same depth (backlit canopies glow at their edges).
+        float density = g.id == MAT_LEAVES ? 1.3 : 2.2;
+        float transmit = exp(-thickness * density / g.sss);
+#else
+        float transmit = exp(-thickness * 2.2 / g.sss);
+#endif
+        vec3 transmitted = lightColor * transmit;
+        float VoL = dot(-v, lightDir);
+        float phase = hgPhase(VoL, 0.45) * 4.0 * PI;
+#ifdef FOLIAGE_GLOW
+        // Leaves and grass against a low sun: the light crossing them comes out
+        // stronger and yellow-green (chlorophyll absorbs the blue and the red).
+        if (isPlant(g.id)) {
+            float low = 1.0 - smoothstep(0.08, 0.5, lightDir.y);
+            float against = saturate(VoL * 0.5 + 0.5);
+            transmitted *= mix(vec3(1.0), vec3(1.25, 1.1, 0.55), 0.6 * low) * (1.0 + 1.3 * low * against);
+        }
+#endif
+        diffuse += transmitted * g.sss * SSS_STRENGTH * 0.22 * mix(1.0, phase, 0.6) * linearStep(0.0, 0.25, g.lightmap.y);
+    }
+    // Ambient sky light, occluded by the skylight lightmap and AO.
+    vec3 ambient = skyIrradiance(n) * skylightFalloff(g.lightmap.y) * aoColor;
+#if defined CANOPY_SHADE && AO_MODE > 0
+    // Foliage and roofs overhead hide most of the sky (see canopyCover in deferred_ao).
+    ambient *= 1.0 - 0.6 * canopy;
+#endif
+    // Block light: vanilla intensity, floodfill color and direction, flame flicker,
+    // plus the light held in hand.
+    vec3 blockLight = blockLighting(g.lightmap.x, playerPos, g.flatNormal, n);
+#ifdef USE_PATH_TRACING
+    // Path-traced sky light and bounce light: the rays already found the large-scale
+    // occlusion, AO only adds the small contact shadows.
+    if (g.id != MAT_HAND && !lodSurface) {
+  #ifdef USE_RT_BLOCKLIGHT_SHADOW
+        // Ray-traced shadows of the block light (RT_BLOCKLIGHT), filtered in the same
+        // pass over the half-resolution texels.
+        float blockShadow;
+        vec4 pt = samplePathTracedBlock(gl_FragCoord.xy, -playerToView(playerPos).z, g.flatNormal, maxOf(blockLight) > 1e-5, blockShadow);
+        blockLight *= blockShadow;
+  #else
+        vec4 pt = samplePathTraced(gl_FragCoord.xy, -playerToView(playerPos).z, g.flatNormal);
+  #endif
+        float fineAo = mix(1.0, g.ao, vanillaAoWeight * 0.5) * pow(ssao, AO_STRENGTH * 0.5);
+        ambient = mix(ambient, pt.rgb * multiBounceAo(fineAo, g.albedo), pt.a);
+    }
+#endif
+    diffuse += ambient;
+#ifdef HAND_LIGHT
+    vec3 held = handLighting(playerPos, n);
+  #ifdef HAND_LIGHT_SHADOWS
+    if (maxOf(held) > 1e-4 && g.id != MAT_HAND) {
+        held *= handLightShadow(playerToView(playerPos), ignTemporal(gl_FragCoord.xy + 31.0, frameCounter));
+    }
+  #endif
+    blockLight += held;
+#endif
+    blockLight *= aoColor;
+    diffuse += blockLight;
+    diffuse += minimumLight() * aoColor;
+#if defined WORLD_OVERWORLD && defined LIGHTNING_FLASH
+    {
+        // The light comes from the channel, high above the point struck: faces turned
+        // to it are lit hard, the others only by what the clouds and the rain send back.
+        vec3 toBolt = normalize(lightningBoltPosition.xyz + vec3(0.0, 50.0, 0.0) - playerPos);
+        float facing = 0.3 + 0.9 * saturate(dot(g.normal, toBolt));
+        diffuse += LIGHTNING_COLOR * lightningFlash(playerPos) * 0.02 * facing * skylightFalloff(g.lightmap.y) * aoColor;
+    }
+#endif
+
+    vec2 envBrdf = envBrdfApprox(NoV, roughness);
+    vec3 specAlbedo = f0 * envBrdf.x + envBrdf.y;
+    vec3 color = metal ? vec3(0.0) : g.albedo * diffuse * (1.0 - specAlbedo);
+
+    // Specular highlight from the sun/moon.
+    color += direct * specularGGX(n, v, lightDir, roughness, f0);
+#ifdef SNOW_SPARKLE
+    // Snow crystals: each tiny facet faces its own way; the few that mirror the sun
+    // towards the eye flash, and others take over as the view moves.
+    if (g.id == MAT_SNOW && maxOf(direct) > 1e-4) {
+        float fade = 1.0 - smoothstep(10.0, 36.0, length(playerPos));
+        if (fade > 0.0) {
+            vec3 h = hash33(uvec3(ivec3(floor(worldPos * 40.0)) & 8191));
+            vec3 facet = normalize(g.flatNormal + (h - 0.5) * 1.7);
+            float aligned = dot(facet, normalize(lightDir + v));
+            color += direct * (smoothstep(0.988, 0.998, aligned) * fade * 5.0 * step(0.0, flatNoL));
+        }
+    }
+#endif
+
+    // Sky reflection (no SSR yet), occluded by the skylight.
+    vec3 r = reflect(-v, n);
+    r.y = abs(r.y) * 0.5 + r.y * 0.5; // avoid sampling the dark ground for grazing reflections
+    vec3 envSky = mix(sampleSkyView(r), skyIrradiance(r), sqrt(roughness));
+    // Smooth surfaces get screen-space reflections in composite instead.
+    float ssrShare = ssrCoverage(roughness, metal, g.id, wet.puddle);
+    color += envSky * specAlbedo * skylightFalloff(g.lightmap.y) * ao * (1.0 - ssrShare);
+    // Nearby block lights seen in glossy surfaces (keeps metals readable in caves).
+    color += (blockLight + minimumLight() * ao) * specAlbedo;
+
+#if defined RAIN_SPLASHES && RAIN_STYLE == 0
+    // Spray of the rain drops bursting on the ground: a faint matte haze, never a white
+    // mark (the wave they push in the water film does most of the work). RAIN_STYLE 1
+    // has none: the drops land on the ground as on the water (craters, droplets).
+    color += vec3(0.25) * diffuse * rainSplash;
+#endif
+
+    // Emission.
+    color += g.albedo * g.emission * emissionScale;
+    return color;
+}
+
+void main() {
+    ivec2 px = ivec2(gl_FragCoord.xy);
+    vec2 uv = gl_FragCoord.xy / viewSize;
+    float depth = texelFetch(depthtex0, px, 0).r;
+    vec3 viewPos = screenToView(uv, depth);
+    vec3 playerPos = viewToPlayer(viewPos);
+    vec3 dir = normalize(mat3(gbufferModelViewInverse) * viewPos);
+
+    GBuffer g = decodeGBuffer(texelFetch(colortex1, px, 0), texelFetch(colortex2, px, 0));
+#ifdef USE_LOD
+    // Nothing drawn by the game here: maybe the far terrain of a LOD mod.
+    if (depth >= 1.0 && g.id != 0) {
+        float lodDepth = lodDepthDeferred(uv);
+        if (lodDepth < 1.0) {
+            lodSurface = true;
+            playerPos = lodScreenToPlayer(uv, lodDepth);
+  #if defined VOXY && !defined DISTANT_HORIZONS
+            // Voxy draws its translucent LODs right after its opaque ones, before this
+            // pass: under far water or glass the g-buffer already holds that surface and
+            // the ground behind it is gone. A plain bed stands in for it (the composite
+            // pass lays the water or the glass over the result).
+            if (g.id >= MAT_WATER && g.id <= MAT_TINTED_GLASS) {
+                g.albedo = vec3(0.16, 0.14, 0.11);
+                g.id = MAT_DEFAULT;
+                g.normal = g.flatNormal = vec3(0.0, 1.0, 0.0);
+                g.ao = 1.0;
+                g.smoothness = 0.1; g.f0 = 0.04; g.emission = 0.0; g.sss = 0.0; g.porosity = 0.0;
+            }
+  #endif
+        }
+    }
+#endif
+    vec3 color;
+    if (g.id == 0 || (depth >= 1.0 && !lodSurface)) {
+        color = renderSky(dir, ignTemporal(gl_FragCoord.xy, frameCounter));
+    } else {
+        vec2 ao = isHand(depth) || lodSurface ? vec2(1.0, 0.0) : upsampleAo(gl_FragCoord.xy, linearDepth(depth));
+        color = shadeOpaque(g, playerPos, dir, ao.x, ao.y);
+    }
+#ifndef DEBUG_VIEW
+    if (any(isnan(color)) || any(isinf(color))) color = vec3(0.0);
+    color = min(color, vec3(1e4));
+#endif
+    outColor = vec4(max(color, 0.0), 1.0);
+}
+#endif

@@ -1,0 +1,173 @@
+// prepare: computes the sky-view LUT and the per-frame light constants into colortex4.
+// Runs before the g-buffer passes so every later program can read them.
+#include "/lib/settings.glsl"
+#include "/lib/common/uniforms.glsl"
+#include "/lib/common/math.glsl"
+#include "/lib/common/buffers.glsl"
+#include "/lib/common/color.glsl"
+#include "/lib/common/noise.glsl"
+#include "/lib/atmosphere/atmosphere.glsl"
+#include "/lib/atmosphere/dimension_fog.glsl"
+
+#ifdef VSH
+flat out vec3 sunDir;
+flat out vec3 moonDir;
+flat out vec3 lightDir;
+
+void main() {
+    gl_Position = ftransform();
+    sunDir   = normalize(mat3(gbufferModelViewInverse) * sunPosition);
+    moonDir  = normalize(mat3(gbufferModelViewInverse) * moonPosition);
+    lightDir = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
+}
+#endif
+
+#ifdef FSH
+flat in vec3 sunDir;
+flat in vec3 moonDir;
+flat in vec3 lightDir;
+
+/* RENDERTARGETS: 4 */
+layout(location = 0) out vec4 outData;
+
+// Overcast skies: rain greys out and dims the sky and the direct light.
+float weatherDim() { return 1.0 - 0.55 * rainStrength - 0.25 * thunderStrength; }
+
+float moonPhaseBrightness() {
+    // 0 = full moon, 4 = new moon.
+    float phase = float(moonPhase);
+    return mix(1.0, 0.08, 0.5 - 0.5 * cos(phase * PI / 4.0));
+}
+
+vec3 skyRadianceWeather(vec3 ro, vec3 dir, vec3 sunI, vec3 moonI, float mieMul) {
+    vec3 L = computeSkyRadiance(ro, dir, sunDir, moonDir, sunI, moonI, mieMul);
+    // Faint night airglow so that moonless nights are not pure black.
+    L += vec3(0.0010, 0.0014, 0.0024) * 0.012 * (1.0 + max(dir.y, 0.0));
+    float grey = luminance(L);
+    L = mix(L, vec3(grey) * vec3(0.92, 0.96, 1.0), 0.75 * rainStrength);
+    return L * weatherDim();
+}
+
+// Sky as the eye sees it, for the LUT texels only (sky background, fog colour,
+// reflections). The display transform (AgX) desaturates saturated blues on purpose; a
+// clear day sky then reads grey-blue instead of the deep blue it is. The irradiance
+// constants (ambient light of the terrain) keep the physical colour.
+vec3 skyViewLook(vec3 L) {
+    float day = smoothstep(-0.02, 0.2, sunDir.y) * (1.0 - rainStrength);
+    float l = luminance(L);
+    return max(l + (L - l) * mix(1.0, SKY_SATURATION, day), 0.0);
+}
+
+#if defined WORLD_NETHER || defined WORLD_END
+// Nether / End: no physical atmosphere. The "sky" is a uniform ambient colour and the
+// constants row carries the dimension's light.
+vec3 dimensionAmbient() {
+  #ifdef WORLD_NETHER
+    // Vanilla fog colour follows the Nether biome (crimson, warped, soul sand...).
+    return srgbToLinear(fogColor) * 0.35 + vec3(0.004, 0.002, 0.001);
+  #else
+    // Cold violet ambient; End flashes light the whole island for a moment.
+    return vec3(0.010, 0.007, 0.016) + END_FLASH_COLOR * endFlash() * 0.03;
+  #endif
+}
+vec3 dimensionSky(vec3 dir) {
+  #ifdef WORLD_NETHER
+    return dimensionAmbient() * (0.6 + 0.4 * saturate(-dir.y * 0.5 + 0.5));
+  #else
+    float h = dir.y * 0.5 + 0.5;
+    return mix(vec3(0.004, 0.002, 0.006), vec3(0.012, 0.007, 0.02), h);
+  #endif
+}
+
+void main() {
+    ivec2 px = ivec2(gl_FragCoord.xy);
+    if (px.x < SKY_LUT_W && px.y < SKY_LUT_H) {
+        vec2 uv = vec2(px) / vec2(SKY_LUT_W - 1, SKY_LUT_H - 1);
+        outData = vec4(dimensionSky(skyLutDir(uv)), 1.0);
+        return;
+    }
+    if (px.y != SKY_CONST_ROW || px.x >= SKYC_COUNT) discard;
+    vec3 amb = dimensionAmbient();
+    vec3 result = vec3(0.0);
+  #ifdef WORLD_END
+    vec3 endLight = vec3(0.80, 0.78, 1.0) * 0.55;
+    if (px.x == SKYC_SUN || px.x == SKYC_LIGHT) result = endLight;
+  #endif
+    if (px.x == SKYC_SH0) result = amb;
+    if (px.x == SKYC_SH2) result = amb * 0.25;
+    if (px.x == SKYC_FOG || px.x == SKYC_ZENITH) result = amb;
+    outData = vec4(result, 1.0);
+}
+#else
+void main() {
+    ivec2 px = ivec2(gl_FragCoord.xy);
+    vec3 ro = atmosphereViewer();
+    float mieMul = atmosphereMieMul();
+    vec3 sunI  = vec3(sunIlluminance);
+    vec3 moonI = vec3(moonIlluminance * moonPhaseBrightness());
+#ifdef COOL_MOONLIGHT
+    // Moonlight as the dark-adapted eye sees it: rod vision shifts it towards blue-grey,
+    // so even a low, reddened moon does not paint the night brown. (Same luminance.)
+    moonI *= vec3(0.93, 1.0, 1.14);
+#endif
+
+    if (px.x < SKY_LUT_W && px.y < SKY_LUT_H) {
+        vec2 uv = vec2(px) / vec2(SKY_LUT_W - 1, SKY_LUT_H - 1);
+        vec3 dir = skyLutDir(uv);
+        outData = vec4(skyViewLook(skyRadianceWeather(ro, dir, sunI, moonI, mieMul)), 1.0);
+        return;
+    }
+
+    if (px.y != SKY_CONST_ROW || px.x >= SKYC_COUNT) discard;
+
+    vec3 result = vec3(0.0);
+    vec3 tSun  = transmittanceToSpace(ro, sunDir, mieMul, 16);
+    vec3 tMoon = transmittanceToSpace(ro, moonDir, mieMul, 16);
+    // Stored divided by pi, like every irradiance in Solstice (Lambert = albedo * E).
+    vec3 sunAtPlayer  = sunI * tSun * weatherDim() * (1.0 - 0.7 * rainStrength) * RCP_PI;
+    vec3 moonAtPlayer = moonI * tMoon * weatherDim() * (1.0 - 0.7 * rainStrength) * RCP_PI;
+
+    if (px.x == SKYC_SUN) {
+        result = sunAtPlayer;
+    } else if (px.x == SKYC_MOON) {
+        result = moonAtPlayer;
+    } else if (px.x == SKYC_LIGHT) {
+        bool isSun = dot(lightDir, sunDir) > 0.0;
+        // Fade near the horizon so the sun/moon switch of the shadow map is invisible.
+        float horizonFade = smoothstep(0.0, 0.06, lightDir.y);
+        result = (isSun ? sunAtPlayer : moonAtPlayer) * horizonFade;
+    } else if (px.x <= SKYC_SH3) {
+        // Project the sky onto L1 spherical harmonics (Fibonacci sphere), then apply the
+        // cosine lobe convolution and divide by pi: E(n)/pi = c0 + c1.n
+        const int count = 32;
+        vec3 sh0 = vec3(0.0), shx = vec3(0.0), shy = vec3(0.0), shz = vec3(0.0);
+        for (int i = 0; i < count; ++i) {
+            float y = 1.0 - (float(i) + 0.5) / float(count) * 2.0;
+            float r = sqrt(max(1.0 - y * y, 0.0));
+            float phi = float(i) * 2.39996323;
+            vec3 dir = vec3(cos(phi) * r, y, sin(phi) * r);
+            vec3 L = skyRadianceWeather(ro, dir, sunI, moonI, mieMul);
+            sh0 += L * 0.282095;
+            shx += L * 0.488603 * dir.x;
+            shy += L * 0.488603 * dir.y;
+            shz += L * 0.488603 * dir.z;
+        }
+        float w = 4.0 * PI / float(count);
+        // A0/pi = 1, A1/pi = 2/3
+        if (px.x == SKYC_SH0) result = sh0 * w * 0.282095;
+        if (px.x == SKYC_SH1) result = shx * w * 0.488603 * (2.0 / 3.0);
+        if (px.x == SKYC_SH2) result = shy * w * 0.488603 * (2.0 / 3.0);
+        if (px.x == SKYC_SH3) result = shz * w * 0.488603 * (2.0 / 3.0);
+    } else if (px.x == SKYC_FOG) {
+        for (int i = 0; i < 8; ++i) {
+            float a = float(i) * (TAU / 8.0);
+            result += skyRadianceWeather(ro, normalize(vec3(cos(a), 0.06, sin(a))), sunI, moonI, mieMul);
+        }
+        result = skyViewLook(result / 8.0);
+    } else if (px.x == SKYC_ZENITH) {
+        result = skyViewLook(skyRadianceWeather(ro, vec3(0.0, 1.0, 0.0), sunI, moonI, mieMul));
+    }
+    outData = vec4(result, 1.0);
+}
+#endif
+#endif

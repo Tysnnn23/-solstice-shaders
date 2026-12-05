@@ -10,7 +10,7 @@ Avant tout, lis `CLAUDE.md` et les 5 skills dans `.claude/skills/` (iris-pipelin
 
 ## Ce que le joueur veut absolument
 1. **Réalisme** : atmosphère physique, couchers de soleil naturels, ombres douces, eau crédible, nuages volumétriques.
-2. **Performance** : 4 presets (Performance, Moyen, Haute, Ultra) calibrés pour une RTX 5060.
+2. **Performance** : 4 presets (Performance, Moyen, Haute, Ultra) couvrant une gamme de machines, du GPU modeste au haut de gamme (le pack sera publié : pas de réglage calé sur une carte précise).
 3. **Godrays à travers les feuilles** : de vrais rayons volumétriques découpés par le feuillage, surtout le matin en forêt.
 4. **Lumières réalistes (« IRL lights »)** : chaque source avec sa vraie température de couleur, atténuation physique, flammes qui scintillent, lumières colorées qui se mélangent, adaptation de l'œil en entrant dans une grotte, transitions douces jour/nuit/météo.
 5. **Les trois dimensions** : Overworld, Nether et End, chacune avec son ambiance propre.

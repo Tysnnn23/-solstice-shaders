@@ -1,0 +1,95 @@
+# Crédits
+
+## Auteur
+Solstice — shader pack réaliste pour Minecraft Java 26.2 / Iris.
+Code écrit pour ce projet (développé avec l'assistance de Claude Code).
+
+## Inspirations
+Ces packs ont servi d'inspiration visuelle et d'exemples de techniques. **Aucun code n'en a été copié.**
+
+- **Photon** — sixthsurge — <https://github.com/sixthsurge/photon> (licence MIT).
+  Inspiration pour l'organisation des passes et le ciel physique. Aucun fichier repris à ce jour ;
+  si du code Photon est un jour adapté, sa notice MIT complète sera ajoutée ci-dessous et en tête
+  des fichiers concernés.
+- **Complementary Shaders / Unbound** — EminGT — <https://www.complementary.dev/>
+  Inspiration pour l'ambiance des lumières et des dimensions. Inspiration uniquement.
+- **Chocapic13's Shaders** — Chocapic13 — <https://www.curseforge.com/minecraft/customization/chocapic13-shaders>
+  Inspiration pour les volumétriques et le rendu de secours de la pluie (nappe d'origine
+  blanchie et translucide). Inspiration uniquement.
+- **BSL Shaders** — CaptTatsu — <https://capttatsu.com/bslshaders/>
+  Inspiration pour le rendu de secours de la pluie. Inspiration uniquement, aucun code repris.
+
+- **Derivative** (et ses variantes Derivative Remastered, DERCODE, Derivative Reborn) — skeeder461 et contributeurs —
+  <https://www.curseforge.com/minecraft/shaders/derivative-remastered>
+  Référence visuelle pour la 1.10.0 (couleur de l'eau, pluie, ombres, ciel), étudiée uniquement sur
+  captures d'écran publiques. **Aucun code téléchargé, lu ni repris.**
+
+- **Distant Horizons** — James Seibel et contributeurs — <https://gitlab.com/distant-horizons-team/distant-horizons> ;
+  **Voxy** — MCRcortex — <https://github.com/MCRcortex/voxy>.
+  Solstice utilise uniquement leurs interfaces pour les packs de shaders (programmes `dh_*` d'Iris,
+  `voxy.json` et patchs de Voxy). Aucun code de ces mods ni des packs qui les supportent n'a été repris.
+
+## Code tiers
+Aucun code tiers n'est inclus dans le pack pour l'instant.
+
+## Références techniques
+Techniques publiques, réimplémentées pour Solstice :
+
+- **Atmosphère** — E. Bruneton, F. Neyret, *Precomputed Atmospheric Scattering* (2008) ;
+  S. Hillaire, *A Scalable and Production Ready Sky and Atmosphere Rendering Technique* (EGSR 2020) :
+  coefficients Rayleigh/Mie/ozone, LUT de vue du ciel.
+- **Fonction de phase Mie** — W. Cornette, J. Shanks (1992) ; Henyey–Greenstein (1941).
+- **Corps noir → couleur** — Kang et al., *Design of advanced color temperature control system for HDTV applications* (2002), approximation de Planck.
+- **BRDF** — Walter et al., *Microfacet Models for Refraction* (GGX, 2007) ; Smith height-correlated visibility (Heitz 2014) ;
+  B. Karis, *Physically Based Shading on Mobile* (approximation de la BRDF d'environnement, 2014).
+- **LabPBR** — format de textures PBR de la communauté ShaderLABS : <https://shaderlabs.org/wiki/LabPBR_Material_Standard>.
+- **Tonemap AgX** — T. Sobotka (AgX) ; approximation polynomiale de B. Wrensch (2023).
+- **Tonemap ACES** — approximation « fitted » de S. Hill (MJP / ACES RRT+ODT).
+- **Bruit IGN** — J. Jimenez, *Next Generation Post Processing in Call of Duty: Advanced Warfare* (2014).
+- **Séquence R2** — M. Roberts, *The Unreasonable Effectiveness of Quasirandom Sequences* (2018).
+- **Hash entier** — C. Wellons, *lowbias32* (2018).
+- **Encodage octaédrique des normales** — Cigolle et al., *A Survey of Efficient Representations for Independent Unit Vectors* (JCGT 2014).
+- **Parallax occlusion mapping** — N. Tatarchuk, *Practical Parallax Occlusion Mapping* (SIGGRAPH 2006) ; hauteur lue dans l'alpha de la normal map (LabPBR).
+- **Ombres de contact** — marche de rayon en espace écran vers la lumière (technique courante, réécrite ici).
+- **Caustiques** — luminosité = inverse du jacobien de la réfraction de la surface (optique géométrique).
+- **PCSS** — R. Fernando, *Percentage-Closer Soft Shadows* (NVIDIA, 2005) ; disque de Vogel pour l'échantillonnage.
+- **GTAO** — J. Jimenez, X. Wu, A. Pesce, A. Jarabo, *Practical Real-Time Strategies for Accurate Indirect Occlusion* (2016), y compris l'approximation multi-rebond.
+- **Lumière volumétrique** — intégration par segments homogènes (S. Hillaire, *Physically Based and Unified Volumetric Rendering in Frostbite*, 2015).
+- **TAA** — B. Karis, *High Quality Temporal Supersampling* (SIGGRAPH 2014) ; clipping de variance (M. Salvi, 2016) ; historique Catmull-Rom 5 taps.
+- **Netteté adaptative** — inspirée de *Contrast Adaptive Sharpening* (AMD FidelityFX, T. Lottes), réimplémentation simplifiée.
+- **Effet Purkinje** — réponse des bâtonnets (vision scotopique), approximation empirique en sRGB linéaire.
+- **Harmoniques sphériques pour l'irradiance** — R. Ramamoorthi, P. Hanrahan, *An Efficient Representation for Irradiance Environment Maps* (2001).
+- **Lumières colorées par propagation (floodfill)** — principe des « light propagation volumes » (A. Kaplanyan, *Cascaded Light Propagation Volumes*, Crytek 2009), ici en version simple : diffusion voisin à voisin dans une grille de voxels, sur le modèle de la propagation de lumière de Minecraft. La voxelisation dans le passage d'ombre est une technique courante des packs Iris ; implémentation écrite pour Solstice.
+- **Températures de couleur des sources** — valeurs usuelles de photographie (bougie ~1800 K, ampoule à incandescence ~2700 K, lumière du jour ~6500 K) converties avec l'approximation de Planck ci-dessus.
+- **Eau** — absorption de l'eau pure d'après R. Pope, E. Fry (*Absorption spectrum (380–700 nm) of pure water*, 1997), valeurs arrondies et ajustées ; vagues à crêtes fines (forme exp(sin) répandue dans les démos d'océan procédural, réécrite) ; caustiques par conservation de l'énergie (inverse du jacobien du rayon réfracté, cf. E. Bruneton, *Real-time realistic ocean lighting*, 2010).
+- **Surfaces mouillées** — S. Lagarde, *Water drop 2b – Dynamic rain and its effects* (2013) : assombrissement selon la porosité, flaques.
+- **SSR** — M. McGuire, M. Mara, *Efficient GPU Screen-Space Ray Tracing* (JCGT 2014) pour le principe de la marche en espace écran ; raffinement par dichotomie.
+- **Fenêtre de Snell / réflexion totale interne** — optique classique (loi de Snell-Descartes, n = 1,33).
+- **Nuages volumétriques** — A. Schneider, N. Vos, *The Real-time Volumetric Cloudscapes of Horizon Zero Dawn* (SIGGRAPH 2015) : bruit Perlin-Worley, carte météo, érosion des bords, effet « powder » ; S. Hillaire, *Physically Based Sky, Atmosphere and Cloud Rendering in Frostbite* (2016) et *Physically Based and Unified Volumetric Rendering in Frostbite* (2015) : intégration qui conserve l'énergie, phase à deux lobes ; M. Wrenninge et al., *Oz: The Great and Volumetric* (SIGGRAPH 2013) : approximation de la diffusion multiple par octaves. Implémentation écrite pour Solstice, texture de bruit générée par nos soins (`tools/gen_noise.py`).
+- **Bruit de Worley** — S. Worley, *A Cellular Texture Basis Function* (1996).
+- **Brouillards du Nether et de l'End** — même intégration par segments que la lumière volumétrique (Hillaire 2015) ; couleurs de brume du Nether prises de l'uniform vanilla `fogColor` ; flashs de l'End via les uniforms Iris `endFlashPosition` / `endFlashIntensity`. Implémentation écrite pour Solstice.
+- **Ondulation de l'air chaud** — distorsion d'image par bruit défilant, technique courante (réécrite).
+- **Bloom** — J. Jimenez, *Next Generation Post Processing in Call of Duty: Advanced Warfare* (SIGGRAPH 2014) : chaîne de flous multi-échelles, filtre tente, moyenne de Karis ; échantillonnage bicubique B-spline en 4 lectures bilinéaires (C. Sigg, M. Hadwiger, *Fast Third-Order Texture Filtering*, GPU Gems 2, 2005).
+- **Reflets d'objectif** — fantômes le long de l'axe soleil–centre de l'image (principe classique des flares d'objectif), réimplémentation simple.
+- **Parcours de grille de voxels (path tracing)** — J. Amanatides, A. Woo, *A Fast Voxel Traversal Algorithm for Ray Tracing* (Eurographics 1987).
+- **Échantillonnage en cosinus de l'hémisphère, accumulation temporelle reprojetée** — techniques classiques de l'éclairage global en temps réel, réimplémentées.
+- **Rééchantillonnage d'importance pour choisir la lumière** — J. Talbot, D. Cline, P. Egbert, *Importance Resampling for Global Illumination* (EGSR 2005) ; idée popularisée par ReSTIR (B. Bitterli et al., SIGGRAPH 2020). Version simple (sans réutilisation spatiale), réimplémentée.
+- **Absorption de l'eau** — ordres de grandeur d'après R. M. Pope, E. S. Fry, *Absorption spectrum (380–700 nm) of pure water* (Applied Optics 1997) et les types d'eaux de N. G. Jerlov ; coefficients ajustés à la main.
+- **Rebonds multiples par réutilisation de l'image précédente, reflets hybrides écran + voxels texturés depuis l'atlas** — idées répandues dans les packs voxel/RT (dont Photon et Complementary pour l'esprit) ; implémentation propre à Solstice, aucun code repris.
+- **Gouttes sur l'objectif** (sortie de l'eau) — technique procédurale propre à Solstice (gouttes en grille, lentille inversée) ; idée générale répandue dans les jeux, aucun code repris.
+- **Profondeur de champ** — modèle de la lentille mince (cercle de confusion) ; flou par collecte sur un disque de Vogel, technique courante réimplémentée.
+- **Flou de mouvement** — vitesse par pixel reconstruite depuis la profondeur (G. Rosado, *Motion Blur as a Post-Processing Effect*, GPU Gems 3, 2007).
+- **Éclairs** — un coup de foudre est une suite de décharges en retour espacées de quelques dizaines de millisecondes (V. Rakov, M. Uman, *Lightning: Physics and Effects*, 2003) : scintillement procédural écrit pour Solstice.
+- **Neige scintillante** — paillettes par cellules dont l'orientation dépend du regard, technique courante (cf. « glints » procéduraux), réimplémentée.
+- **Terrain lointain** — interfaces documentées par Iris (programmes `dh_terrain`, `dh_water`, `dhDepthTex0/1`, `dhProjection`) et par Voxy (`voxy.json`, `voxy_emitFragment`, `vxDepthTexOpaque/Trans`, `vxProjInv`) ; implémentation écrite pour Solstice.
+- **Matières générées depuis les textures** — lire un relief dans la luminosité de la texture est une idée répandue dans les packs (les « generated normals » de Complementary, entre autres) ; biseau par texel et variation de brillance écrits pour Solstice, aucun code repris.
+- **Ombres du terrain lointain** — marche en espace écran vers le soleil dans la profondeur du terrain lointain, sur le principe des ombres de contact (cf. McGuire, Mara 2014 ci-dessus).
+- **Path tracing en mouvement** — durée d'historique qui pilote le rayon du filtre et reconstruction de l'historique des zones découvertes : C. Schied et al., *Spatiotemporal Variance-Guided Filtering* (HPG 2017) ; D. Zhdan, *ReBLUR: A Hierarchical Recurrent Denoiser* (Ray Tracing Gems II, 2021). Version très simplifiée, réimplémentée.
+- **Impacts de pluie sur l'eau** — les gouttes ne déforment que la normale de l'eau, comme le font Chocapic13, BSL et Bliss pour leurs ronds de pluie (observation du rendu, aucun code repris) ; forme de l'onde d'après Lagarde 2013 ci-dessus.
+- **Pluie réaliste (1.10.0)** — vitesse de chute et taille des gouttes d'après R. Gunn, G. Kinzer, *The Terminal Velocity of Fall for Water Droplets in Stagnant Air* (J. Meteorology 1949) ; couronne et gouttelettes de rebond d'après les observations de A. M. Worthington, *A Study of Splashes* (1908) ; ondes d'impact et flaques d'après Lagarde 2013 ci-dessus. Implémentation écrite pour Solstice.
+- **Couleur de l'eau par biome** — la teinte d'eau vanilla du biome module l'absorption et la turbidité ; types d'eaux de Jerlov ci-dessus. Implémentation écrite pour Solstice.
+- **Vagues naturelles** — houle et clapot sur une grille de vecteurs d'onde périodique, dispersion en eau profonde (ω² = g·k), filtrage selon l'empreinte du pixel ; principe des spectres d'océan (J. Tessendorf, *Simulating Ocean Water*, 2001), version très simplifiée sans FFT.
+- **Ombres « réalistes »** — penumbre de contact d'après R. Fernando, *Percentage-Closer Soft Shadows* (NVIDIA 2005) ; récepteur plan et biais par plan de profondeur d'après J. Isidoro, *Shadow Mapping: GPU-based Tips and Techniques* (GDC 2006) ; taille angulaire réelle du soleil (≈ 0,27°). Implémentation écrite pour Solstice.
+- **Lumière des blocs qui ne traverse plus les murs** — propagation par octants dans la grille de voxels (variante directionnelle des « light propagation volumes », Kaplanyan 2009 ci-dessus) servant de plafond au niveau de lumière vanilla. Implémentation écrite pour Solstice.
+- **Profondeur de champ (réécriture 1.10.0)** — séparation champ proche / champ propre et collecte en spirale à rayon par pixel d'après J. Jimenez, *Next Generation Post Processing in Call of Duty: Advanced Warfare* (SIGGRAPH 2014), avec une règle de recouvrement sans halo. Implémentation écrite pour Solstice.
+- **Lumière volumétrique colorée par le verre** — même lecture de la carte d'ombres colorée que les surfaces, appliquée à chaque pas de la marche (Hillaire 2015 ci-dessus).

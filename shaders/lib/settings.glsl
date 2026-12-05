@@ -1,0 +1,390 @@
+// =============================================================================
+//  Solstice - every user option lives here (Iris builds the menu from this file).
+//  Defaults = "High" profile. Value lists in comments become sliders/cycles.
+// =============================================================================
+#ifndef SOLSTICE_SETTINGS
+#define SOLSTICE_SETTINGS
+
+#define SOLSTICE_VERSION 1
+
+// ---------------------------------------------------------------- Lighting
+#define BLOCKLIGHT_INTENSITY 1.0 // [0.25 0.5 0.75 1.0 1.25 1.5 2.0 2.5 3.0]
+#define BLOCKLIGHT_TEMP 2300 // [1800 2000 2300 2700 3000 3500 4000 5000]
+#define BLOCKLIGHT_FALLOFF 1.0 // [0.5 0.75 1.0 1.5 2.0]
+#define EMISSION_STRENGTH 4.0 // [1.0 2.0 3.0 4.0 6.0 8.0]
+#define MIN_LIGHT 1.0 // [0.0 0.5 1.0 2.0 4.0]
+#define VANILLA_AO 0.85 // [0.0 0.25 0.5 0.75 0.85 1.0]
+#define COLORED_LIGHTS
+#define COLORED_LIGHTS_RANGE 0 // [0 1]
+#define DIRECTIONAL_BLOCKLIGHT 0.5 // [0.0 0.25 0.5 0.75 1.0]
+// Walls stop the block light (needs COLORED_LIGHTS): vanilla light that leaves a room by
+// a door, a window or a slab gap and turns back no longer lights the outer walls.
+#define BLOCKLIGHT_OCCLUSION
+// Light levels lost when that light turns around a corner (more = darker outer walls).
+#define BLOCKLIGHT_TURN_LOSS 10 // [3 4 6 8 10 15]
+#define BLOCKLIGHT_FLICKER 0.06 // [0.0 0.03 0.06 0.1 0.15]
+#define HAND_LIGHT
+#define HAND_LIGHT_INTENSITY 1.0 // [0.5 0.75 1.0 1.5 2.0]
+#define HAND_LIGHT_SHADOWS
+#define ENTITY_LIGHTS
+// Path-traced global illumination (needs COLORED_LIGHTS: rays travel through its voxel volume).
+//#define PATH_TRACING
+#define PT_STEPS 32 // [16 24 32 48 64]
+#define PT_BOUNCE 1.0 // [0.5 0.75 1.0 1.25 1.5 2.0]
+#define PT_RAYS 1 // [1 2]
+#define PT_MOTION_FILTER
+// Ray-traced reflections (needs COLORED_LIGHTS): what screen-space reflections miss is
+// traced through the voxel volume, with the real block textures.
+//#define RT_REFLECTIONS
+#define RT_STEPS 48 // [24 32 48 64 96]
+// Off = light mode: rays only for water, glass and smooth surfaces.
+#define RT_ROUGH_REFLECTIONS
+// Ray-traced shadows of the block light (needs PATH_TRACING): every surface casts a ray
+// towards the torches and lamps around it.
+//#define RT_BLOCKLIGHT
+
+// ---------------------------------------------------------------- Shadows & occlusion
+#define SHADOWS
+const int shadowMapResolution = 2048; // [1024 1536 2048 3072 4096]
+const float shadowDistance = 160.0; // [64.0 96.0 128.0 160.0 192.0 224.0 256.0]
+#define SHADOW_FILTER 2 // [0 1 2]
+#define SHADOW_SAMPLES 12 // [4 8 12 16 24 32]
+#define SHADOW_SOFTNESS 1.0 // [0.25 0.5 1.0 1.5 2.0 3.0]
+#define COLORED_SHADOWS
+#define SSS_STRENGTH 1.0 // [0.0 0.5 1.0 1.5 2.0]
+#define CONTACT_SHADOWS
+#define AO_MODE 2 // [0 1 2 3]
+#define AO_STRENGTH 1.0 // [0.5 0.75 1.0 1.25 1.5 2.0]
+#define AO_RADIUS 1.5 // [0.75 1.0 1.5 2.0 3.0]
+// Broad sky occlusion under foliage and roofs, read from the shadow map (needs AO_MODE > 0).
+#define CANOPY_SHADE
+
+// ---------------------------------------------------------------- Volumetrics
+#define VOLUMETRIC_LIGHT
+#define VL_STEPS 12 // [6 8 12 16 20 24 32]
+#define VL_DENSITY 1.0 // [0.25 0.5 0.75 1.0 1.5 2.0 3.0]
+#define VL_MORNING_FOG 1.0 // [0.0 0.5 1.0 1.5 2.0 3.0]
+#define SCREEN_GODRAYS
+#define GODRAY_STRENGTH 1.5 // [0.5 0.75 1.0 1.5 2.0 3.0 4.0]
+#define UNDERWATER_RAYS
+
+// ---------------------------------------------------------------- Water & reflections
+#define WATER_WAVES
+// 0 = classic (long regular swells), 1 = natural (swell + choppy ripples in gusty patches).
+#define WATER_WAVE_STYLE 1 // [0 1]
+#define WATER_WAVE_HEIGHT 1.0 // [0.0 0.25 0.5 0.75 1.0 1.5 2.0]
+#define WATER_WAVE_SPEED 1.0 // [0.5 0.75 1.0 1.5 2.0]
+#define WATER_OCTAVES 6 // [3 4 6 8]
+#define WATER_REFRACTION 1.0 // [0.0 0.5 1.0 1.5 2.0]
+#define WATER_CLARITY 1.0 // [0.5 0.75 1.0 1.5 2.0 3.0]
+#define WATER_BIOME_TINT 1.0 // [0.0 0.25 0.5 0.75 1.0 1.25 1.5 2.0]
+#define WATER_TYPE 1 // [0 1 2 3]
+#define WATER_STORM_WAVES
+#define WATER_SSS
+#define WATER_SHORE_FOAM
+// Mist lying on the water at dawn.
+#define WATER_MIST
+#define WATER_MIST_DENSITY 1.0 // [0.5 1.0 1.5 2.0 3.0]
+#define WATER_CAUSTICS
+#define CAUSTICS_STRENGTH 1.0 // [0.5 0.75 1.0 1.5 2.0]
+#define CLOUD_REFLECTIONS
+#define SSR_MODE 2 // [0 1 2 3]
+// Glass and ice reflect the scene (screen space, then RT_REFLECTIONS) and the sun.
+#define GLASS_REFLECTIONS
+#define GLASS_REFRACTION
+#define SSR_STEPS 20 // [12 16 20 24 32 48]
+#define RAIN_PUDDLES
+#define PUDDLE_AMOUNT 1.0 // [0.5 1.0 1.5 2.0]
+#define RAIN_RIPPLES
+#define RAIN_SPLASHES
+#define MINI_PUDDLES
+
+// ---------------------------------------------------------------- Materials
+#define LABPBR
+#define NORMAL_MAPPING
+#define NORMAL_MAP_AO 1.0 // [0.0 0.5 1.0]
+#define AUTO_MATERIALS
+#define AUTO_MATERIAL_STRENGTH 1.0 // [0.5 0.75 1.0 1.5 2.0]
+#define POM
+#define POM_DEPTH 0.25 // [0.1 0.15 0.2 0.25 0.35 0.5]
+#define POM_STEPS 24 // [8 12 16 24 32 48 64]
+#define POM_DISTANCE 24 // [12 16 24 32 48 64]
+#define WAVING_PLANTS
+#define WAVING_SPEED 1.0 // [0.5 0.75 1.0 1.5 2.0]
+#define WIND_GUSTS
+// Sunlight through leaves and grass is stronger and warmer when the sun is low.
+#define FOLIAGE_GLOW
+// Snow glitters in the sun.
+#define SNOW_SPARKLE
+// Sand is wet (darker, shinier) next to water. Needs COLORED_LIGHTS (voxel volume).
+#define WET_SHORE
+#define AMBIENT_LIFE
+// Fireflies on clear nights (part of AMBIENT_LIFE). Off by default.
+//#define FIREFLIES
+#define DAY_GRADE
+#define LENS_WATER
+// Depth of field: out-of-focus blur around the point looked at.
+//#define DOF
+// Lens aperture (blocks): size of the blur. 0.10 matches the old default at FOV 70.
+#define DOF_APERTURE 0.10 // [0.03 0.05 0.07 0.10 0.15 0.20 0.30]
+// Largest blur radius, as a fraction of the screen height.
+#define DOF_MAX_BLUR 0.016 // [0.008 0.012 0.016 0.024 0.032]
+// Focus: 0 = Iris (centre of the screen), 1 = area autofocus, 2 = manual distance.
+#define DOF_FOCUS_MODE 1 // [0 1 2]
+// Manual focus distance (blocks), DOF_FOCUS_MODE 2.
+#define DOF_FOCUS_DIST 8 // [1 2 3 4 6 8 12 16 24 32 48 64 128 256]
+// Autofocus reaction time (seconds), DOF_FOCUS_MODE 1.
+#define DOF_FOCUS_SPEED 0.35 // [0.1 0.2 0.35 0.5 1.0]
+// Half-life (seconds) of the Iris centre depth smoothing, DOF_FOCUS_MODE 0.
+const float centerDepthHalflife = 1.5; // [0.5 1.0 1.5 2.0 3.0 5.0]
+// Largest number of taps per (half-resolution) pixel of the blur.
+#define DOF_SAMPLES 32 // [16 24 32 48 64]
+// Motion blur along the camera movement.
+//#define MOTION_BLUR
+#define MOTION_BLUR_STRENGTH 1.0 // [0.5 0.75 1.0 1.5 2.0]
+// In-game hours puddles take to dry up once the rain is over (0 = as fast as the ground).
+#define PUDDLE_DRY_TIME 6 // [0 1 2 4 6 12 24 48]
+
+// ---------------------------------------------------------------- Atmosphere
+const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10.0 0.0 10.0 20.0 30.0 40.0]
+#define SUN_SIZE 1.0 // [0.5 0.75 1.0 1.5 2.0 3.0]
+#define STARS
+#define STAR_AMOUNT 1.0 // [0.5 1.0 1.5 2.0 3.0]
+#define NIGHT_SKY
+#define AURORA 1 // [0 1 2]
+#define SUN_GLARE 1.0 // [0.0 0.5 1.0 1.5 2.0]
+#define TWILIGHT_COLORS 1.0 // [0.0 0.5 1.0 1.5]
+// Saturation of the clear day sky as seen (1.0 = the physical colour, greyed by the display transform).
+#define SKY_SATURATION 1.3 // [1.0 1.1 1.2 1.3 1.4 1.5 1.6]
+// Wide soft glow around the sun (scattering in the eye and the haze), on top of the bloom.
+#define SUN_HALO
+// Moonlight and the moonlit sky lean blue-grey, as the dark-adapted eye sees them (off: the physical, slightly warm moonlight).
+#define COOL_MOONLIGHT
+#define RAINBOW
+#define FOG_DENSITY 1.0 // [0.0 0.25 0.5 0.75 1.0 1.5 2.0 3.0]
+#define BORDER_FOG
+// Far terrain of Distant Horizons or Voxy, when one of them is installed.
+#define LOD_TERRAIN
+// The far terrain shadows itself (ray marched in its depth buffer).
+#define LOD_SHADOWS
+//#define VANILLA_CLOUDS
+
+// ---------------------------------------------------------------- Clouds & weather
+#define VOLUMETRIC_CLOUDS
+#define CLOUD_QUALITY 2 // [1 2 3]
+#define CLOUD_COVERAGE 0.45 // [0.2 0.3 0.4 0.45 0.5 0.6 0.7 0.8]
+#define CLOUD_DAILY_CHANGE 1.0 // [0.0 0.5 1.0]
+#define CLOUD_ALTITUDE 320 // [192 256 320 400 512]
+#define CLOUD_THICKNESS 220 // [120 160 220 300]
+#define CLOUD_SPEED 1.0 // [0.0 0.5 1.0 2.0 4.0]
+#define CIRRUS
+#define CIRRUS_AMOUNT 0.5 // [0.0 0.25 0.5 0.75 1.0]
+#define CLOUD_SHADOWS
+#define CLOUD_STYLE 1 // [0 1]
+//#define ALTOCUMULUS
+#define ALTOCUMULUS_AMOUNT 0.5 // [0.25 0.5 0.75 1.0]
+#define LIGHTNING_FLASH
+// Lightning inside the clouds during thunderstorms.
+#define STORM_LIGHTNING
+// Curtains of rain in the distance.
+#define RAIN_DEPTH
+#define REALISTIC_RAIN
+#define RAIN_AMOUNT 1.0 // [0.25 0.5 0.75 1.0 1.5 2.0 3.0]
+#define RAIN_WIND 1.0 // [0.0 0.5 1.0 1.5 2.0]
+// Look of the rain. 0 = bright streaks and short splashes of 1.9 (kept for players who
+// liked them), 1 = physically lit drops: thin translucent streaks, ring waves on the
+// water and in puddles.
+#define RAIN_STYLE 1 // [0 1]
+// Opacity of one falling drop (RAIN_STYLE 1).
+#define RAIN_STREAK_OPACITY 0.7 // [0.2 0.3 0.4 0.5 0.6 0.7 0.8 1.0]
+// Droplets thrown up where the drops land on water and wet ground (RAIN_STYLE 1).
+#define RAIN_SPLASH_DROPLETS
+
+// ---------------------------------------------------------------- Nether & End
+#define NETHER_FOG_DENSITY 1.0 // [0.25 0.5 0.75 1.0 1.5 2.0 3.0]
+#define NETHER_LAVA_GLOW 1.0 // [0.0 0.5 1.0 1.5 2.0]
+#define NETHER_SMOKE
+#define NETHER_EMBERS
+#define HEAT_HAZE
+#define HEAT_HAZE_STRENGTH 1.0 // [0.5 1.0 1.5 2.0 3.0]
+#define DRAGON_DEATH_FX
+#define DRAGON_RAY_STRENGTH 1.0 // [0.25 0.5 0.75 1.0 1.5 2.0 3.0]
+#define END_FOG_DENSITY 1.0 // [0.25 0.5 0.75 1.0 1.5 2.0 3.0]
+#define END_NEBULA 1.0 // [0.0 0.5 1.0 1.5 2.0]
+#define END_FLASH
+#define FOG_BLOCKLIGHT
+
+// ---------------------------------------------------------------- Post-process
+#define BLOOM
+#define BLOOM_STRENGTH 1.0 // [0.25 0.5 0.75 1.0 1.5 2.0 3.0]
+//#define LENS_FLARE
+#define LENS_FLARE_STRENGTH 1.0 // [0.5 1.0 1.5 2.0]
+#define TAA
+#define TAA_SHARPNESS 0.4 // [0.0 0.2 0.4 0.6 0.8 1.0]
+#define AUTO_EXPOSURE
+#define EXPOSURE_SPEED 1.0 // [0.5 1.0 2.0 4.0]
+#define TONEMAP 0 // [0 1]
+#define AGX_LOOK 1 // [0 1 2]
+#define EXPOSURE_BIAS 0.0 // [-2.0 -1.5 -1.0 -0.5 0.0 0.5 1.0 1.5 2.0]
+#define SATURATION 1.0 // [0.6 0.7 0.8 0.9 1.0 1.1 1.2 1.3 1.4]
+#define CONTRAST 1.0 // [0.8 0.9 1.0 1.1 1.2]
+#define WHITE_BALANCE 6500 // [5000 5500 6000 6500 7000 7500 8000]
+#define VIGNETTE 0.25 // [0.0 0.1 0.25 0.4 0.6]
+#define PURKINJE 0.6 // [0.0 0.3 0.6 0.8 1.0]
+// Diagnostic mosaic of the intermediate buffers (see lib/post/debug_view.glsl).
+//#define DEBUG_VIEW
+
+// Iris only turns a boolean #define into a menu option (and into a macro usable in
+// shaders.properties) when some shader line is exactly "#ifdef NAME" or "#ifndef NAME".
+// "#if defined NAME" does not count. Keep one reference per boolean option here:
+// tools/validate.py fails if one is missing.
+#ifdef COLORED_LIGHTS
+#endif
+#ifdef PATH_TRACING
+#endif
+#ifdef RT_REFLECTIONS
+#endif
+#ifdef GLASS_REFLECTIONS
+#endif
+#ifdef GLASS_REFRACTION
+#endif
+#ifdef DOF
+#endif
+#ifdef MOTION_BLUR
+#endif
+#ifdef RT_ROUGH_REFLECTIONS
+#endif
+#ifdef FOLIAGE_GLOW
+#endif
+#ifdef SNOW_SPARKLE
+#endif
+#ifdef WET_SHORE
+#endif
+#ifdef RT_BLOCKLIGHT
+#endif
+#ifdef WATER_STORM_WAVES
+#endif
+#ifdef WATER_SSS
+#endif
+#ifdef WATER_SHORE_FOAM
+#endif
+#ifdef WATER_MIST
+#endif
+#ifdef WIND_GUSTS
+#endif
+#ifdef AMBIENT_LIFE
+#endif
+#ifdef FIREFLIES
+#endif
+#ifdef DAY_GRADE
+#endif
+#ifdef LENS_WATER
+#endif
+#ifdef HAND_LIGHT_SHADOWS
+#endif
+#ifdef ENTITY_LIGHTS
+#endif
+#ifdef NETHER_EMBERS
+#endif
+#ifdef NIGHT_SKY
+#endif
+#ifdef RAINBOW
+#endif
+#ifdef CONTACT_SHADOWS
+#endif
+#ifdef CANOPY_SHADE
+#endif
+#ifdef UNDERWATER_RAYS
+#endif
+#ifdef CLOUD_REFLECTIONS
+#endif
+#ifdef POM
+#endif
+#ifdef REALISTIC_RAIN
+#endif
+#ifdef HAND_LIGHT
+#endif
+#ifdef SHADOWS
+#endif
+#ifdef COLORED_SHADOWS
+#endif
+#ifdef VOLUMETRIC_LIGHT
+#endif
+#ifdef SCREEN_GODRAYS
+#endif
+#ifdef WATER_WAVES
+#endif
+#ifdef WATER_CAUSTICS
+#endif
+#ifdef RAIN_PUDDLES
+#endif
+#ifdef RAIN_RIPPLES
+#endif
+#ifdef RAIN_SPLASHES
+#endif
+#ifdef MINI_PUDDLES
+#endif
+#ifdef DRAGON_DEATH_FX
+#endif
+#ifdef LABPBR
+#endif
+#ifdef NORMAL_MAPPING
+#endif
+#ifdef AUTO_MATERIALS
+#endif
+#ifdef PT_MOTION_FILTER
+#endif
+#ifdef WAVING_PLANTS
+#endif
+#ifdef STARS
+#endif
+#ifdef BORDER_FOG
+#endif
+#ifdef LOD_TERRAIN
+#endif
+#ifdef LOD_SHADOWS
+#endif
+#ifdef VANILLA_CLOUDS
+#endif
+#ifdef VOLUMETRIC_CLOUDS
+#endif
+#ifdef CIRRUS
+#endif
+#ifdef CLOUD_SHADOWS
+#endif
+#ifdef LIGHTNING_FLASH
+#endif
+#ifdef STORM_LIGHTNING
+#endif
+#ifdef RAIN_DEPTH
+#endif
+#ifdef RAIN_SPLASH_DROPLETS
+#endif
+#ifdef NETHER_SMOKE
+#endif
+#ifdef HEAT_HAZE
+#endif
+#ifdef END_FLASH
+#endif
+#ifdef FOG_BLOCKLIGHT
+#endif
+#ifdef BLOOM
+#endif
+#ifdef LENS_FLARE
+#endif
+#ifdef TAA
+#endif
+#ifdef AUTO_EXPOSURE
+#endif
+#ifdef DEBUG_VIEW
+#endif
+#ifdef BLOCKLIGHT_OCCLUSION
+#endif
+#ifdef SUN_HALO
+#endif
+#ifdef ALTOCUMULUS
+#endif
+#ifdef COOL_MOONLIGHT
+#endif
+
+#endif
