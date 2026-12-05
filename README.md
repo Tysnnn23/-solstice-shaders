@@ -6,10 +6,10 @@ Inspiré de Photon, Complementary Unbound et Chocapic13, mais écrit de zéro (v
 ## Ce que fait le pack
 - **Ciel physique** : diffusion Rayleigh/Mie/ozone, couchers de soleil naturels, lune selon ses phases, étoiles, effet Purkinje la nuit.
 - **Ombres réalistes** : pénombre à la taille réelle du soleil (nette au pied, douce au loin), ombre des feuillages, ombres et rayons de lumière colorés à travers le verre, transmission dans les feuilles.
-- **Soleil dans les pièces** : la tache de soleil d'une fenêtre éclaire toute la pièce et prend la couleur des murs et du sol, l'œil s'adapte à l'intérieur, rayons visibles dans la poussière ; les reflets sous un toit montrent la pièce, pas le ciel.
+- **Soleil dans les pièces** : la tache de soleil d'une fenêtre éclaire toute la pièce et prend la couleur des murs et du sol, l'œil s'adapte à l'intérieur, rayons de soleil lumineux dans la poussière (plus forts quand le soleil est bas ou l'air humide), second rayon renvoyé par un sol brillant ; les reflets sous un toit montrent la pièce, pas le ciel ; la fenêtre vue de l'intérieur reste lisible (exposition locale).
 - **Volumétrique** : godrays à travers les feuilles, brume matinale, brouillard plus dense sous la pluie.
-- **Lumières réalistes** : couleur réelle de chaque source (torche, lanterne, feu des âmes...), lumières colorées qui se mélangent, scintillement des flammes, lumière tenue en main, adaptation de l'œil ; la lumière des blocs ne traverse pas les murs, mais passe par les trous des portes et trappes ajourées.
-- **Eau** : réfraction, absorption, caustiques, reflets (SSR), vue sous l'eau, couleur selon le biome, vagues naturelles, flaques et surfaces mouillées, ronds et gouttelettes qui rebondissent sous la pluie.
+- **Lumières réalistes** : couleur réelle de chaque source (torche, lanterne, feu des âmes...), lumières colorées qui se mélangent, scintillement des flammes, lumière tenue en main, adaptation de l'œil ; la lumière des blocs ne traverse pas les murs, mais passe par les trous des portes et trappes ajourées ; ombres douces des lampes, halos dans la pluie et la brume, couleurs qui déteignent d'une surface à l'autre.
+- **Eau** : réfraction, absorption, caustiques, reflets (SSR), vue sous l'eau, couleur selon le biome, vagues naturelles, flaques et surfaces mouillées, ronds et gouttelettes qui rebondissent sous la pluie, reflets dansants du soleil sur les murs et sous les ponts.
 - **Nuages** : cumulus volumétriques détaillés (bases grises, bords lumineux), cirrus, ombres des nuages, couche grise sous la pluie, éclairs, ciel différent chaque jour.
 - **Matières** : relief et brillance tirés des textures du jeu (aucun pack de ressources requis), ou packs LabPBR (normal maps, relief POM).
 - **Terrain lointain** : compatible Distant Horizons et Voxy, avec éclairage, brume, eau et ombres du relief.
@@ -34,6 +34,9 @@ Inspiré de Photon, Complementary Unbound et Chocapic13, mais écrit de zéro (v
 | Soleil dans les pièces | lumière de la pièce | + rebond du soleil (8) | + rebond (12), toits en voxels | path tracing |
 | Reflets SSR | ciel seul | eau | eau + surfaces brillantes | toutes surfaces |
 | Bloom | léger | oui | oui | oui + reflets d'objectif |
+| Couleurs qui déteignent | non | non | GI en espace écran | path tracing |
+| Ombres des lampes | non | non | oui (une lampe par pixel et image) | oui (path tracing) |
+| Rayons réfléchis, halos volumétriques, reflets dansants | non | non | oui | oui |
 
 Les profils ne visent pas une carte graphique précise : Performance pour les machines modestes, Moyen et Haute pour les cartes de milieu de gamme, Ultra (path tracing) pour le haut de gamme. Aucun chiffre de FPS n'est annoncé tant qu'il n'a pas été mesuré en jeu. Chaque effet reste réglable à la main dans les écrans du menu.
 

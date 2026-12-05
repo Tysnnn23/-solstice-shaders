@@ -2,6 +2,22 @@
 
 Format : une section par version, la plus récente en haut.
 
+## [1.12.0] — Rayons de soleil dans les pièces, rayons réfléchis, halos des lampes, fenêtres lisibles, couleurs qui déteignent, ombres des lampes, reflets dansants
+Nouveautés (toutes dans le menu ; tout couper redonne l'image de la 1.11.0 à l'identique au banc) :
+- **Rayons de soleil plus lumineux** (Lumière volumétrique, Moyen, Élevé, Ultra ; Performance n'a pas de lumière volumétrique) : la poussière d'une pièce diffuse surtout vers l'avant, donc les rayons des fenêtres et des portes ressortent sans voile gris sur la pièce. Toujours un peu de poussière ; plus quand le soleil est bas (longs rayons dorés) et quand l'air est humide (après la pluie, brume du matin, biomes humides). Curseur **Poussière en intérieur**.
+- **Rayons de soleil réfléchis** (Lumière volumétrique, Élevé, Ultra) : le soleil renvoyé par un sol brillant (pierre polie, métal, LabPBR, eau) fait un second rayon, plus faible, dans la poussière et une tache de lumière sur les murs et le plafond. Les miroirs hors écran sont trouvés dans la grille de voxels.
+- **Halos des lampes** :
+  - **Halos volumétriques** (Élevé, Ultra) : sous la pluie, dans la brume et sous l'eau, les torches, lanternes et lampes s'entourent d'un halo de lumière diffusée. Presque rien par temps sec.
+  - **Lueur dans le brouillard** (tous les profils) : version légère par le bloom, la nuit et dans le noir.
+  - Curseur **Force des halos des lampes**.
+- **Exposition locale** (Post-traitement, tous les profils) : depuis une pièce éclairée par le jour, la fenêtre n'est plus un rectangle blanc, on voit le paysage dehors ; même chose pour l'entrée d'une grotte ou une clairière vue de la forêt. La pièce garde son exposition, sans halo le long des cadres. Curseur **Force de l'exposition locale**.
+- **Couleurs qui déteignent** (Éclairage → **GI en espace écran**, Élevé) : les surfaces à l'écran s'éclairent avec leur couleur (un mur rouge au soleil teinte le sol, un mur éclairé par une lampe réchauffe la pièce). Ultra le fait déjà en path tracing. Curseurs de force, portée, directions et échantillons.
+- **Ombres des lampes** (Éclairage, Élevé, Ultra sans path tracing) : les torches, lanternes et lampes projettent des ombres douces, nettes au pied d'un objet et floues plus loin ; le verre teinté colore l'ombre, les portes ajourées laissent passer une partie de la lumière. Curseur **Noirceur des ombres des lampes**.
+- **Reflets dansants** (Eau et reflets, Élevé, Ultra) : le soleil renvoyé par les vaguelettes danse sur les murs, sous les ponts et les pontons et sur les coques à côté de l'eau, surtout avec un soleil bas. Curseur **Force des reflets dansants**.
+
+Limites connues : rien n'a encore été vu en jeu, seulement au banc de rendu ; le coût réel de chaque effet n'est pas mesuré (le banc est un GPU logiciel). Les rayons réfléchis ne viennent que d'un sol horizontal, et la hauteur du sol est prise sous l'œil. La GI en espace écran ne voit que ce qui est à l'écran : un mur coloré qui sort du cadre cesse de teinter le sol (la lumière de la pièce prend le relais). Le portail du Nether projette maintenant des ombres de lampes.
+Banc de test : rayons (`beam_*`), lampes (`lamps_*`), boîte de Cornell (`cornell_*`), bassins (`pool_*`).
+
 ## [1.11.0] — Soleil dans les pièces, lumière par les portes ajourées, eau sans stries blanches, reflets réalistes, monde de test
 Nouveautés et corrections (toutes dans le menu, l'ancien rendu reste disponible) :
 - **Eau : stries blanches corrigées** (nouvel **Aspect de l'eau de près : Réaliste**, Eau, par défaut) :
