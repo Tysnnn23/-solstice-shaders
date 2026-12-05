@@ -295,6 +295,12 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 // In a room by day the eye adapts fully to the room (the patch of sun and the windows stay
 // bright). Outdoors, at night and in caves the adaptation stays partial.
 #define INDOOR_ADAPTATION
+// Local exposure: large bright areas (a window seen from a daylit room, a cave mouth, a
+// clearing seen from a forest) are exposed lower than the rest of the picture, like the
+// eye; the room keeps its exposure. Edge-aware (no halo along window frames), texture
+// contrast kept. See lib/post/local_exposure.glsl.
+#define LOCAL_EXPOSURE
+#define LOCAL_EXPOSURE_STRENGTH 0.8 // [0.2 0.4 0.6 0.8 1.0]
 #define TONEMAP 0 // [0 1]
 #define AGX_LOOK 1 // [0 1 2]
 #define EXPOSURE_BIAS 0.0 // [-2.0 -1.5 -1.0 -0.5 0.0 0.5 1.0 1.5 2.0]
@@ -489,6 +495,8 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #ifdef FOG_BLOOM_HALOS
 #endif
 #ifdef INDOOR_ADAPTATION
+#endif
+#ifdef LOCAL_EXPOSURE
 #endif
 
 #endif

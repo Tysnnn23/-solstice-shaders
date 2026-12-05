@@ -338,13 +338,24 @@ void main() {
             if k != "-1":
                 self.props[f"blend.voxy_translucent.colortex{data['translucentDrawBuffers'][int(k)]}"] = mode
 
+    def buffer_size(self, i):
+        """size.buffer.colortexN = <w> <h>: like Iris (TextureScaleOverride), a value with a
+        dot is relative to the screen (truncated), otherwise in pixels."""
+        v = self.props.get(f"size.buffer.colortex{i}")
+        if not v:
+            return self.W, self.H
+        x, y = v.split()[:2]
+        return (int(self.W * float(x)) if "." in x else int(x), int(self.H * float(y)) if "." in y else int(y))
+
     def create_buffers(self):
         W, H = self.W, self.H
         self.tex = {}
         self.read = {}
+        self.sizes = {}
         for i in range(16):
             fmt = self.formats.get(i, "RGBA8")
-            self.tex[i] = [make_tex(W, H, fmt), make_tex(W, H, fmt)]
+            self.sizes[i] = self.buffer_size(i)
+            self.tex[i] = [make_tex(*self.sizes[i], fmt), make_tex(*self.sizes[i], fmt)]
             self.read[i] = 0
         self.depth = make_depth(W, H)
         self.depth1 = make_depth(W, H)
@@ -719,7 +730,9 @@ void main() {
         self.fbo_bind(atts)
         scale = self.props.get(f"scale.{name}")
         s = float(scale.split()[0]) if scale else 1.0
-        glViewport(0, 0, int(self.W * s), int(self.H * s))
+        # Iris: the pass size is the size of its draw buffers (size.buffer), then scaled.
+        pw, ph = (self.W, self.H) if final else self.sizes[prog.targets[0]]
+        glViewport(0, 0, int(pw * s), int(ph * s))
         blend = self.props.get(f"blend.{name}")
         for i in range(8):
             glDisablei(GL_BLEND, i)
@@ -856,7 +869,7 @@ void main() {
         for i in range(16):
             if self.read[i] == 1:
                 if not self.clears.get(i, True):
-                    glCopyImageSubData(self.tex[i][1], GL_TEXTURE_2D, 0, 0, 0, 0, self.tex[i][0], GL_TEXTURE_2D, 0, 0, 0, 0, self.W, self.H, 1)
+                    glCopyImageSubData(self.tex[i][1], GL_TEXTURE_2D, 0, 0, 0, 0, self.tex[i][0], GL_TEXTURE_2D, 0, 0, 0, 0, *self.sizes[i], 1)
                 self.read[i] = 0
 
     def sample_center_depth(self):
@@ -892,8 +905,9 @@ void main() {
         glBindFramebuffer(GL_FRAMEBUFFER, self.fbo)
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, self.tex[i][self.read[i]], 0)
         glReadBuffer(GL_COLOR_ATTACHMENT0)
-        data = glReadPixels(0, 0, self.W, self.H, GL_RGBA, GL_FLOAT)
-        return np.frombuffer(data, np.float32).reshape(self.H, self.W, 4)[::-1]
+        w, h = self.sizes[i]
+        data = glReadPixels(0, 0, w, h, GL_RGBA, GL_FLOAT)
+        return np.frombuffer(data, np.float32).reshape(h, w, 4)[::-1]
 
 
 # ----------------------------------------------------------------------------- scenes

@@ -71,6 +71,11 @@ PROGRAMS = {
     "composite8":             ("composite_bloom.glsl", [], "vf", "410", None),
     # Bloom, second step: the coarse levels summed at 1/4 resolution.
     "composite9":             ("composite_bloom_combine.glsl", [], "vf", "410", None),
+    # Local exposure (LOCAL_EXPOSURE): statistics at 1/8 resolution, then a separable blur
+    # that ends with the guided-filter coefficients read by final (colortex13).
+    "composite10":            ("composite_local_exposure.glsl", ["PROG_LE_DOWN"], "vf", "410", None),
+    "composite11":            ("composite_local_exposure.glsl", ["PROG_LE_BLUR_H"], "vf", "410", None),
+    "composite12":            ("composite_local_exposure.glsl", ["PROG_LE_BLUR_V"], "vf", "410", None),
     "final":                  ("final.glsl", [], "vf", "410", None),
 }
 
