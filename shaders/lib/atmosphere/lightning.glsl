@@ -42,6 +42,27 @@ float strokeDecay(float t, float tau, float dt) {
     return tau / dt * (exp(-max(t - dt, 0.0) / tau) - exp(-t / tau));
 }
 
+// The flash is brief: the eye stays adapted to the scene around it (at night, to the
+// dark). Its light is rolled off against that adaptation, so the most lit surfaces,
+// clouds and rain end a little above white (about 1.5 EV) instead of washing the whole
+// frame out; the channel itself is not limited and stays the brightest thing in view.
+const float LIGHTNING_WHITE = 3.0; // highest display value of what the flash lights
+#ifndef SOLSTICE_COLORTEX3 // also declared by lib/lighting/ssgi.glsl
+#define SOLSTICE_COLORTEX3
+uniform sampler2D colortex3;
+#endif
+// Eye adaptation of the last frame (composite_taa keeps it in texel (0,0).a of
+// colortex3; final applies EXPOSURE_BIAS on top).
+float lightningExposure() {
+    float x = texelFetch(colortex3, ivec2(0), 0).a * exp2(EXPOSURE_BIAS);
+    return (x > 1e-3 && x < 1e4) ? x : 4.0;
+}
+// Soft highlight rolloff: linear while faint, never above cap.
+float lightningRolloff(float x, float cap) {
+    float r = x / cap;
+    return x * inversesqrt(1.0 + r * r);
+}
+
 // Brightness of the discharge now. x = all strokes, y = first return stroke only (it is
 // the only one that lights the branches: later strokes follow the main channel alone).
 // About 1 in the frame of the first stroke at 60 fps. seed: shape of the channel.
@@ -104,6 +125,29 @@ float lightningTop(bool visible) {
     return max(top, lightningBoltPosition.y + 70.0);
 }
 
+// 1 where the bolt, its glow and the near part of its halo lie on the screen (uv, 0..1):
+// within about 20 blocks of its axis, as projected. For the local exposure
+// (lib/programs/composite_local_exposure.glsl), which must not adapt to that light: it
+// would darken a band of sky and rain along the channel during the flash.
+float lightningScreenCover(vec2 uv) {
+    if (lightningBoltPosition.w < 0.5) return 0.0;
+    vec3 a = (gbufferModelView * vec4(lightningBoltPosition.xyz, 1.0)).xyz;
+    vec3 b = (gbufferModelView * vec4(lightningBoltPosition.x, lightningTop(true), lightningBoltPosition.z, 1.0)).xyz;
+    // Only the part of the axis in front of the camera.
+    const float zMax = -0.5;
+    if (a.z > zMax && b.z > zMax) return 0.0;
+    if (a.z > zMax) a = mix(a, b, (zMax - a.z) / (b.z - a.z));
+    if (b.z > zMax) b = mix(b, a, (zMax - b.z) / (a.z - b.z));
+    vec2 f = vec2(gbufferProjection[0][0], gbufferProjection[1][1]) * 0.5;
+    vec2 pa = (a.xy * f / -a.z + 0.5) * viewSize;
+    vec2 pb = (b.xy * f / -b.z + 0.5) * viewSize;
+    vec2 ab = pb - pa, ap = uv * viewSize - pa;
+    float t = clamp(dot(ap, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
+    float dist = length(ap - ab * t);
+    float halfWidth = 20.0 / mix(-a.z, -b.z, t) * f.y * viewHeight;
+    return 1.0 - smoothstep(halfWidth, 1.5 * halfWidth, dist);
+}
+
 // Irradiance vector of a uniform vertical line source (strike point up to the cloud
 // deck) at p, per unit of emitted power per length: the integral of l / r^2 along the
 // line, in closed form. Falls off as 1/d near the channel and as 1/d^2 far from it.
@@ -120,14 +164,17 @@ vec3 lightningLineVector(vec3 p) {
 }
 
 // Light of the bolt reaching a point (playerPos: relative to the camera). 0 when no bolt.
-// About 16 at 60 blocks from the channel, 40 at 25 blocks, in the frame of the first stroke.
+// About 9 at 60 blocks from the channel, 22 at 25 blocks, in the frame of the first
+// stroke, before the rolloff. The callers scale it by 0.004 (sky) to 0.12 (rain): the
+// cap fits the clouds (x 0.05), the largest lit area.
 float lightningFlash(vec3 playerPos) {
 #ifdef LIGHTNING_FLASH
     if (lightningBoltPosition.w < 0.5) return 0.0;
     uint seed;
     float e = lightningEnvelope(seed).x;
     if (e <= 0.0) return 0.0;
-    return e * 1000.0 * LIGHTNING_FLASH_STRENGTH * length(lightningLineVector(playerPos));
+    float f = e * 1000.0 * length(lightningLineVector(playerPos));
+    return LIGHTNING_FLASH_STRENGTH * lightningRolloff(f, LIGHTNING_WHITE / (0.05 * lightningExposure()));
 #else
     return 0.0;
 #endif
@@ -148,14 +195,17 @@ vec3 lightningSurfaceLight(vec3 playerPos, vec3 n, out vec3 l, out vec3 direct) 
     vec3 E = lightningLineVector(playerPos);
     float len = length(E);
     l = E / max(len, 1e-9);
-    float scale = e * 1000.0 * LIGHTNING_FLASH_STRENGTH;
     // A long source: faces a little past edge-on still see part of it.
-    direct = LIGHTNING_COLOR * (scale * len * saturate(dot(n, l) * 0.9 + 0.1) * 0.02);
+    float lit = e * 1000.0 * len * saturate(dot(n, l) * 0.9 + 0.1) * 0.02;
     // Cloud base lit around the top of the channel, a few hundred blocks wide.
     vec2 dh = lightningBoltPosition.xz - playerPos.xz;
     float cloud = 1.0 / (1.0 + dot(dh, dh) / (160.0 * 160.0));
-    vec3 fill = LIGHTNING_COLOR * (e * LIGHTNING_FLASH_STRENGTH * 0.35 * cloud * (0.55 + 0.45 * n.y));
-    return direct + fill;
+    float fill = e * 0.35 * cloud * (0.55 + 0.45 * n.y);
+    // Rolled off together (cap for a mid albedo of 0.5), the direct share kept.
+    float total = lit + fill;
+    float k = LIGHTNING_FLASH_STRENGTH * lightningRolloff(total, LIGHTNING_WHITE / (0.5 * lightningExposure())) / max(total, 1e-9);
+    direct = LIGHTNING_COLOR * (lit * k);
+    return LIGHTNING_COLOR * (total * k);
 #else
     return vec3(0.0);
 #endif
@@ -222,9 +272,10 @@ vec3 lightningBoltLight(vec3 dir, float sceneDist) {
     vec3 result = vec3(0.0);
 #ifdef LIGHTNING_FLASH
     // Halo: light of the channel scattered once by the air and the drops around it
-    // (about 1/b at a distance b from a line source, cut off by the extinction).
+    // (falling off with the distance b from the channel's line, cut off by the extinction).
     {
-        float halo = (0.015 + 0.05 * rainStrength) / (1.0 + bAxis / 2.5) * exp(-bAxis / haloRadius);
+        // A smooth core as wide as the channel wanders off the axis: no line along the axis.
+        float halo = (0.0075 + 0.025 * rainStrength) / (1.0 + (bAxis * bAxis) / 64.0) * exp(-bAxis / haloRadius);
         // Only the air in front of a surface glows.
         float vis = mix(0.12, 1.0, smoothstep(sAxis - 1.5 * haloRadius, sAxis + 0.5 * haloRadius, sceneDist));
         result += LIGHTNING_GLOW_COLOR * (env.x * halo * vis * LIGHTNING_FLASH_STRENGTH * exp(-sAxis * extinction));
@@ -364,7 +415,7 @@ vec4 stormDischarge() {
         w += s;
         if (age >= tk) pulse = float(k);
     }
-    w *= 0.6;
+    w *= 0.8;
 #else
     float w = 0.5 * smoothstep(0.0, 0.08, age) * exp(-max(age - 0.08, 0.0) / 0.3);
     float pulse = 0.0;
@@ -377,7 +428,19 @@ vec4 stormDischarge() {
     vec3 pos = vec3(cameraPosition.x + cos(angle) * radius + along.x,
                     float(CLOUD_ALTITUDE) + float(CLOUD_THICKNESS) * 0.4,
                     cameraPosition.z + sin(angle) * radius + along.y);
-    return vec4(pos, w * LIGHTNING_FLASH_STRENGTH);
+    // Same rolloff as the flash, for the brightest cloud near the discharge.
+    return vec4(pos, LIGHTNING_FLASH_STRENGTH * lightningRolloff(w, LIGHTNING_WHITE / (2.4 * lightningExposure())));
+}
+
+// Clouds hook (lib/clouds/clouds.glsl, volumetric march): light a discharge gives a
+// cloud sample at wp. od: optical depth from the sample towards the sun or moon (the
+// cloud above it). The light spreads out from inside the deck and falls off fast; it
+// gets out where the cloud is thin, so edges and tops glow and dense cores stay darker.
+vec3 stormDischargeLight(vec4 storm, vec3 wp, float od) {
+    float d = distance(wp, storm.xyz);
+    float spread = exp(-d / 60.0) + 0.2 * exp(-d / 160.0);
+    float escape = 0.12 + 0.88 * exp(-0.4 * od);
+    return LIGHTNING_COLOR * (storm.w * 2.4 * spread * escape);
 }
 #endif
 
@@ -431,6 +494,12 @@ vec4 stormDischarge() {
                     float(CLOUD_ALTITUDE) + float(CLOUD_THICKNESS) * 0.4,
                     cameraPosition.z + sin(angle) * radius);
     return vec4(pos, stroke);
+}
+
+// Clouds hook (lib/clouds/clouds.glsl, volumetric march): light a discharge gives a
+// cloud sample at wp.
+vec3 stormDischargeLight(vec4 storm, vec3 wp, float od) {
+    return LIGHTNING_COLOR * storm.w * 2.4 * exp(-distance(wp, storm.xyz) / 110.0);
 }
 #endif
 #endif

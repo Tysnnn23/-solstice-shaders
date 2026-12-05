@@ -42,6 +42,10 @@ uniform sampler2D colortex0;
 uniform sampler2D colortex1;
 uniform sampler2D depthtex0;
 flat in float logExposure;
+#if LIGHTNING_STYLE == 1 && defined WORLD_OVERWORLD
+#include "/lib/common/noise.glsl"
+#include "/lib/atmosphere/lightning.glsl"
+#endif
 
 void main() {
     // The 8x8 pixels of this texel, read as 4x4 bilinear taps on pixel corners (each tap
@@ -50,15 +54,20 @@ void main() {
     vec2 origin = floor(gl_FragCoord.xy) * cell;
     ivec2 maxPx = ivec2(viewSize) - 1;
     vec4 sum = vec4(0.0);
+#if LIGHTNING_STYLE == 1 && defined WORLD_OVERWORLD
+    float boltCover = lightningScreenCover((origin + 0.5 * cell) / viewSize);
+#endif
     for (int y = 0; y < 4; ++y) {
         for (int x = 0; x < 4; ++x) {
             vec2 p = origin + (vec2(x, y) * 2.0 + 1.0) * (cell / 8.0);
             float ev = leEv(textureLod(colortex0, p / viewSize, 0.0).rgb, logExposure);
 #if LIGHTNING_STYLE == 1 && defined WORLD_OVERWORLD
-            // Lightning hook: the channel of a bolt (lib/atmosphere/lightning.glsl) is a pixel
-            // or two wide and far brighter than anything else: no bright area to adapt to
-            // (it would darken a band of sky and rain along it during the flash).
+            // Lightning hook (lib/atmosphere/lightning.glsl): the bolt and its glow are no
+            // bright area to adapt to (it would darken a band of sky and rain along the
+            // channel during the flash). Its channel, far brighter than anything else, is
+            // skipped wherever it is.
             if (lightningBoltPosition.w > 0.5 && ev > 8.0) ev = 0.0;
+            ev = mix(ev, min(ev, LE_POP_LO), boltCover);
 #endif
             float w = smoothstep(LE_POP_LO, LE_POP_HI, ev);
             if (w > 0.0) {
