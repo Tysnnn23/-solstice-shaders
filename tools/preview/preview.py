@@ -1146,6 +1146,18 @@ SCENES = {
     "gallery_out": dict(world="gallery", cam=(4.5, 66.8, 12.2), target=(4.5, 65.0, 19.5), time=4000),
     "gallery_out_eve": dict(world="gallery", cam=(4.5, 66.8, 12.2), target=(4.5, 65.0, 19.5), time=11300),
     "gallery_rain": dict(world="gallery", cam=(7.2, 66.6, 4.5), target=(0.0, 64.6, 4.0), time=6000, rain=1.0, wet=1.0),
+    # Colour bleeding (world "cornell"): red and green walls, white floor and ceiling.
+    # Morning sun through the skylight onto the red wall; noon sun onto the white floor;
+    # night with a lantern against the red wall; the free-standing walls outside.
+    "cornell_sun": dict(world="cornell", cam=(4.5, 66.2, 8.6), target=(4.0, 65.0, 0.5), time=1000),
+    "cornell_noon": dict(world="cornell", cam=(4.5, 66.2, 8.6), target=(4.0, 65.0, 0.5), time=6000),
+    "cornell_lamp": dict(world="cornell_lit", cam=(4.5, 66.2, 8.6), target=(4.0, 65.0, 0.5), time=18000),
+    "cornell_out": dict(world="cornell", cam=(4.0, 67.5, 24.5), target=(4.0, 64.0, 16.0), time=1000),
+    "cornell_out_eve": dict(world="cornell", cam=(4.0, 67.5, 24.5), target=(4.0, 64.0, 16.0), time=11000),
+    # Right after a camera move (23 frames from the first pose, one from the second):
+    # history reprojection and disocclusions of the indirect light.
+    "cornell_move": dict(world="cornell", cam=(5.6, 66.0, 7.4), target=(3.0, 65.0, 0.5), time=1000,
+                         moveFrom=((4.5, 66.2, 8.6), (4.0, 65.0, 0.5), 23)),
     # Low sun mirrored by the patio floor, then by the top of the LabPBR chrome block.
     "gallery_glint": dict(world="gallery", cam=(9.6, 66.8, 14.7), target=(4.5, 65.0, 16.0), time=11300, lookGlint=True),
     "gallery_glint_chrome": dict(world="gallery", cam=(11.7, 67.8, 18.2), target=(6.5, 66.0, 19.5), time=11300, lookGlint=True),
@@ -1189,8 +1201,8 @@ SCENES = {
     "pool_rain":   dict(world="poolside", cam=(-5.5, 64.8, -5.0), target=(7.0, 64.2, 1.0), time=11300, rain=1.0),
     "pool_dry":    dict(world="poolside", cam=(-3.0, 64.8, 13.0), target=(7.0, 64.2, 18.0), time=11300),
 }
-WORLD_DIRS = {"beamroom": "world0", "beamroom_planks": "world0", "lamps": "world0", "room": "world0", "gallery": "world0", "gallery_lit": "world0", "leakhouse": "world0", "leakdark": "world0", "overworld": "world0", "sea": "world0", "lab": "world0", "nether": "world-1", "end": "world1", "lamplab": "world0", "poolside": "world0"}
-WORLD_BUILDERS = {"beamroom": S.beamroom, "beamroom_planks": lambda: S.beamroom("planks"), "lamps": S.lamps, "room": S.room, "gallery": S.gallery, "gallery_lit": lambda: S.gallery(True), "leakhouse": S.leakhouse, "leakdark": lambda: S.leakhouse(False), "overworld": S.overworld, "sea": S.sea, "lab": S.lab, "nether": S.nether, "end": S.end, "lamplab": S.lamplab, "poolside": S.poolside}
+WORLD_DIRS = {"beamroom": "world0", "beamroom_planks": "world0", "lamps": "world0", "room": "world0", "gallery": "world0", "gallery_lit": "world0", "leakhouse": "world0", "leakdark": "world0", "overworld": "world0", "sea": "world0", "lab": "world0", "nether": "world-1", "end": "world1", "lamplab": "world0", "poolside": "world0", "cornell": "world0", "cornell_lit": "world0"}
+WORLD_BUILDERS = {"beamroom": S.beamroom, "beamroom_planks": lambda: S.beamroom("planks"), "lamps": S.lamps, "room": S.room, "gallery": S.gallery, "gallery_lit": lambda: S.gallery(True), "leakhouse": S.leakhouse, "leakdark": lambda: S.leakhouse(False), "overworld": S.overworld, "sea": S.sea, "lab": S.lab, "nether": S.nether, "end": S.end, "lamplab": S.lamplab, "poolside": S.poolside, "cornell": S.cornell, "cornell_lit": lambda: S.cornell(True)}
 
 
 def main():

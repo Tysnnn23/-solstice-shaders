@@ -99,6 +99,9 @@ BLOCKS = [
     ("lab_copper", (242, 242, 242), 30, "solid"),
     ("lab_marble", (243, 243, 243), 31, "solid"),
     ("lab_chrome", (244, 244, 244), 30, "solid"),
+    # Colour bleeding bench (cornell world).
+    ("red_concrete", (136, 136, 136), 1, "solid"),
+    ("green_concrete", (138, 138, 138), 1, "solid"),
 ]
 IDX = {b[0]: i for i, b in enumerate(BLOCKS)}
 LIGHT_EMIT = {"torch": 14, "lantern": 15, "soul_lantern": 10, "glowstone": 15, "sea_lantern": 15, "lava": 15,
@@ -188,6 +191,11 @@ def make_atlas():
     tile(242, (1.00, 0.95, 0.92), 0.03)          # lab copper (tint)
     tile(243, (0.90, 0.89, 0.87), 0.05)          # lab marble (dielectric)
     tile(244, (0.95, 0.95, 0.96), 0.02)          # lab chrome (tint)
+    # Colour bleeding bench: drawn last (the random noise of the tiles above is unchanged)
+    # and alone in their quarter of the atlas (the mips of the other tiles are unchanged
+    # down to the last level).
+    tile(136, (0.56, 0.13, 0.13), 0.03)          # red concrete
+    tile(138, (0.29, 0.43, 0.14), 0.03)          # green concrete
     return atlas
 
 
@@ -520,6 +528,46 @@ def lamps():
     for y in (65, 66):
         w.set(10, y, -17, "glass_cutout"); w.set(10, y, -18, "glass_cutout")
     w.set(12, 67, -17, "lantern")
+    return w
+
+
+def cornell(lights=False):
+    """Colour bleeding bench (a Cornell box in blocks): a closed room, interior x 0..8,
+    z 0..8, y 64..67, white concrete floor, ceiling and end walls, a red west wall and a
+    green east wall. A skylight in the ceiling (x 2..5, z 2..6) lets the morning sun onto
+    the red wall (time 1000: sun from the east, 28 degrees up). lights=True: a lantern
+    on the floor against the red wall (night scenes).
+    Outside, south of the room (z 14..21), a red and a green wall stand free on a white
+    floor, facing each other across 9 blocks (outdoor colour bleeding)."""
+    w = World(sx=96, sy=40, sz=96, y0=44)
+    for x in range(w.origin[0], w.origin[0] + w.sx):
+        for z in range(w.origin[2], w.origin[2] + w.sz):
+            for y in range(44, 63):
+                w.set(x, y, z, "stone")
+            w.set(x, 63, z, "grass_block")
+    for x in range(-1, 10):
+        for z in range(-1, 10):
+            w.set(x, 63, z, "white_concrete")
+            w.set(x, 68, z, "white_concrete")
+            for y in range(64, 68):
+                if x == -1:
+                    w.set(x, y, z, "red_concrete")
+                elif x == 9:
+                    w.set(x, y, z, "green_concrete")
+                elif z in (-1, 9):
+                    w.set(x, y, z, "white_concrete")
+    for x in range(2, 6):
+        for z in range(2, 7):
+            w.set(x, 68, z, "air")
+    if lights:
+        w.set(0, 64, 4, "lantern")
+    for x in range(-3, 12):
+        for z in range(14, 22):
+            w.set(x, 63, z, "white_concrete")
+    for z in range(14, 22):
+        for y in range(64, 68):
+            w.set(-1, y, z, "red_concrete")
+            w.set(9, y, z, "green_concrete")
     return w
 
 

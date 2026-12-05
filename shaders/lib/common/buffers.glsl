@@ -61,6 +61,10 @@
                                                the variance is mean(EV^2) - mean(EV)^2 with EV up to ~12,
                                                half floats (ulp 0.06 at 64) would leave it noisy. The
                                                buffer is 1/64 of the screen (0.5 MB at 1080p).
+ colortex14 RGBA16F         half   yes         Screen-space GI (deferred1, SSGI): rgb = accumulated indirect irradiance
+                                               (divided by pi), a = accumulated share of the hemisphere taken by
+                                               surfaces beyond the reach of the AO. Frame count in colortex10.a,
+                                               depth and normal in colortex11 (same history).
 
  Shadow buffers (shadow pass, shadowMapResolution, see lib/programs/shadow.glsl):
  shadowcolor0 RGBA8  (default) rgb = transmittance of the closest translucent caster,
@@ -95,6 +99,7 @@ const int colortex10Format = RGBA16F;
 const int colortex11Format = RGBA16F;
 const int colortex12Format = RGBA16F;
 const int colortex13Format = RGBA32F;
+const int colortex14Format = RGBA16F;
 
 const bool colortex0Clear = false;
 const bool colortex1Clear = true;
@@ -114,6 +119,7 @@ const bool colortex10Clear = false;
 const bool colortex11Clear = false;
 const bool colortex12Clear = false;
 const bool colortex13Clear = false;
+const bool colortex14Clear = false;
 */
 
 // Sky LUT layout inside colortex4 (texels).

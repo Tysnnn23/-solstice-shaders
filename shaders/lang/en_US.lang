@@ -346,6 +346,16 @@ option.SUN_BOUNCE_STRENGTH=Sun bounce strength
 option.SUN_BOUNCE_STRENGTH.comment=Amount of sunlight sent back. 1.0 = physical.
 option.SUN_BOUNCE_SAMPLES=Sun bounce quality
 option.SUN_BOUNCE_SAMPLES.comment=Points gathered per pixel and frame. More = less grain after a camera move, slower.
+option.SSGI=Screen-space GI
+option.SSGI.comment=Colors bleed: the surfaces in view light each other with their own color. A sunlit red wall tints the floor red, a lamp-lit orange wall warms the room. Takes over from the room light and the sun bounce where it sees the surroundings; misses what is off screen. Path tracing does it itself when on. Costs several times the ambient occlusion (fewer directions: faster).
+option.SSGI_STRENGTH=Screen-space GI strength
+option.SSGI_STRENGTH.comment=Amount of light the surfaces send each other. 1.0 = physical.
+option.SSGI_RADIUS=Screen-space GI reach
+option.SSGI_RADIUS.comment=Distance in blocks the light travels between surfaces. More = big rooms fill with color, slower and less exact.
+option.SSGI_SLICES=Screen-space GI directions
+option.SSGI_SLICES.comment=Directions searched per pixel and frame. More = less grain after a camera move, slower.
+option.SSGI_STEPS=Screen-space GI samples
+option.SSGI_STEPS.comment=Depth samples per direction. More = thin objects and small gaps are found, slower.
 option.INDOOR_SKY=Indoor daylight
 option.INDOOR_SKY.comment=Under a roof the sky light fades the way it does through real windows, much faster than the vanilla light: the patch of sun and its bounce carry the room, corners far from the windows get dark. Roof test with colored lights, else the covered surfaces around you while you are in a room (not in a dense forest). Path tracing does it itself.
 option.INDOOR_BOUNCE=Room light

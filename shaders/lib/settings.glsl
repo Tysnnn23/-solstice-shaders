@@ -73,6 +73,17 @@
 // their color: warm in a plank room, neutral in a white one. Adapts in about a second,
 // like the eyes, to the surfaces in view.
 #define INDOOR_BOUNCE
+// Screen-space global illumination (lib/lighting/ssgi.glsl): the surfaces in view light
+// each other with their own colour (a sunlit red wall tints the floor, a lamp-lit wall
+// warms the room). Takes over from the room light and the sun bounce where it sees the
+// surroundings. Without path tracing, which already does it.
+#define SSGI
+#define SSGI_STRENGTH 1.0 // [0.5 0.75 1.0 1.25 1.5 2.0]
+// Reach of the light (blocks).
+#define SSGI_RADIUS 6.0 // [3.0 4.0 6.0 8.0 12.0]
+// Directions (slices) and depth samples per slice side, per half-resolution pixel and frame.
+#define SSGI_SLICES 2 // [1 2 3 4]
+#define SSGI_STEPS 8 // [4 6 8 12 16]
 
 // ---------------------------------------------------------------- Shadows & occlusion
 #define SHADOWS
@@ -496,6 +507,8 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #ifdef INDOOR_SKY
 #endif
 #ifdef INDOOR_BOUNCE
+#endif
+#ifdef SSGI
 #endif
 #ifdef INDOOR_SHAFTS
 #endif

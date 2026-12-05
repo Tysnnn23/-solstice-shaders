@@ -346,6 +346,16 @@ option.SUN_BOUNCE_STRENGTH=Force du rebond du soleil
 option.SUN_BOUNCE_STRENGTH.comment=Quantité de lumière du soleil renvoyée. 1.0 = physique.
 option.SUN_BOUNCE_SAMPLES=Qualité du rebond du soleil
 option.SUN_BOUNCE_SAMPLES.comment=Points rassemblés par pixel et par image. Plus = moins de grain après un mouvement de caméra, plus lent.
+option.SSGI=GI en espace écran
+option.SSGI.comment=Les couleurs déteignent : les surfaces visibles s'éclairent entre elles avec leur propre couleur. Un mur rouge au soleil teinte le sol en rouge, un mur orange éclairé par une lampe réchauffe la pièce. Prend le relais de la lumière de la pièce et du rebond du soleil là où elle voit les alentours ; ignore ce qui est hors de l'écran. Le path tracing le fait lui-même quand il est actif. Coûte plusieurs fois l'occlusion ambiante (moins de directions : plus rapide).
+option.SSGI_STRENGTH=Force de la GI en espace écran
+option.SSGI_STRENGTH.comment=Quantité de lumière que les surfaces s'envoient. 1.0 = physique.
+option.SSGI_RADIUS=Portée de la GI en espace écran
+option.SSGI_RADIUS.comment=Distance en blocs que la lumière parcourt entre les surfaces. Plus = les grandes pièces se remplissent de couleur, plus lent et moins exact.
+option.SSGI_SLICES=Directions de la GI en espace écran
+option.SSGI_SLICES.comment=Directions cherchées par pixel et par image. Plus = moins de grain après un mouvement de caméra, plus lent.
+option.SSGI_STEPS=Échantillons de la GI en espace écran
+option.SSGI_STEPS.comment=Échantillons de profondeur par direction. Plus = les objets fins et les petits interstices sont trouvés, plus lent.
 option.INDOOR_SKY=Lumière du jour en intérieur
 option.INDOOR_SKY.comment=Sous un toit, la lumière du ciel baisse comme à travers de vraies fenêtres, bien plus vite que la lumière vanilla : la tache de soleil et son rebond éclairent la pièce, les coins loin des fenêtres restent sombres. Test du toit avec les lumières colorées, sinon les surfaces couvertes autour de vous quand vous êtes dans une pièce (pas dans une forêt dense). Le path tracing le fait lui-même.
 option.INDOOR_BOUNCE=Lumière de la pièce
