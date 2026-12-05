@@ -160,6 +160,10 @@ const float shadowDistance = 160.0; // [64.0 96.0 128.0 160.0 192.0 224.0 256.0]
 // the default is a little above it, the ambient light of shaded undersides being generous.
 #define WATER_REFLECTED_CAUSTICS
 #define REFLECTED_CAUSTICS_STRENGTH 1.5 // [0.5 0.75 1.0 1.5 2.0 3.0]
+// 0 = soft (1.11/1.12): broad, faint bands from the swell. 1 = sharp: the network of thin
+// bright lines and darker cells drawn by the short ripples, moving with them (same mean
+// light: the lines carry the light the cells lose).
+#define REFLECTED_CAUSTICS_STYLE 1 // [0 1]
 #define CLOUD_REFLECTIONS
 // Where screen-space reflections miss, the water traces a short ray through the block
 // volume of the colored lights: the shore and the trees are mirrored instead of the

@@ -197,6 +197,10 @@ option.WATER_REFLECTED_CAUSTICS=Reflets dansants
 option.WATER_REFLECTED_CAUSTICS.comment=La lumière du soleil renvoyée par les vaguelettes de l'eau ondule sur les murs, sous les ponts et les pontons et sur la coque des bateaux, comme au bord d'une piscine. Plus forte avec un soleil bas, faible sous la pluie. Seulement près d'une vraie étendue d'eau, au soleil. Nécessite les lumières colorées.
 option.REFLECTED_CAUSTICS_STRENGTH=Force des reflets dansants
 option.REFLECTED_CAUSTICS_STRENGTH.comment=Intensité de la lumière du soleil renvoyée par l'eau. 1.0 = physique (l'eau renvoie 2 % de la lumière venue d'en haut, jusqu'à 40 % en lumière rasante).
+option.REFLECTED_CAUSTICS_STYLE=Style des reflets dansants
+option.REFLECTED_CAUSTICS_STYLE.comment=Net : un réseau de fines lignes lumineuses et de cellules plus sombres, dessiné par les petites vaguelettes et qui bouge avec elles, comme sur un mur au bord d'une piscine ; aussi sous les pontons et dans les hangars à bateaux qui voient peu le ciel. Doux : les larges bandes discrètes des versions précédentes. Même quantité de lumière en moyenne.
+value.REFLECTED_CAUSTICS_STYLE.0=Doux
+value.REFLECTED_CAUSTICS_STYLE.1=Net
 option.SSR_MODE=Réflexions en espace écran
 option.SSR_MODE.comment=Reflets du décor (pas seulement du ciel). Désactivé = ciel seul.
 value.SSR_MODE.0=Désactivé (ciel seul)

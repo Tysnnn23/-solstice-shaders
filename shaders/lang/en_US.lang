@@ -197,6 +197,10 @@ option.WATER_REFLECTED_CAUSTICS=Dancing reflections
 option.WATER_REFLECTED_CAUSTICS.comment=Sunlight mirrored by the water ripples on the walls, under bridges and piers and on boat hulls next to it, as beside a pool. Strongest with a low sun, faint under rain. Only near real water, in the sun. Needs colored lights.
 option.REFLECTED_CAUSTICS_STRENGTH=Dancing reflections strength
 option.REFLECTED_CAUSTICS_STRENGTH.comment=Brightness of the sunlight mirrored by the water. 1.0 = physical (water reflects 2 % of the light from above, up to 40 % at grazing angles).
+option.REFLECTED_CAUSTICS_STYLE=Dancing reflections style
+option.REFLECTED_CAUSTICS_STYLE.comment=Sharp: a network of thin bright lines and darker cells, drawn by the small ripples and moving with them, as on a wall by a pool; also under piers and in boathouses that hardly see the sky. Soft: the broad faint bands of earlier versions. Same amount of light on average.
+value.REFLECTED_CAUSTICS_STYLE.0=Soft
+value.REFLECTED_CAUSTICS_STYLE.1=Sharp
 option.SSR_MODE=Screen-space reflections
 option.SSR_MODE.comment=Reflections of the world (not only the sky). Off = sky only.
 value.SSR_MODE.0=Off (sky only)

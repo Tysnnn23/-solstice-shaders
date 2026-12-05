@@ -1200,6 +1200,14 @@ SCENES = {
     "pool_night":  dict(world="poolside", cam=(-5.5, 64.8, -5.0), target=(7.0, 64.2, 1.0), time=18000),
     "pool_rain":   dict(world="poolside", cam=(-5.5, 64.8, -5.0), target=(7.0, 64.2, 1.0), time=11300, rain=1.0),
     "pool_dry":    dict(world="poolside", cam=(-3.0, 64.8, 13.0), target=(7.0, 64.2, 18.0), time=11300),
+    # The evening scenes above lie in the shadow of a cloud (2D cloud map at t0 = 10 s): the
+    # same sun with the cloud shadows off. East of the bridge, over the water: the foot of
+    # the east wall and the underside of the overhang; then from under the bridge, its
+    # shaded underside.
+    "pool_wall":   dict(world="poolside", cam=(2.5, 64.3, 2.5), target=(7.0, 63.9, -1.5), time=11300,
+                        options={"CLOUD_SHADOWS": False}),
+    "pool_under":  dict(world="poolside", cam=(0.5, 63.3, -3.5), target=(0.5, 64.1, 0.5), time=11300,
+                        options={"CLOUD_SHADOWS": False}),
 }
 WORLD_DIRS = {"beamroom": "world0", "beamroom_planks": "world0", "lamps": "world0", "room": "world0", "gallery": "world0", "gallery_lit": "world0", "leakhouse": "world0", "leakdark": "world0", "overworld": "world0", "sea": "world0", "lab": "world0", "nether": "world-1", "end": "world1", "lamplab": "world0", "poolside": "world0", "cornell": "world0", "cornell_lit": "world0"}
 WORLD_BUILDERS = {"beamroom": S.beamroom, "beamroom_planks": lambda: S.beamroom("planks"), "lamps": S.lamps, "room": S.room, "gallery": S.gallery, "gallery_lit": lambda: S.gallery(True), "leakhouse": S.leakhouse, "leakdark": lambda: S.leakhouse(False), "overworld": S.overworld, "sea": S.sea, "lab": S.lab, "nether": S.nether, "end": S.end, "lamplab": S.lamplab, "poolside": S.poolside, "cornell": S.cornell, "cornell_lit": lambda: S.cornell(True)}
@@ -1254,10 +1262,13 @@ def main():
         # waterTint: biome water color of the scene (name in scene.WATER_TINTS); the mesh is
         # rebuilt for each tint.
         tint = sc.get("waterTint")
-        key = (wname, sc.get("lod") or None)
+        # "options": option values forced by the scene (e.g. no cloud shadow over a bench
+        # that must stay in the sun); --set still wins.
+        scene_opts = sc.get("options", {})
+        key = (wname, sc.get("lod") or None, tuple(sorted(scene_opts.items())))
         wkey = (wname, tint)
         if key not in renderers:
-            renderers[key] = Renderer(WORLD_DIRS[wname], args.width, args.height, overrides, lod=key[1])
+            renderers[key] = Renderer(WORLD_DIRS[wname], args.width, args.height, {**scene_opts, **overrides}, lod=key[1])
         r = renderers[key]
         if getattr(r, "world_key", None) != wkey:
             if wkey not in worlds:
