@@ -174,7 +174,7 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #define CIRRUS_AMOUNT 0.5 // [0.0 0.25 0.5 0.75 1.0]
 #define CLOUD_SHADOWS
 #define CLOUD_STYLE 1 // [0 1]
-#define ALTOCUMULUS
+//#define ALTOCUMULUS
 #define ALTOCUMULUS_AMOUNT 0.5 // [0.25 0.5 0.75 1.0]
 #define LIGHTNING_FLASH
 // Lightning inside the clouds during thunderstorms.

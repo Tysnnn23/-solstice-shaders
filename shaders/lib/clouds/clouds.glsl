@@ -227,13 +227,16 @@ float cloudDensity(vec3 wp, float map, bool detail) {
 #if CLOUD_STYLE == 1
         // Larger cauliflower lumps: with dense clouds the finest detail would only show
         // as fur along the edges.
-        float det = textureLod(cloudNoise, p * 3.2 + vec3(0.0, frameTimeCounter * 0.002, 0.0), 0.0).a;
+        // Mostly the 8-cell Worley fbm: the 16-cell channel alone pits the surface with
+        // small self-shadowed dimples.
+        vec4 dn = textureLod(cloudNoise, p * 2.4 + vec3(0.0, frameTimeCounter * 0.002, 0.0), 0.0);
+        float det = dn.b * 0.7 + dn.a * 0.3;
 #else
         float det = textureLod(cloudNoise, p * 5.0 + vec3(0.0, frameTimeCounter * 0.002, 0.0), 0.0).a;
 #endif
         det = mix(det, 1.0 - det, saturate(h * 2.0));
 #if CLOUD_STYLE == 1
-        float erosion = 0.26 * (1.0 - 0.4 * rainStrength);
+        float erosion = 0.22 * (1.0 - 0.4 * rainStrength);
 #else
         float erosion = 0.32 * (1.0 - 0.7 * rainStrength);
 #endif
@@ -328,6 +331,64 @@ vec4 renderClouds(vec3 dir, float maxDist, float dither, vec3 lightDir, vec3 lig
 #ifdef STORM_LIGHTNING
         vec4 storm = stormDischarge();
 #endif
+#if CLOUD_STYLE == 1
+        // Dense clouds are thinner than a long step: coarse steps cross the empty air,
+        // and once a sample lands in a cloud the march goes back to the last empty sample
+        // and continues with short steps (back to coarse after a few empty ones).
+        // Otherwise the surface of the cloud depends on where each pixel's dithered
+        // step falls, and shows as streaks.
+        float fineLen = min(stepLen, max(stepLen * 0.25, 6.0));
+        float fineJitter = r1(frameCounter & 63) - 0.5;
+        float t = seg.x + dither * stepLen;
+        float tPrev = seg.x;
+        float dt = stepLen;
+        bool fine = false;
+        bool outside = true;
+        int empty = 0;
+        for (int i = 0; i < steps * 2; ++i) {
+            if (t >= seg.y) break;
+            vec3 wp = cameraPosition + dir * t;
+            float map = cloudMap(wp.xz);
+            float d = map > 0.0 ? cloudDensity(wp, map, true) : 0.0;
+            if (d <= 0.0) {
+                empty += 1;
+                outside = true;
+                if (fine && empty >= 4) { fine = false; dt = stepLen; }
+                tPrev = t;
+                t += dt;
+                continue;
+            }
+            if (!fine) {
+                fine = true;
+                empty = 0;
+                dt = fineLen;
+                // Back to just after the last empty sample. The short steps sit on a grid
+                // along the ray shared by all pixels: a random offset per pixel shows as
+                // crinkled noise on the cloud surface that TAA cannot fully average out.
+                // The grid moves from frame to frame (same offset for the whole screen)
+                // so TAA still smooths the step pattern.
+                t = (floor(tPrev / fineLen - fineJitter) + 1.0 + fineJitter) * fineLen;
+                continue;
+            }
+            empty = 0;
+            float marchLen = dt;
+            if (outside) {
+                // Entering the cloud between the last empty sample and this one: find the
+                // surface by bisection, so it does not jump from one grid step to the next
+                // (contour bands on far clouds, where the short steps are still long).
+                outside = false;
+                float a = tPrev, b = t;
+                for (int k = 0; k < 3; ++k) {
+                    float m = 0.5 * (a + b);
+                    vec3 mp = cameraPosition + dir * m;
+                    float mm = cloudMap(mp.xz);
+                    float dm = mm > 0.0 ? cloudDensity(mp, mm, true) : 0.0;
+                    if (dm > 0.0) { b = m; d = dm; map = mm; } else { a = m; }
+                }
+                marchLen = t - 0.5 * (a + b);
+                wp = cameraPosition + dir * b;
+            }
+#else
         for (int i = 0; i < steps; ++i) {
             float t = seg.x + (float(i) + dither) * stepLen;
             vec3 wp = cameraPosition + dir * t;
@@ -335,6 +396,8 @@ vec4 renderClouds(vec3 dir, float maxDist, float dither, vec3 lightDir, vec3 lig
             if (map <= 0.0) continue;
             float d = cloudDensity(wp, map, true);
             if (d <= 0.0) continue;
+            float marchLen = stepLen;
+#endif
             if (firstHit < 0.0) firstHit = t;
             float sigma = d * CLOUD_EXTINCTION * stormDensity;
 
@@ -359,10 +422,14 @@ vec4 renderClouds(vec3 dir, float maxDist, float dither, vec3 lightDir, vec3 lig
             // A discharge inside the deck: the cloud glows from within around it.
             if (storm.w > 0.0) S += LIGHTNING_COLOR * storm.w * 2.4 * exp(-distance(wp, storm.xyz) / 110.0);
 #endif
-            float stepT = exp(-sigma * stepLen);
+            float stepT = exp(-sigma * marchLen);
             scatter += T * S * (1.0 - stepT);  // albedo ~ 1: (S * sigma) * (1 - e) / sigma
             T *= stepT;
             if (T < 0.01) break;
+#if CLOUD_STYLE == 1
+            tPrev = t;
+            t += dt;
+#endif
         }
         // Aerial perspective: far clouds melt into the sky.
         if (firstHit > 0.0) {
