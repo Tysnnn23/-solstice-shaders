@@ -309,6 +309,14 @@ const float WATER_SUN_PHASE = 0.12;
 // Share of the depth of the bottom that the light reaching it crossed (diffuse sky light
 // comes down at a slant: more than the vertical depth, but the sun part is already dimmed).
 const float WATER_DOWNWELLING = 0.8;
+#if WATER_BODY_SCATTER == 1
+// Share of the sunlight (normal irradiance) that enters the water on a horizontal plane:
+// cosine of the sun height, minus what the surface reflects (Fresnel).
+float waterSunEntry() {
+    float mu = saturate(lightDir.y);
+    return mu * (1.0 - fresnelSchlick(mu, vec3(0.02)).x);
+}
+#endif
 
 #ifdef USE_UNDERWATER
 // Light field around the eye when the camera is under water (UNDERWATER_STYLE 1, set by
@@ -434,6 +442,14 @@ vec3 shadeWater(GBuffer g, ivec2 px, vec2 uv, float depth0, vec3 viewPos0, vec3 
     waterDepth = min(waterDepth, maxThickness);
     vec3 tiltView = mat3(gbufferModelView) * (n - g.flatNormal);
     vec2 offsetView = tiltView.xy * min(waterDepth, 6.0) * 0.3 * WATER_REFRACTION;
+#if WATER_WAVE_STYLE == 2
+    // The swell's slopes are about three times those of the classic ripples, its short
+    // waves included: shifted by all of it, a shallow bed wobbles like jelly. Keep the
+    // shift of the classic ripples (same RMS tilt), so the bed stays readable through
+    // the waves while the surface still shows them in its reflections. (Seen from below,
+    // the underwater view keeps its own.)
+    if (!fromBelow) offsetView *= 0.35;
+#endif
     vec2 refrUv = uv + offsetView / max(-viewPos0.z, 0.5) * vec2(gbufferProjection[0][0], gbufferProjection[1][1]) * 0.5;
     refrUv = clamp(refrUv, vec2(0.0), vec2(1.0) - 1.0 / viewSize);
     float depthR = texelFetch(depthtex1, ivec2(refrUv * viewSize), 0).r;
@@ -451,7 +467,11 @@ vec3 shadeWater(GBuffer g, ivec2 px, vec2 uv, float depth0, vec3 viewPos0, vec3 
         // bottom below the surface. Bottom steps then show as bands that darken quickly.
         float below = depthR >= 1.0 ? 0.0 : min(max(playerPos0.y - viewToPlayer(bedView).y, 0.0), maxThickness);
         behind *= waterTransmittance(med, below * WATER_DOWNWELLING);
+#if WATER_BODY_SCATTER == 1
+        body = behind * waterTransmittance(med, d) + waterBackInscatter(med, d, ambient, sun * waterSunEntry());
+#else
         body = behind * waterTransmittance(med, d) + waterInscatter(med, d, ambient, sun, WATER_SUN_PHASE);
+#endif
     } else {
         body = behind;  // air above; the water between the eye and the surface is fogged later
         // Snell's window: the whole sky is squeezed into a cone of ~97 degrees overhead.
@@ -740,7 +760,11 @@ vec3 shadeLodWater(GBuffer g, vec3 behind, vec3 playerPos, vec3 dir, float thick
     vec3 ambient = waterAmbient(g.lightmap.y, g.lightmap.x);
     vec3 sun = lightColor * sunVis;
     float d = min(thickness, 64.0);
+#if WATER_BODY_SCATTER == 1
+    vec3 body = behind * waterTransmittance(med, d) + waterBackInscatter(med, d, ambient, sun * waterSunEntry());
+#else
     vec3 body = behind * waterTransmittance(med, d) + waterInscatter(med, d, ambient, sun, WATER_SUN_PHASE);
+#endif
     vec3 F = fresnelSchlick(abs(dot(n, v)), vec3(0.02));
     vec3 r = reflect(-v, n);
     r.y = abs(r.y);
