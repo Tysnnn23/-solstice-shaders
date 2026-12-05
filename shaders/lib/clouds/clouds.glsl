@@ -8,7 +8,12 @@
 #ifndef SOLSTICE_CLOUDS
 #define SOLSTICE_CLOUDS
 
-#if CLOUD_STYLE == 1 && CLOUD_QUALITY == 1
+#if CLOUD_STYLE == 2
+// Realistic style: the sharpened density (see cloudDensity) reaches 1 in the bulk of a
+// cloud, a mean free path of 5 blocks: opaque within a few blocks of the surface, so the
+// lumps read as crisp shapes and shade each other.
+const float CLOUD_EXTINCTION = 0.2;
+#elif CLOUD_STYLE == 1 && CLOUD_QUALITY == 1
 // Quarter resolution and 14 steps: a softer cloud, or the undersampling shows as grain.
 const float CLOUD_EXTINCTION = 0.12;
 #elif CLOUD_STYLE == 1
@@ -41,7 +46,7 @@ float cloudMap(vec2 xz) {
     float cov = cloudCoverage();
     // Threshold so that about `cov` of the sky is covered (the 3D noise erodes part of it).
     float t = 0.47 + (0.5 - cov) * 0.45;
-#if CLOUD_STYLE == 1
+#if CLOUD_STYLE >= 1
     // Rain closes the gaps, but the deck keeps thicker and thinner parts.
     return saturate((n - t) / mix(0.14, 0.45, rainStrength) + rainStrength * 0.45);
 #else
@@ -49,6 +54,21 @@ float cloudMap(vec2 xz) {
     return saturate((n - t) / 0.14 + rainStrength * 0.6);
 #endif
 }
+
+#if CLOUD_STYLE == 2
+// Kind of cloud at a point of the map, in [0, 1]: 0 = flat stratocumulus a few dozen
+// blocks thick, 1 = towering cumulus congestus that fill the whole layer. Varies slowly
+// over the sky, so neighbouring clouds share a family resemblance but far fields differ.
+float cloudKind(vec2 xz) {
+    vec2 p = (xz + cloudWind()) * 0.00062;
+    return smoothstep(0.22, 0.78, valueNoise2(p + 23.7) * 0.7 + valueNoise2(p * 2.9 + 4.1) * 0.3);
+}
+// Local top of the cloud (fraction of the layer) for a map value and a kind.
+float cloudTopHeight(float map, float kind) {
+    float top = mix(0.3, 1.0, map) * mix(0.65, 1.25, kind);
+    return min(mix(top, 1.0, rainStrength), 1.0);
+}
+#endif
 
 // Shadow of the cloud layer on a point (1 = lit). Uses the 2D map only.
 float cloudShadow(vec3 worldPos, vec3 lightDir) {
@@ -58,7 +78,12 @@ float cloudShadow(vec3 worldPos, vec3 lightDir) {
     if (worldPos.y > mid) return 1.0;
     vec2 p = worldPos.xz + lightDir.xz * ((mid - worldPos.y) / lightDir.y);
     float m = cloudMap(p);
+#if CLOUD_STYLE == 2
+    // Thin stratocumulus let more light through than towering cumulus.
+    float s = mix(1.0, mix(0.3, 0.1, cloudTopHeight(m, cloudKind(p))), smoothstep(0.02, 0.55, m));
+#else
     float s = mix(1.0, 0.12, smoothstep(0.02, 0.55, m));
+#endif
     return mix(1.0, s, smoothstep(0.02, 0.15, lightDir.y));
 #else
     return 1.0;
@@ -76,7 +101,14 @@ vec2 slabIntersect(float y0, float dirY, float lo, float hi) {
 // (Wrenninge 2013): octave k sees a thinner medium (b^k), a flatter phase (c^k) and carries
 // less energy (a^k). The phases only depend on the view/light angle: computed once per ray.
 const int CLOUD_MS_OCTAVES = 6;
-#if CLOUD_STYLE == 1
+#if CLOUD_STYLE == 2
+// a < b as Wrenninge recommends: each octave keeps less energy than it gains in depth, so
+// single scattering dominates near the lit surface and the core of a thick cloud, lit only
+// by the high octaves, falls into a soft grey instead of glowing through.
+const float CLOUD_MS_A = 0.5;
+const float CLOUD_MS_B = 0.6;
+const float CLOUD_MS_GAIN = 3.4;
+#elif CLOUD_STYLE == 1
 // Closer to the values of the paper: the first octaves (single scattering) dominate, so
 // sunlit tops are bright and the side away from the sun falls into shade.
 const float CLOUD_MS_A = 0.7;     // energy kept per octave
@@ -93,7 +125,11 @@ const float CLOUD_MS_GAIN = 1.5;
 void cloudPhases(float mu, out float ph[CLOUD_MS_OCTAVES]) {
     float c = 1.0;
     for (int k = 0; k < CLOUD_MS_OCTAVES; ++k) {
-#if CLOUD_STYLE == 1
+#if CLOUD_STYLE == 2
+        // Dual-lobe droplet phase (strong forward lobe, weak back lobe) plus the narrow
+        // diffraction peak that makes the thin rims blaze around the sun (silver lining).
+        ph[k] = 0.3 * hgPhase(mu, 0.9 * c) + 0.5 * hgPhase(mu, 0.55 * c) + 0.2 * hgPhase(mu, -0.25 * c);
+#elif CLOUD_STYLE == 1
         // Sharp diffraction peak (silver lining, bright glow of the clouds around the
         // sun), the broad forward lobe of the droplets, and a weak back lobe.
         ph[k] = 0.25 * hgPhase(mu, 0.92 * c) + 0.55 * hgPhase(mu, 0.6 * c) + 0.2 * hgPhase(mu, -0.3 * c);
@@ -125,7 +161,14 @@ float cloudSunScatter(float od, float mu) {
 // reaches less deep the more cloud it has to cross. CLOUD_STYLE 0: the sky
 // only, fading towards the base.
 vec3 cloudAmbient(vec3 skyAmb, vec3 groundAmb, float h, float hTop, float map) {
-#if CLOUD_STYLE == 1
+#if CLOUD_STYLE == 2
+    // Sky light comes from above and is occluded by the cloud above the sample: bright
+    // tops, dark grey bases. The ground bounce brings a little warm light to the base only.
+    float above = max(hTop - h, 0.0) * float(CLOUD_THICKNESS);
+    float below = h * float(CLOUD_THICKNESS);
+    float k = CLOUD_EXTINCTION * (0.25 + 0.35 * map);
+    return skyAmb * mix(0.3, 1.0, exp(-above * k)) + groundAmb * exp(-below * k * 1.5) * 0.15;
+#elif CLOUD_STYLE == 1
     float above = max(hTop - h, 0.0) * float(CLOUD_THICKNESS);
     float below = h * float(CLOUD_THICKNESS);
     // Multiple scattering lets the ambient light much deeper than the extinction alone.
@@ -203,6 +246,62 @@ vec4 flatClouds(vec3 dir, vec3 lightDir, vec3 lightColor, vec3 ambient) {
 #ifdef CLOUD_VOLUME_PASS
 uniform sampler3D cloudNoise;
 
+#if CLOUD_STYLE == 2
+// Realistic cumulus (Schneider & Vos 2015/2017): a height gradient per cloud kind (flat
+// base at the condensation level, the cloud narrowing towards its local top so that the
+// Perlin-Worley shape leaves rounded domes), then erosion by Worley fbm whose coordinates
+// are warped by the base noise (a cheap stand-in for curl noise): torn, wispy bases and
+// billowy cauliflower tops. `detail` = false for the coarse samples of the light march.
+// `kind` is passed in: it varies over kilometres, so the light march reuses the value of
+// the view sample instead of evaluating its noise again.
+float cloudDensity(vec3 wp, float map, float kind, bool detail) {
+    float h = (wp.y - float(CLOUD_ALTITUDE)) / float(CLOUD_THICKNESS);
+    if (h <= 0.0 || h >= 1.0 || map <= 0.0) return 0.0;
+    float top = cloudTopHeight(map, kind);
+    if (h >= top) return 0.0;
+    float hn = h / top;  // 0 at the base, 1 at the local top
+    float baseH = 0.0;
+    if (detail && rainStrength > 0.001) {
+        // Under rain the base of the deck hangs in rolls and lumps.
+        vec2 rq = (wp.xz + cloudWind()) * 0.0031;
+        baseH += rainStrength * 0.4 * valueNoise2(rq) * valueNoise2(rq * 2.7 + 9.3);
+    }
+    // Flat base at the condensation level, the cloud narrowing in its upper half so the
+    // noise leaves rounded domes.
+    float profile = smoothstep(baseH, baseH + 0.04, h) * (1.0 - smoothstep(0.45, 1.0, hn));
+    float base = map * profile;
+    if (base < 0.005) return 0.0;
+    vec3 p = vec3(wp.x + cloudWind().x, wp.y, wp.z + cloudWind().y) / 520.0;
+    vec4 n = textureLod(cloudNoise, p, 0.0);
+    // Perlin-Worley blob + Worley fbm (130, 65 and 32-block cells): the turrets of a
+    // cumulus, not only its overall blob.
+    float shape = n.r * 0.55 + n.g * 0.45 + 0.03;
+    shape = mix(shape, 0.8, rainStrength * 0.5);
+    float d = saturate((shape - (1.0 - base)) / max(base, 0.05));
+    if (detail && d > 0.0) {
+        vec3 warp = (n.gba - 0.5) * mix(0.14, 0.05, saturate(hn * 2.0));
+        // Lumps of 10-40 blocks on the turrets: the clean Worley octaves of the green
+        // channel at a higher frequency (the alpha channel is too fine for the texture
+        // and shows as grain).
+        vec3 q = p * 3.0 + warp + vec3(0.0, frameTimeCounter * 0.002, 0.0);
+        float det = textureLod(cloudNoise, q, 0.0).g;
+        // Wispy at the base, billowy at the top.
+        det = mix(det, 1.0 - det, saturate(hn * 2.0));
+        float erosion = mix(0.3, 0.45, saturate(hn * 2.0 - 0.5)) * (1.0 - 0.4 * rainStrength);
+        d = saturate((d - det * erosion) / (1.0 - det * erosion));
+    }
+    // Sharper surfaces than style 1: the density reaches the bulk value within a few
+    // blocks of the edge, so the lumps read as crisp shapes instead of fuzz. A rain deck
+    // stays diffuse, with thinner and lighter patches.
+    return saturate(d * mix(2.0, 1.0, rainStrength));
+}
+// The view march calls this one: it keeps the kind for the light march of the sample.
+float cloudLastKind = 0.0;
+float cloudDensity(vec3 wp, float map, bool detail) {
+    cloudLastKind = cloudKind(wp.xz);
+    return cloudDensity(wp, map, cloudLastKind, detail);
+}
+#else
 float cloudDensity(vec3 wp, float map, bool detail) {
     float h = (wp.y - float(CLOUD_ALTITUDE)) / float(CLOUD_THICKNESS);
     if (h <= 0.0 || h >= 1.0 || map <= 0.0) return 0.0;
@@ -256,6 +355,7 @@ float cloudDensity(vec3 wp, float map, bool detail) {
     }
     return d;
 }
+#endif
 
 #ifdef ALTOCUMULUS
 // Altocumulus: a thin mid-level layer of small rounded cells ("popcorn", mackerel sky),
@@ -319,6 +419,17 @@ vec4 renderClouds(vec3 dir, float maxDist, float dither, vec3 lightDir, vec3 lig
 #else
     const int steps = 40; const int lightSteps = 6;
 #endif
+#if CLOUD_STYLE == 2
+    // Light march: a short first step (with the erosion detail) shades each cauliflower
+    // lump on its own, the longer ones the bulk of the cloud.
+  #if CLOUD_QUALITY == 1
+    const int sunSteps = 4; const float sunStep0 = 5.0; const float sunGrowth = 2.6;
+  #elif CLOUD_QUALITY == 2
+    const int sunSteps = 5; const float sunStep0 = 4.0; const float sunGrowth = 2.4;
+  #else
+    const int sunSteps = 7; const float sunStep0 = 3.0; const float sunGrowth = 2.1;
+  #endif
+#endif
     vec3 scatter = vec3(0.0);
     float T = 1.0;
     float y0 = cameraPosition.y;
@@ -330,11 +441,32 @@ vec4 renderClouds(vec3 dir, float maxDist, float dither, vec3 lightDir, vec3 lig
         float mu = dot(dir, lightDir);
         float ph[CLOUD_MS_OCTAVES];
         cloudPhases(mu, ph);
+#if CLOUD_STYLE == 2
+        // A thick cloud sends most of the light it scatters many times back out of its
+        // lit side (albedo ~0.8 seen from the sun), little through its core: weaker
+        // multiple-scattering octaves against the sun keep backlit cores dark and cool
+        // while the rims, lit by single scattering, still blaze.
+        // At night (moonlight) the eye no longer sees the soft multiple-scattered glow of
+        // the cloud bodies, only the bright single-scattered rims: the clouds are dark
+        // shapes with silver edges near the moon, and dark undersides.
+        vec3 sunW = normalize(mat3(gbufferModelViewInverse) * sunPosition);
+        float moonlit = smoothstep(0.02, -0.08, sunW.y);
+        float msScale = mix(1.0, 0.5, smoothstep(0.0, 0.9, mu)) * mix(1.0, 0.3, moonlit);
+        for (int k = 1; k < CLOUD_MS_OCTAVES; ++k) ph[k] *= msScale;
+        ph[0] *= mix(1.0, 1.8, moonlit);
+#endif
         // Rain clouds are thicker and hold more water: darker, greyer.
-#if CLOUD_STYLE == 1
+#if CLOUD_STYLE >= 1
         float stormDensity = 1.0 + 1.2 * rainStrength;
 #else
         float stormDensity = 1.0 + 2.0 * rainStrength;
+#endif
+#if CLOUD_STYLE == 2
+        // The side of a cloud facing the viewer is lit by the sky behind the viewer: the
+        // cool anti-solar sky at sunset (warm sunlit rims, blue-grey shade), the bright sky
+        // around the sun when the sun is behind the viewer. Half the sky dome above, half
+        // the sky on the viewer's side.
+        ambient = mix(ambient, skyIrradiance(normalize(vec3(-dir.x, 0.7, -dir.z))), 0.5);
 #endif
         ambient *= 1.0 - 0.45 * rainStrength;
         groundAmbient *= 1.0 - 0.45 * rainStrength;
@@ -343,7 +475,7 @@ vec4 renderClouds(vec3 dir, float maxDist, float dither, vec3 lightDir, vec3 lig
 #ifdef STORM_LIGHTNING
         vec4 storm = stormDischarge();
 #endif
-#if CLOUD_STYLE == 1
+#if CLOUD_STYLE >= 1
         // Dense clouds are thinner than a long step: coarse steps cross the empty air,
         // and once a sample lands in a cloud the march goes back to the last empty sample
         // and continues with short steps (back to coarse after a few empty ones).
@@ -413,6 +545,31 @@ vec4 renderClouds(vec3 dir, float maxDist, float dither, vec3 lightDir, vec3 lig
             if (firstHit < 0.0) firstHit = t;
             float sigma = d * CLOUD_EXTINCTION * stormDensity;
 
+#if CLOUD_STYLE == 2
+            float kind = cloudLastKind;
+            // (No lumps to shade in the diffuse deck of a rain cloud: no erosion detail.)
+            bool lightDetail = rainStrength < 0.5;
+            float od = 0.0, lt = 0.0, ls = sunStep0;
+            for (int j = 0; j < sunSteps; ++j) {
+                vec3 lp = wp + lightDir * (lt + ls * 0.5);
+                od += cloudDensity(lp, cloudMap(lp.xz), kind, lightDetail && j == 0) * ls;
+                lt += ls;
+                ls *= sunGrowth;
+            }
+            od *= CLOUD_EXTINCTION * stormDensity;
+            float h = saturate((wp.y - float(CLOUD_ALTITUDE)) / float(CLOUD_THICKNESS));
+            // Powder (Schneider 2015): just inside the lit surface little light has been
+            // scattered towards the viewer yet, so rims and the outer shell of each lump
+            // are darker than the creases between them when the sun is behind the viewer.
+            // Faded out towards the sun, where the thin rims must blaze (silver lining).
+            float powder = mix(1.0, 1.0 - exp(-2.0 * od), 0.5 * (1.0 - smoothstep(-0.3, 0.7, mu)));
+            // A rain deck is far too thick for the octaves, yet transmits a few percent of
+            // the sunlight by diffusion (two-stream: 1 / (1 + 0.75 tau (1 - g)), g ~ 0.85):
+            // its thinner patches are lighter.
+            float diffusion = rainStrength * 0.5 / (1.0 + 0.11 * od);
+            vec3 S = lightColor * (PI * cloudSunScatter(od, ph) * powder + diffusion)
+                   + cloudAmbient(ambient, groundAmbient, h, cloudTopHeight(map, kind), map);
+#else
             // Optical depth towards the light (coarse, growing steps).
             float od = 0.0, lt = 0.0, ls = 12.0;
             for (int j = 0; j < lightSteps; ++j) {
@@ -427,6 +584,7 @@ vec4 renderClouds(vec3 dir, float maxDist, float dither, vec3 lightDir, vec3 lig
             float powder = mix(1.0, 1.0 - exp(-sigma * 40.0), 0.5 * (1.0 - 0.5 * (mu + 1.0)));
             vec3 S = lightColor * PI * cloudSunScatter(od, ph) * powder
                    + cloudAmbient(ambient, groundAmbient, h, mix(0.3, 1.0, map), map);
+#endif
 #ifdef LIGHTNING_FLASH
             S += LIGHTNING_COLOR * lightningFlash(wp - cameraPosition) * exp(-distance(wp.xz - cameraPosition.xz, flashPos.xz) / 250.0) * 0.05;
 #endif
@@ -438,7 +596,7 @@ vec4 renderClouds(vec3 dir, float maxDist, float dither, vec3 lightDir, vec3 lig
             scatter += T * S * (1.0 - stepT);  // albedo ~ 1: (S * sigma) * (1 - e) / sigma
             T *= stepT;
             if (T < 0.01) break;
-#if CLOUD_STYLE == 1
+#if CLOUD_STYLE >= 1
             tPrev = t;
             t += dt;
 #endif

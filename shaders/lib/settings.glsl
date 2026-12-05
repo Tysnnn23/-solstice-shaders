@@ -311,7 +311,10 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #define CIRRUS
 #define CIRRUS_AMOUNT 0.5 // [0.0 0.25 0.5 0.75 1.0]
 #define CLOUD_SHADOWS
-#define CLOUD_STYLE 1 // [0 1]
+// Look of the volumetric clouds. 0 = classic soft clouds, 1 = detailed (1.10), 2 = realistic:
+// cloud kinds (flat stratocumulus to towering cumulus), sharp flat bases, cauliflower
+// tops with self-shadowed lumps, torn wispy rims, silver lining against the sun.
+#define CLOUD_STYLE 2 // [0 1 2]
 //#define ALTOCUMULUS
 #define ALTOCUMULUS_AMOUNT 0.5 // [0.25 0.5 0.75 1.0]
 #define LIGHTNING_FLASH
