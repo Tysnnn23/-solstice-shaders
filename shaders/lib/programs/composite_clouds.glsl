@@ -25,12 +25,15 @@ const float CLOUD_PASS_SCALE = 0.5;
 flat out vec3 lightDir;
 flat out vec3 lightColor;
 flat out vec3 ambient;
+flat out vec3 groundAmbient;
 
 void main() {
     gl_Position = ftransform();
     lightDir = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
     lightColor = skyConstant(SKYC_LIGHT);
     ambient = skyIrradiance(vec3(0.0, 1.0, 0.0));
+    // Light coming up from the ground below the layer (the sunlit landscape and the haze).
+    groundAmbient = skyIrradiance(vec3(0.0, -1.0, 0.0));
 }
 #endif
 
@@ -40,6 +43,7 @@ uniform sampler2D depthtex0;
 flat in vec3 lightDir;
 flat in vec3 lightColor;
 flat in vec3 ambient;
+flat in vec3 groundAmbient;
 
 /* RENDERTARGETS: 7 */
 layout(location = 0) out vec4 outClouds;
@@ -64,6 +68,6 @@ void main() {
         return;
     }
     float dither = ignTemporal(gl_FragCoord.xy, frameCounter);
-    outClouds = renderClouds(dir, maxDist, dither, lightDir, lightColor, ambient);
+    outClouds = renderClouds(dir, maxDist, dither, lightDir, lightColor, ambient, groundAmbient);
 }
 #endif

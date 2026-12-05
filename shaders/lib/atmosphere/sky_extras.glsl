@@ -9,6 +9,11 @@ vec3 sunGlare(vec3 dir, vec3 sunDir, vec3 transmittance) {
     float mu = dot(dir, sunDir);
     if (mu < 0.9) return vec3(0.0);
     float glare = 0.5 * exp((mu - 1.0) * 2600.0) + 0.02 * exp((mu - 1.0) * 260.0);
+#ifdef SUN_HALO
+    // Scattering in the eye and in the haze: a bright bloom a few degrees wide around
+    // the disk, then a faint glow that fades over twenty degrees.
+    glare += 0.08 * exp((mu - 1.0) * 900.0) + 0.015 * exp((mu - 1.0) * 60.0);
+#endif
     return transmittance * sunIlluminance * glare * SUN_GLARE;
 }
 

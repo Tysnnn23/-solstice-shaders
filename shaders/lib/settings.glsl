@@ -147,6 +147,12 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #define AURORA 1 // [0 1 2]
 #define SUN_GLARE 1.0 // [0.0 0.5 1.0 1.5 2.0]
 #define TWILIGHT_COLORS 1.0 // [0.0 0.5 1.0 1.5]
+// Saturation of the clear day sky as seen (1.0 = the physical colour, greyed by the display transform).
+#define SKY_SATURATION 1.3 // [1.0 1.1 1.2 1.3 1.4 1.5 1.6]
+// Wide soft glow around the sun (scattering in the eye and the haze), on top of the bloom.
+#define SUN_HALO
+// Moonlight and the moonlit sky lean blue-grey, as the dark-adapted eye sees them (off: the physical, slightly warm moonlight).
+#define COOL_MOONLIGHT
 #define RAINBOW
 #define FOG_DENSITY 1.0 // [0.0 0.25 0.5 0.75 1.0 1.5 2.0 3.0]
 #define BORDER_FOG
@@ -167,6 +173,9 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #define CIRRUS
 #define CIRRUS_AMOUNT 0.5 // [0.0 0.25 0.5 0.75 1.0]
 #define CLOUD_SHADOWS
+#define CLOUD_STYLE 1 // [0 1]
+#define ALTOCUMULUS
+#define ALTOCUMULUS_AMOUNT 0.5 // [0.25 0.5 0.75 1.0]
 #define LIGHTNING_FLASH
 // Lightning inside the clouds during thunderstorms.
 #define STORM_LIGHTNING
@@ -359,6 +368,12 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #ifdef AUTO_EXPOSURE
 #endif
 #ifdef DEBUG_VIEW
+#endif
+#ifdef SUN_HALO
+#endif
+#ifdef ALTOCUMULUS
+#endif
+#ifdef COOL_MOONLIGHT
 #endif
 
 #endif

@@ -48,6 +48,16 @@ vec3 skyRadianceWeather(vec3 ro, vec3 dir, vec3 sunI, vec3 moonI, float mieMul) 
     return L * weatherDim();
 }
 
+// Sky as the eye sees it, for the LUT texels only (sky background, fog colour,
+// reflections). The display transform (AgX) desaturates saturated blues on purpose; a
+// clear day sky then reads grey-blue instead of the deep blue it is. The irradiance
+// constants (ambient light of the terrain) keep the physical colour.
+vec3 skyViewLook(vec3 L) {
+    float day = smoothstep(-0.02, 0.2, sunDir.y) * (1.0 - rainStrength);
+    float l = luminance(L);
+    return max(l + (L - l) * mix(1.0, SKY_SATURATION, day), 0.0);
+}
+
 #if defined WORLD_NETHER || defined WORLD_END
 // Nether / End: no physical atmosphere. The "sky" is a uniform ambient colour and the
 // constants row carries the dimension's light.
@@ -95,11 +105,16 @@ void main() {
     float mieMul = atmosphereMieMul();
     vec3 sunI  = vec3(sunIlluminance);
     vec3 moonI = vec3(moonIlluminance * moonPhaseBrightness());
+#ifdef COOL_MOONLIGHT
+    // Moonlight as the dark-adapted eye sees it: rod vision shifts it towards blue-grey,
+    // so even a low, reddened moon does not paint the night brown. (Same luminance.)
+    moonI *= vec3(0.93, 1.0, 1.14);
+#endif
 
     if (px.x < SKY_LUT_W && px.y < SKY_LUT_H) {
         vec2 uv = vec2(px) / vec2(SKY_LUT_W - 1, SKY_LUT_H - 1);
         vec3 dir = skyLutDir(uv);
-        outData = vec4(skyRadianceWeather(ro, dir, sunI, moonI, mieMul), 1.0);
+        outData = vec4(skyViewLook(skyRadianceWeather(ro, dir, sunI, moonI, mieMul)), 1.0);
         return;
     }
 
@@ -148,9 +163,9 @@ void main() {
             float a = float(i) * (TAU / 8.0);
             result += skyRadianceWeather(ro, normalize(vec3(cos(a), 0.06, sin(a))), sunI, moonI, mieMul);
         }
-        result /= 8.0;
+        result = skyViewLook(result / 8.0);
     } else if (px.x == SKYC_ZENITH) {
-        result = skyRadianceWeather(ro, vec3(0.0, 1.0, 0.0), sunI, moonI, mieMul);
+        result = skyViewLook(skyRadianceWeather(ro, vec3(0.0, 1.0, 0.0), sunI, moonI, mieMul));
     }
     outData = vec4(result, 1.0);
 }
