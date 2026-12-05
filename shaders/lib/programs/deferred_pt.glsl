@@ -20,7 +20,7 @@
 // the sky ambient by deferred lighting instead of replacing it.
 //
 // Screen-space GI (SSGI, lib/lighting/ssgi.glsl), without path tracing: gathered here too,
-// into colortex13, with the same history (frame count in colortex10.a) and filter.
+// into colortex14, with the same history (frame count in colortex10.a) and filter.
 //
 // Outputs (bottom-left quarter, persistent):
 //   colortex10 rgb = indirect irradiance (divided by pi, like skyIrradiance), a = frames accumulated
@@ -90,7 +90,7 @@ uniform sampler2D depthtex0;
 #include "/lib/lighting/ssgi.glsl"
 #if defined USE_SSGI && !defined GI_PATH_TRACED
 #define GI_SSGI
-uniform sampler2D colortex13;
+uniform sampler2D colortex14;
 #endif
 
 #if defined RT_BLOCKLIGHT && defined USE_FLOOD && defined GI_PATH_TRACED
@@ -358,7 +358,7 @@ void main() {
             blockHist += texelFetch(colortex12, p, 0).rg * w;
 #endif
 #ifdef GI_SSGI
-            ssgiHist += texelFetch(colortex13, p, 0) * w;
+            ssgiHist += texelFetch(colortex14, p, 0) * w;
 #endif
         }
         if (wSum > 0.05) {
@@ -415,7 +415,7 @@ void main() {
                 blockHist += texelFetch(colortex12, p, 0).rg * w;
 #endif
 #ifdef GI_SSGI
-                ssgiHist += texelFetch(colortex13, p, 0) * w;
+                ssgiHist += texelFetch(colortex14, p, 0) * w;
 #endif
             }
             if (wSum > 0.0) {

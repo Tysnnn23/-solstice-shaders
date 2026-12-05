@@ -205,14 +205,14 @@ vec4 ssgiGather(vec3 viewPos, vec3 nView, ivec2 px, vec2 noise, float maxLum, ve
 }
 #else
 
-uniform sampler2D colortex13;
+uniform sampler2D colortex14;
 #if !defined USE_PATH_TRACING && !defined USE_SUN_BOUNCE
 uniform sampler2D colortex10;
 uniform sampler2D colortex11;
 #endif
 
 // Full-resolution SSGI: the depth- and normal-aware filter of samplePathTraced()
-// (lib/lighting/path_traced.glsl) over colortex13, with the same weights. Returns
+// (lib/lighting/path_traced.glsl) over colortex14, with the same weights. Returns
 // rgb = indirect irradiance / pi, a = share of the hemisphere taken beyond the AO
 // (cFar). sunBounce: what samplePathTraced() returns, read in the same pass (0 without
 // SUN_BOUNCE).
@@ -242,7 +242,7 @@ vec4 sampleSsgi(vec2 fragCoord, float dist, vec3 flatNormal, out vec4 sunBounce)
             float w = wd * wn * wk * (0.25 + min(gi.a, 12.0) / 12.0);
             sum += gi.rgb * w;
             weight += d.a * w;
-            ssgi += texelFetch(colortex13, q, 0) * w;
+            ssgi += texelFetch(colortex14, q, 0) * w;
             wsum += w;
         }
     }
