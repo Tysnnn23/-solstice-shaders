@@ -260,6 +260,33 @@ float handLightShadow(vec3 viewPos, float dither) {
 }
 #endif
 
+#if defined WORLD_OVERWORLD && defined LIGHTNING_FLASH && LIGHTNING_STYLE == 1 && LIGHTNING_DETAIL >= 2
+// Shadows of the lightning flash: a screen-space march from the surface towards the
+// channel, with growing steps (about 15 blocks in all). Walls, trees and houses then
+// cast their shadow away from the bolt. Returns the visibility of the flash.
+float lightningShadow(vec3 viewPos, vec3 lightView, float dither) {
+    float dist = -viewPos.z;
+    const int steps = 12;
+    float stepLen = 0.12 + 0.004 * dist;
+    vec3 p = viewPos + lightView * (stepLen * (0.5 + dither));
+    float bias = 0.02 + 0.003 * dist;
+    for (int i = 0; i < steps; ++i) {
+        if (p.z > -near) break;
+        vec3 s = viewToScreen(p);
+        if (any(lessThan(s.xy, vec2(0.0))) || any(greaterThanEqual(s.xy, vec2(1.0)))) break;
+        float d = texelFetch(depthtex0, ivec2(s.xy * viewSize), 0).r;
+        if (!isHand(d)) {
+            float behind = -p.z - linearDepth(d);
+            // Thick enough for trunks and walls, not for the whole landscape behind.
+            if (behind > bias && behind < 2.5 + 0.03 * dist) return 0.0;
+        }
+        p += lightView * stepLen;
+        stepLen *= 1.35;
+    }
+    return 1.0;
+}
+#endif
+
 // True while shading the far terrain of a LOD mod (lib/common/lod.glsl): the buffers
 // computed per pixel from the game's depth (path tracing, ray-traced block light,
 // contact shadows) hold nothing there.
@@ -528,7 +555,29 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao, float
     blockLight *= aoColor;
     diffuse += blockLight;
     diffuse += minimumLight() * aoColor;
-#if defined WORLD_OVERWORLD && defined LIGHTNING_FLASH
+#if defined WORLD_OVERWORLD && defined LIGHTNING_FLASH && LIGHTNING_STYLE == 1
+    // The flash, from the channel (lib/atmosphere/lightning.glsl): direct light from the
+    // bolt's side, shadowed away from it, plus the glow of the cloud deck it lights. Under
+    // a roof only what comes in by the openings (sky light).
+    vec3 boltDir = vec3(0.0, 1.0, 0.0);
+    vec3 boltDirect = vec3(0.0);
+    if (lightningBoltPosition.w > 0.5) {
+        float open = skylightFalloff(g.lightmap.y);
+        if (open > 0.0) {
+            vec3 flash = lightningSurfaceLight(playerPos, n, boltDir, boltDirect);
+  #if LIGHTNING_DETAIL >= 2
+            if (maxOf(boltDirect) > 1e-4 && g.id != MAT_HAND && !lodSurface) {
+                float lit = lightningShadow(playerToView(playerPos), mat3(gbufferModelView) * boltDir,
+                                            ignTemporal(gl_FragCoord.xy + 17.0, frameCounter));
+                flash -= boltDirect * (1.0 - lit);
+                boltDirect *= lit;
+            }
+  #endif
+            diffuse += flash * (open * aoColor);
+            boltDirect *= open;
+        }
+    }
+#elif defined WORLD_OVERWORLD && defined LIGHTNING_FLASH
     {
         // The light comes from the channel, high above the point struck: faces turned
         // to it are lit hard, the others only by what the clouds and the rain send back.
@@ -545,6 +594,13 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao, float
     // Specular highlight from the sun/moon (lib/lighting/specular.glsl).
     color += direct * sunSpecular(n, v, lightDir, roughness, f0, g.f0, g.albedo,
                                   maxOf(direct) > 0.0 ? specularAaAlpha2(colortex2, roughness) : 0.0);
+#if defined WORLD_OVERWORLD && defined LIGHTNING_FLASH && LIGHTNING_STYLE == 1
+    // The flash glints on wet ground and shiny blocks (the channel is long: a wider lobe).
+    if (maxOf(boltDirect) > 0.0) {
+        float boltNoL = saturate(dot(n, boltDir) * 0.9 + 0.1);
+        color += boltDirect / boltNoL * specularGGX(n, v, boltDir, sqrt(roughness * roughness + 0.01), f0);
+    }
+#endif
 #ifdef SNOW_SPARKLE
     // Snow crystals: each tiny facet faces its own way; the few that mirror the sun
     // towards the eye flash, and others take over as the view moves.

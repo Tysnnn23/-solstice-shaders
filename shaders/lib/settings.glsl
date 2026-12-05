@@ -294,6 +294,20 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #define LIGHTNING_FLASH
 // Lightning inside the clouds during thunderstorms.
 #define STORM_LIGHTNING
+// Look of the lightning. 0 = classic (1.12: the vanilla bolt as a glowing column, the
+// scene lit from above), 1 = realistic: a thin, jagged, branched channel with a violet
+// glow and a halo in the rain, return strokes, the landscape lit from the bolt.
+#define LIGHTNING_STYLE 1 // [0 1]
+// Realistic lightning flickers with its return strokes, a few hundredths of a second
+// apart. Off: one soft flash instead (players sensitive to flashing lights).
+#define LIGHTNING_FLICKER
+// Realistic lightning: brightness of the channel, and of the light it throws on the
+// landscape, the clouds and the rain (0 = no flash at all).
+#define LIGHTNING_BOLT_BRIGHTNESS 1.0 // [0.25 0.5 0.75 1.0 1.5 2.0]
+#define LIGHTNING_FLASH_STRENGTH 1.0 // [0.0 0.25 0.5 0.75 1.0 1.5 2.0]
+// Realistic lightning: pieces of the channel (16, 24 or 32), and the screen-space
+// shadows of its flash from level 2.
+#define LIGHTNING_DETAIL 2 // [1 2 3]
 // Curtains of rain in the distance.
 #define RAIN_DEPTH
 #define REALISTIC_RAIN
@@ -484,6 +498,8 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #ifdef LIGHTNING_FLASH
 #endif
 #ifdef STORM_LIGHTNING
+#endif
+#ifdef LIGHTNING_FLICKER
 #endif
 #ifdef RAIN_DEPTH
 #endif

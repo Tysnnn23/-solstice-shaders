@@ -1069,7 +1069,7 @@ void main() {
     }
   #endif
     color = color * clouds.a + clouds.rgb;
-  #ifdef LIGHTNING_FLASH
+  #if defined LIGHTNING_FLASH && LIGHTNING_STYLE == 0
     if (sky) color += LIGHTNING_COLOR * lightningFlash(vec3(0.0)) * 0.004 * saturate(dir.y * 4.0 + 0.3);
   #endif
 #endif
@@ -1188,7 +1188,22 @@ void main() {
 #endif
         color = applyAtmosphericFog(color, playerPos0, sky, vlStart);
     }
-#if defined LIGHTNING_FLASH && defined WORLD_OVERWORLD
+#if LIGHTNING_STYLE == 1 && defined WORLD_OVERWORLD
+    // The bolt: its channel, its glow and the halo of the rain around it, dimmed by the
+    // haze in front (lib/atmosphere/lightning.glsl). The sky behind brightens with the
+    // flash, most towards the bolt.
+    if (lightningBoltPosition.w > 0.5 && isEyeInWater == 0) {
+        float sceneDist = sky ? 1e5 : length(viewPos0);
+        color += lightningBoltLight(dir, sceneDist);
+  #ifdef LIGHTNING_FLASH
+        if (sky) {
+            vec3 toBolt = normalize(lightningBoltPosition.xyz + vec3(0.0, 60.0, 0.0));
+            float around = 0.25 + 0.75 * pow(saturate(dot(dir, toBolt) * 0.5 + 0.5), 4.0);
+            color += LIGHTNING_COLOR * (lightningFlash(vec3(0.0)) * 0.004 * around * saturate(dir.y * 4.0 + 0.3));
+        }
+  #endif
+    }
+#elif defined LIGHTNING_FLASH && defined WORLD_OVERWORLD
     if (lightningBoltPosition.w > 0.5 && isEyeInWater == 0) {
         // Glow of the channel: the air, the rain and the mist around the bolt scatter its
         // light. Distance from the view ray to the vertical line the bolt follows.

@@ -348,6 +348,12 @@ void main() {
         return;
     }
     #endif
+    #if LIGHTNING_STYLE == 1 && defined WORLD_OVERWORLD
+    // Realistic lightning: the vanilla column is not drawn (no color, no depth: the sky
+    // and the clouds behind it stay what they are); composite draws the channel from
+    // lightningBoltPosition (lib/atmosphere/lightning.glsl).
+    discard;
+    #else
     // The bolt is untextured: vertex color only, very bright, additive. Vanilla draws it
     // as nested shells, so the light adds up towards the axis: a white-hot core in a
     // blue-violet sheath. It beats with the return strokes, like the light it throws.
@@ -358,6 +364,7 @@ void main() {
     #endif
     outColor = vec4(vertexColor.rgb * vec3(0.72, 0.8, 1.35) * 90.0 * vertexColor.a * strokes, 0.0);
     return;
+    #endif
 
   #elif defined PROG_EMISSIVE || defined PROG_GLINT
     if (albedo.a < 0.01) discard;

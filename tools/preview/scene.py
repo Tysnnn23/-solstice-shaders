@@ -1260,7 +1260,84 @@ def dofprops(sc):
     return out
 
 
-EXTRAS = {"dragon_death": dragon_death, "rain": rain, "dofprops": dofprops}
+class _JavaRandom:
+    """java.util.Random / Minecraft's SingleThreadedRandomSource (same LCG and nextInt)."""
+
+    def __init__(self, seed):
+        self.s = (seed ^ 0x5DEECE66D) & ((1 << 48) - 1)
+
+    def next(self, bits):
+        self.s = (self.s * 0x5DEECE66D + 0xB) & ((1 << 48) - 1)
+        v = self.s >> (48 - bits)
+        return v - (1 << bits) if v >= 1 << (bits - 1) and bits == 32 else v
+
+    def next_int(self, bound):
+        if bound & (bound - 1) == 0:
+            return (bound * self.next(31)) >> 31
+        while True:
+            bits = self.next(31)
+            val = bits % bound
+            if bits - val + (bound - 1) < (1 << 31):
+                return val
+
+
+def bolt(sc):
+    """The vanilla lightning bolt (LightningBoltRenderer of Minecraft 26.2, read from the
+    client jar): 4 nested square shells (half-width 0.1 to 0.7, widening upwards) along a
+    jagged path of 8 pieces of 16 blocks, plus two short branches, color (0.45, 0.45, 0.5)
+    alpha 0.3, drawn with gbuffers_lightning (POSITION_COLOR, additive, writes depth).
+    Scene keys: bolt = strike point relative to the camera, boltSeed."""
+    if "bolt" not in sc:
+        return []
+    o = np.array(sc["cam"], float) + np.array(sc["bolt"], float)
+    seed = sc.get("boltSeed", 1234567)
+    rnd = _JavaRandom(seed)
+    xs, zs = [0.0] * 8, [0.0] * 8
+    xo = zo = 0.0
+    for i in range(7, -1, -1):
+        xs[i], zs[i] = xo, zo
+        xo += rnd.next_int(11) - 5
+        zo += rnd.next_int(11) - 5
+    col = (0.45, 0.45, 0.5, 0.3)
+    out = []
+
+    def quad(n, o_, p, q, r, w, x, b1, b2, b3, b4):
+        pts = [(n + (x if b1 else -x), p * 16, o_ + (x if b2 else -x)),
+               (q + (w if b1 else -w), (p + 1) * 16, r + (w if b2 else -w)),
+               (q + (w if b3 else -w), (p + 1) * 16, r + (w if b4 else -w)),
+               (n + (x if b3 else -x), p * 16, o_ + (x if b4 else -x))]
+        for pt in pts:
+            out.append(_vert(o + np.array(pt, float), (0, 0), (240, 240), col))
+
+    for j in range(4):
+        rnd2 = _JavaRandom(seed)
+        for k in range(3):
+            l, m = 7, 0
+            if k > 0:
+                l = 7 - k
+                m = l - 2
+            n, o_ = xs[l] - xo, zs[l] - zo
+            for p in range(l, m - 1, -1):
+                q, r = n, o_
+                if k == 0:
+                    n += rnd2.next_int(11) - 5
+                    o_ += rnd2.next_int(11) - 5
+                else:
+                    n += rnd2.next_int(31) - 15
+                    o_ += rnd2.next_int(31) - 15
+                w = 0.1 + j * 0.2
+                x = 0.1 + j * 0.2
+                if k == 0:
+                    w *= p * 0.1 + 1.0
+                    x *= (p - 1) * 0.1 + 1.0
+                quad(n, o_, p, q, r, w, x, False, False, True, False)
+                quad(n, o_, p, q, r, w, x, True, False, True, True)
+                quad(n, o_, p, q, r, w, x, True, True, False, True)
+                quad(n, o_, p, q, r, w, x, False, True, False, False)
+    return [dict(prog="gbuffers_lightning", verts=np.array(out, np.float32).reshape(-1, STRIDE), stage="forward")]
+
+
+EXTRAS = {"dragon_death": dragon_death, "rain": rain, "dofprops": dofprops, "bolt": bolt}
 def snow_texture():
     rng = np.random.default_rng(9)
     t = np.zeros((256, 64, 4), np.uint8)
