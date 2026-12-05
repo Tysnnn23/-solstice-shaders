@@ -434,7 +434,9 @@ void main() {
         glBufferData(GL_ARRAY_BUFFER, arr.nbytes, arr, GL_STATIC_DRAW)
         return vbo
 
-    def draw_mesh(self, vbo, count, cam):
+    def draw_mesh(self, vbo, count, cam, triangles=False):
+        """triangles: draw each quad as two indexed triangles (0,1,2)(2,3,0), as the game
+        does; needed by programs with a geometry shader (GL_QUADS is not a valid input)."""
         if count == 0:
             return
         st = S.STRIDE * 4
@@ -453,7 +455,13 @@ void main() {
         for i, (n, o) in enumerate([(4, 14), (4, 18), (2, 22), (4, 24)]):
             glEnableVertexAttribArray(10 + i)
             glVertexAttribPointer(10 + i, n, GL_FLOAT, GL_FALSE, st, off(o))
-        glDrawArrays(GL_QUADS, 0, count)
+        if triangles:
+            q = np.arange(count // 4, dtype=np.uint32)[:, None] * 4
+            idx = (q + np.array([0, 1, 2, 2, 3, 0], np.uint32)).ravel()
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0)
+            glDrawElements(GL_TRIANGLES, len(idx), GL_UNSIGNED_INT, idx)
+        else:
+            glDrawArrays(GL_QUADS, 0, count)
         for i in range(4):
             glDisableVertexAttribArray(10 + i)
         glDisableClientState(GL_VERTEX_ARRAY); glDisableClientState(GL_COLOR_ARRAY); glDisableClientState(GL_NORMAL_ARRAY)
@@ -679,7 +687,7 @@ void main() {
         self.apply_blend(name, len(atts))
         self.set_matrices(self.view_mv, self.proj if proj is None else proj)
         self.bind_program(prog, True)
-        self.draw_mesh(vbo, count, None)
+        self.draw_mesh(vbo, count, None, triangles="geom" in prog.sources)
         glDisable(GL_DEPTH_TEST); glDepthMask(GL_TRUE)
         for i in range(8):
             glDisablei(GL_BLEND, i)
@@ -919,6 +927,15 @@ SCENES = {
     "lens_exit_5": dict(world="overworld", cam=(-8, 72, 40), target=(10, 64, 10), time=6000, lens=0.25),
     "puddles_after": dict(world="overworld", cam=(12, 68.5, 44), target=(2, 64, 30), time=6000, rain=0.0, wet=0.05, puddles=0.55),
     "rain_start":  dict(world="overworld", cam=(12, 68.5, 44), target=(2, 64, 30), time=6000, rain=1.0, wet=0.3, extras="rain"),
+    # Rain sheets and splash particles over the lake and the ground (near drops, impacts
+    # on the water, puddles): the case the player sees, at noon, dusk and night.
+    "rain_lake_drops": dict(world="overworld", cam=(-10, 68, 36), target=(5, 61, 18), time=6000, rain=1.0, extras="rain", splashY=62.9),
+    "rain_lake_low":   dict(world="overworld", cam=(-2, 64.2, 27), target=(4, 62, 20), time=6000, rain=1.0, extras="rain", splashY=62.9),
+    "rain_lake_dusk":  dict(world="overworld", cam=(-10, 68, 36), target=(5, 61, 18), time=12800, rain=1.0, extras="rain", splashY=62.9),
+    "rain_lake_low_dusk": dict(world="overworld", cam=(-2, 64.2, 27), target=(4, 62, 20), time=12800, rain=1.0, extras="rain", splashY=62.9),
+    "rain_lake_night": dict(world="overworld", cam=(-10, 68, 36), target=(5, 61, 18), time=18000, rain=1.0, extras="rain", splashY=62.9),
+    "rain_drops_dusk": dict(world="overworld", cam=(12, 68.5, 44), target=(2, 66, 30), time=12800, rain=1.0, extras="rain"),
+    "rain_puddles_drops": dict(world="overworld", cam=(12, 66.6, 44), target=(6, 64.6, 36), time=6000, rain=1.0, wet=1.0, extras="rain"),
     "rain_night":  dict(world="overworld", cam=(12, 68.5, 44), target=(2, 66, 30), time=18000, rain=1.0, extras="rain"),
     "snow_fall":   dict(world="overworld", cam=(12, 68.5, 44), target=(2, 66, 30), time=6000, rain=1.0, extras="rain", sheet="snow"),
     "rt_lake_down": dict(world="overworld", cam=(2, 63.4, 26), target=(9, 61.5, 18), time=4000),

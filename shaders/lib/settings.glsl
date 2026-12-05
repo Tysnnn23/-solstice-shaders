@@ -162,6 +162,14 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #define REALISTIC_RAIN
 #define RAIN_AMOUNT 1.0 // [0.25 0.5 0.75 1.0 1.5 2.0 3.0]
 #define RAIN_WIND 1.0 // [0.0 0.5 1.0 1.5 2.0]
+// Look of the rain. 0 = bright streaks and short splashes of 1.9 (kept for players who
+// liked them), 1 = physically lit drops: thin translucent streaks, ring waves on the
+// water and in puddles.
+#define RAIN_STYLE 1 // [0 1]
+// Opacity of one falling drop (RAIN_STYLE 1).
+#define RAIN_STREAK_OPACITY 0.7 // [0.2 0.3 0.4 0.5 0.6 0.7 0.8 1.0]
+// Droplets thrown up where the drops land on water and wet ground (RAIN_STYLE 1).
+#define RAIN_SPLASH_DROPLETS
 
 // ---------------------------------------------------------------- Nether & End
 #define NETHER_FOG_DENSITY 1.0 // [0.25 0.5 0.75 1.0 1.5 2.0 3.0]
@@ -318,6 +326,8 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #ifdef STORM_LIGHTNING
 #endif
 #ifdef RAIN_DEPTH
+#endif
+#ifdef RAIN_SPLASH_DROPLETS
 #endif
 #ifdef NETHER_SMOKE
 #endif

@@ -43,6 +43,10 @@ void main() {
 #define WETNESS_SHORE_VOXELS
 #include "/lib/lighting/wetness.glsl"
 #include "/lib/lighting/ssr.glsl"
+#if defined RAIN_SPLASH_DROPLETS && RAIN_STYLE == 1 && defined WORLD_OVERWORLD
+#define RAIN_WANT_DROPLETS
+#endif
+#include "/lib/atmosphere/rain.glsl"
 #if defined SHADOWS && !defined WORLD_NETHER
 #define USE_SHADOWS
 #include "/lib/lighting/shadow_space.glsl"
@@ -449,6 +453,20 @@ vec4 farRain(vec3 dir, float sceneDist) {
         float row = floor(fall);
         vec3 k = hash33(uvec3(ci + (uint(row) & 1023u) * 4096u, 17u + uint(layer), 3u));
         if (k.z > 0.5 * RAIN_AMOUNT * (1.0 + 0.45 * thunderStrength)) continue;
+#if RAIN_STYLE == 1
+        // Same drops as nearby: the blur of 1/30 s, uniform, 1.5 to 4 mm across, drawn at
+        // least half a pixel wide and fading in proportion.
+        float speed = 6.0 + 3.5 * h.z;
+        float len = speed / 30.0 / rowHeight;
+        float y = (fract(fall) - (1.0 - len) * fract(k.y * 7.3)) / len;
+        if (y <= 0.0 || y >= 1.0) continue;
+        float body = smoothstep(0.0, 0.1, y) * (1.0 - smoothstep(0.9, 1.0, y));
+        float pixel = t * pixelAngle;
+        float dropR = 0.0008 + 0.0012 * k.x;
+        float w = max(dropR, 0.5 * pixel);
+        float d = abs(x - column - 0.2 - 0.6 * k.x) * grid;
+        coverage += (1.0 - smoothstep(0.35 * w, w, d)) * (dropR / w) * body * (0.6 + 0.4 * k.y);
+#else
         float len = (0.5 + 0.7 * k.x) / rowHeight;
         float y = (fract(fall) - (1.0 - len) * fract(k.y * 7.3)) / len;
         if (y <= 0.0 || y >= 1.0) continue;
@@ -459,8 +477,19 @@ vec4 farRain(vec3 dir, float sceneDist) {
         float d = abs(x - column - 0.2 - 0.6 * k.x) * grid;
         float line = (1.0 - smoothstep(0.3 * w, w, d)) * min(1.0, 0.012 / (0.6 * pixel));
         coverage += line * body * (0.55 + 0.45 * k.y);
+#endif
     }
     if (coverage <= 0.0) return vec4(0.0);
+#if RAIN_STYLE == 1
+    {
+        vec3 L = rainDropLight(dir, lightDir, lightColor, 1.0, vec3(0.0));
+  #ifdef LIGHTNING_FLASH
+        L += LIGHTNING_COLOR * lightningFlash(dir * 19.0) * 0.05;
+  #endif
+        // Thin drops a long way off: a faint streaky veil, not lines.
+        return vec4(L, min(coverage * RAIN_STREAK_OPACITY * 0.4, 0.5));
+    }
+#endif
     // Lit like the drops nearby: the sky seen through a small lens, a glitter towards the
     // sun or the moon, and the lightning.
     vec3 skyBehind = sampleSkyView(normalize(vec3(dir.x, abs(dir.y) + 0.4, dir.z)));
@@ -585,7 +614,8 @@ vec3 opaqueReflections(vec3 color, ivec2 px, vec3 viewPos, vec3 playerPos, vec3 
     vec3 worldPos = playerPos + cameraPosition;
     Wetness wet = surfaceWetness(worldPos, g.flatNormal, g.lightmap.y, g.id);
     applyWetness(wet, g.porosity, g.albedo, g.smoothness);
-    vec3 n = wetSurfaceNormal(wet, g.normal, g.flatNormal, worldPos);
+    float unusedSplash;
+    vec3 n = wetSurfaceNormal(wet, g.normal, g.flatNormal, worldPos, g.smoothness, unusedSplash);
     float roughness = roughnessFromSmoothness(g.smoothness);
     bool metal = isMetal(g.f0);
     float share = ssrCoverage(roughness, metal, g.id, wet.puddle);
@@ -734,6 +764,29 @@ void main() {
   #if defined WATER_MIST && defined WORLD_OVERWORLD
                 color = waterMist(color, playerPos0, dir, g.lightmap.y);
   #endif
+            }
+        }
+    }
+#endif
+#ifdef RAIN_WANT_DROPLETS
+    // Droplets thrown up where the drops land on the water and on wet ground, in front of
+    // the surface (lib/atmosphere/rain.glsl).
+    if (rainStrength > 0.02 && biome_precipitation == 1 && isEyeInWater == 0 && depth0 < 1.0 && !isHand(depth0)
+        && dot(playerPos0, playerPos0) < 16.0 * 16.0 && dir.y < -0.02) {
+        GBuffer gd = decodeGBuffer(texelFetch(colortex1, px, 0), texelFetch(colortex2, px, 0));
+        float strength = rainStrength * linearStep(0.87, 0.97, gd.lightmap.y) * (1.0 - smoothstep(10.0, 16.0, length(playerPos0)));
+        if (gd.id != MAT_WATER) {
+            // Drops bounce off any ground in the rain, more once it is wet.
+            bool solid = gd.id != 0 && gd.id != MAT_HAND && !isPlant(gd.id) && depth0 >= depth1;
+            Wetness wd = surfaceWetness(playerPos0 + cameraPosition, gd.flatNormal, gd.lightmap.y, gd.id);
+            strength *= solid ? 0.5 + 0.5 * saturate(max(wd.wet, wd.puddle) * 2.0) : 0.0;
+        }
+        if (strength > 0.01 && gd.flatNormal.y > 0.9) {
+            float drops = rainDroplets(playerPos0, dir, strength);
+            if (drops > 0.0) {
+                vec3 block = blocklightFalloff(gd.lightmap.x) * BLOCKLIGHT_INTENSITY * blackbody(float(BLOCKLIGHT_TEMP));
+                vec3 L = rainDropLight(dir, lightDir, lightColor, skylightFalloff(gd.lightmap.y), block);
+                color = mix(color, L, drops);
             }
         }
     }
