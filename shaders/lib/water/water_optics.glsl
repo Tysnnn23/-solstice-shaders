@@ -91,6 +91,43 @@ vec3 waterInscatter(WaterMedium m, float dist, vec3 ambient, vec3 sun, float sun
     return m.scattering * opacity * (ambient + sun * sunPhase);
 }
 
+#if WATER_BODY_SCATTER == 1
+// Scattering of pure water (Morel 1974: b(lambda) = 0.00288 (lambda / 500 nm)^-4.32 per
+// meter) at 650, 550 and 450 nm. It is molecular: half of it goes backwards.
+const vec3 WATER_PURE_SCATTERING = vec3(0.00093, 0.00191, 0.00454);
+// Particles scatter mostly forwards: Petzold's average particle phase function sends
+// 1.83% of their scattering backwards (Mobley, Light and Water, 1994).
+const float WATER_PARTICLE_BACKSCATTER = 0.0183;
+
+// Backscattering coefficient bb of a water body: the medium's scattering is pure water
+// plus particles.
+vec3 waterBackscatter(WaterMedium m) {
+    vec3 particles = max(m.scattering - WATER_PURE_SCATTERING, 0.0);
+    return 0.5 * WATER_PURE_SCATTERING + WATER_PARTICLE_BACKSCATTER * particles;
+}
+
+// Light the water column sends back up towards the eye, seen from above, over `dist`
+// blocks of water (just under the surface, like waterInscatter). Only the light
+// scattered backwards by more than 90 degrees turns from the downwelling light towards an
+// eye looking down: bb, not b. Ed = pi * ambient + sunIrradiance is the irradiance just
+// under the surface (sunIrradiance: the sun on a horizontal plane, through the surface).
+// Remote-sensing reflectance of deep water after Lee et al. (1999):
+//   rrs = (0.089 + 0.125 u) u,  u = bb / (a + bb)   (radiance / irradiance, per sr),
+// faded in over the column as in their shallow-water model (Lee et al. 1998): the light
+// goes down and comes back up, each way attenuated by about a + bb (forward-scattered
+// light keeps going): 1 - exp(-(Kd + Ku) dist). Lengths are taken along the view ray
+// (down and up paths about as slanted). The bottom term (transmittance) is unchanged:
+// shallow water gets its color from the bed, not from this.
+vec3 waterBackInscatter(WaterMedium m, float dist, vec3 ambient, vec3 sunIrradiance) {
+    vec3 bb = waterBackscatter(m);
+    vec3 kappa = m.absorption + bb;
+    vec3 u = bb / kappa;
+    vec3 rrs = (0.089 + 0.125 * u) * u;
+    vec3 k = kappa * (1.0 + 1.03 * sqrt(1.0 + 2.4 * u));
+    return rrs * (PI * ambient + sunIrradiance) * (1.0 - exp(-k * dist));
+}
+#endif
+
 // Biome water color (vertex tint) nudges the scattering color (camera under water,
 // where the tint comes from the fog color).
 vec3 waterScatterTint(vec3 biomeColor) {

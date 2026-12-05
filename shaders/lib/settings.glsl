@@ -163,6 +163,12 @@ const float shadowDistance = 160.0; // [64.0 96.0 128.0 160.0 192.0 224.0 256.0]
 // (twilight colors, clouds as large and as bright as the volumetric ones). 0 = the look
 // of 1.10 (bright cyan and white streaks on the waves facing a low sun).
 #define WATER_STYLE 1 // [0 1]
+// Light the water body scatters back up towards the eye, seen from above. 1 = physical:
+// only the backscattered part of the scattering comes back up (about half of the
+// scattering of pure water, under 2% of that of particles), so deep water is a dark body
+// under the reflection of the sky and shallow water takes its color from the bottom.
+// 0 = classic (1.12): all of the scattering, a brighter, milkier body.
+#define WATER_BODY_SCATTER 1 // [0 1]
 #define WATER_SHORE_FOAM
 // Mist lying on the water at dawn.
 #define WATER_MIST
