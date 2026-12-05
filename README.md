@@ -4,13 +4,14 @@ Shader pack réaliste pour **Minecraft Java 26.2**, chargé par **Iris 1.11+** (
 Inspiré de Photon, Complementary Unbound et Chocapic13, mais écrit de zéro (voir `CREDITS.md`).
 
 ## Ce que fait le pack
-- **Ciel physique** : diffusion Rayleigh/Mie/ozone, couchers de soleil naturels, lune selon ses phases, étoiles, effet Purkinje la nuit.
+- **Ciel physique** : diffusion Rayleigh/Mie/ozone, couchers de soleil naturels, lune selon ses phases, étoiles.
+- **Nuit réaliste** : ciel bleu marine, étoiles fines qui scintillent, lune nette avec halo, nuits sans lune vraiment sombres, vision de nuit de l'œil (couleurs pâles et bleutées, ombres de lune lisibles).
 - **Ombres réalistes** : pénombre à la taille réelle du soleil (nette au pied, douce au loin), ombre des feuillages, ombres et rayons de lumière colorés à travers le verre, transmission dans les feuilles.
 - **Soleil dans les pièces** : la tache de soleil d'une fenêtre éclaire toute la pièce et prend la couleur des murs et du sol, l'œil s'adapte à l'intérieur, rayons de soleil lumineux dans la poussière (plus forts quand le soleil est bas ou l'air humide), second rayon renvoyé par un sol brillant ; les reflets sous un toit montrent la pièce, pas le ciel ; la fenêtre vue de l'intérieur reste lisible (exposition locale).
 - **Volumétrique** : godrays à travers les feuilles, brume matinale, brouillard plus dense sous la pluie.
-- **Lumières réalistes** : couleur réelle de chaque source (torche, lanterne, feu des âmes...), lumières colorées qui se mélangent, scintillement des flammes, lumière tenue en main, adaptation de l'œil ; la lumière des blocs ne traverse pas les murs, mais passe par les trous des portes et trappes ajourées ; ombres douces des lampes, halos dans la pluie et la brume, couleurs qui déteignent d'une surface à l'autre.
-- **Eau** : réfraction, absorption, caustiques, reflets (SSR), vue sous l'eau, couleur selon le biome, vagues naturelles, flaques et surfaces mouillées, ronds et gouttelettes qui rebondissent sous la pluie, reflets dansants du soleil sur les murs et sous les ponts.
-- **Nuages** : cumulus volumétriques détaillés (bases grises, bords lumineux), cirrus, ombres des nuages, couche grise sous la pluie, éclairs, ciel différent chaque jour.
+- **Lumières réalistes** : couleur réelle de chaque source (torche, lanterne, feu des âmes...), lumières colorées qui se mélangent, scintillement des flammes, lumière tenue en main, adaptation de l'œil ; la lumière des blocs ne traverse pas les murs, mais passe par les trous des portes et trappes ajourées ; flaques de lumière qui retombent vite autour de chaque lampe, ombres douces des lampes, halos dans la pluie et la brume, couleurs qui déteignent d'une surface à l'autre.
+- **Eau** : houle douce aux reflets cassés, eau profonde sombre, réfraction, absorption, caustiques, reflets (SSR), vue sous l'eau profonde (bleu saturé, caustiques au fond, rayons depuis la surface, fenêtre de Snell), couleur selon le biome, vagues naturelles, flaques et surfaces mouillées, ronds et gouttelettes qui rebondissent sous la pluie, reflets dansants du soleil sur les murs et sous les ponts.
+- **Nuages** : cumulus volumétriques réalistes (types variés, bases plates, sommets en chou-fleur, bords effilochés), sombres et éclairés par la lune la nuit, cirrus, ombres des nuages, couche grise sous la pluie, éclairs fins et ramifiés qui éclairent le paysage et les nuages, ciel différent chaque jour.
 - **Matières** : relief et brillance tirés des textures du jeu (aucun pack de ressources requis), ou packs LabPBR (normal maps, relief POM).
 - **Terrain lointain** : compatible Distant Horizons et Voxy, avec éclairage, brume, eau et ombres du relief.
 - **Nether** : brume volumétrique teintée selon le biome, lueur de l'océan de lave, fumée, air chaud qui ondule.
@@ -29,7 +30,9 @@ Inspiré de Photon, Complementary Unbound et Chocapic13, mais écrit de zéro (v
 | Carte d'ombres | 1024, PCF | 2048, PCF | 2048, réaliste | 4096, réaliste |
 | Godrays / brume volumétrique | godrays écran | 8 pas | 12 pas | 20 pas |
 | Lumières colorées | non | non | 64 blocs | 96 blocs |
-| Nuages | plats | volumétriques ¼ rés. | ½ rés. | ½ rés., plus de pas |
+| Nuages | plats | réalistes ¼ rés. | réalistes ½ rés. | réalistes ½ rés., plus de pas |
+| Relief des vagues | non | non | 8 pas | 12 pas |
+| Ombres pendant les éclairs | non | oui | oui | oui, plus de détail |
 | Occlusion ambiante | non | SSAO | GTAO | GTAO+ |
 | Soleil dans les pièces | lumière de la pièce | + rebond du soleil (8) | + rebond (12), toits en voxels | path tracing |
 | Reflets SSR | ciel seul | eau | eau + surfaces brillantes | toutes surfaces |
