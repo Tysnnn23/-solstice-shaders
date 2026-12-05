@@ -119,7 +119,8 @@ def build_east(f):
     # A hollow fill also closes the floor and the roof of the box.
     f.fill(x1, GROUND, z1, x2, B + 5, z2, "stone_bricks", "hollow")
     f.fill(x1 + 1, GROUND, z1 + 1, x2 - 1, GROUND, z2 - 1, "oak_planks")
-    f.door(21, B, z2, "oak_door", "south")
+    # Spruce door: no openings, the light must stay inside.
+    f.door(21, B, z2, "spruce_door", "south")
     f.setb(18, B + 2, z2, "glass")
     f.setb(25, B, -11, "glowstone")
     f.setb(25, B + 1, -11, "glowstone")
@@ -140,6 +141,18 @@ def build_east(f):
     f.setb(24, B, 6, "torch")
     station("maison_ouverte", "Maison ouverte", "Porte ouverte, toit en dalles, escaliers : la lumière sort par là.",
             (21.5, B, 21.5), (21, B + 1, 9))
+
+    # Small house with a closed oak door (windows in the door) and an acacia
+    # trapdoor in the roof: the lamp light must come out through their holes.
+    x1, x2, z1, z2 = 0, 8, 16, 24
+    f.fill(x1, GROUND, z1, x2, B + 4, z2, "stone_bricks", "hollow")
+    f.fill(x1 + 1, GROUND, z1 + 1, x2 - 1, GROUND, z2 - 1, "oak_planks")
+    f.door(4, B, z1, "oak_door", "north")
+    f.setb(4, B + 4, 20, "acacia_trapdoor[facing=north,half=top,open=false]")
+    f.setb(4, B, 21, "lantern[hanging=false]")
+    f.setb(6, B, 22, "torch")
+    station("porte_chene", "Porte en chêne (nuit)", "Fenêtres de la porte et trappe en acacia : la lumière doit passer par les trous.",
+            (4.5, B, 9.5), (4, B + 1, 16))
 
     # Cornell box lit by a glowstone panel (path tracing, colour bleeding).
     x1, x2, z1, z2, top = 34, 42, -12, -4, B + 8

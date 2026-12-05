@@ -41,7 +41,7 @@ Les profils ne visent pas une carte graphique précise : Performance pour les ma
 2. Avant de le créer : **Packs de données** → glisse le zip dans la fenêtre → passe-le à droite (« Sélectionnés »).
 3. En jeu : `/function solstice:construire` (environ 20 s), puis `/function solstice:menu`.
 
-Le menu donne des boutons cliquables pour aller à chaque zone, changer l'heure (de l'aube à minuit, ou la figer) et la météo (pluie, orage). Zones : maison à lampes (fuite de lumière), maison ouverte, boîte de Cornell et pièce éclairée par un trou (path tracing), tunnel de 22 lumières colorées, cubes de verre, salle des vitraux (godrays colorés), murs de verre, matériaux, 6 lacs de biomes différents, mer avec ponton, laboratoire d'ombres, forêt, grotte souterraine avec puits de lumière.
+Le menu donne des boutons cliquables pour aller à chaque zone, changer l'heure (de l'aube à minuit, ou la figer) et la météo (pluie, orage). Zones : maison à lampes (fuite de lumière), maison ouverte, maison à porte en chêne (lumière par les trous), boîte de Cornell et pièce éclairée par un trou (path tracing), tunnel de 22 lumières colorées, cubes de verre, salle des vitraux (godrays colorés), murs de verre, matériaux, 6 lacs de biomes différents, mer avec ponton, laboratoire d'ombres, forêt, grotte souterraine avec puits de lumière.
 
 ## Développement
 - `python3 tools/validate.py` : compile chaque programme pour chaque profil (glslang), vérifie le menu, les traductions et les buffers. `--gl` compile aussi avec le pilote OpenGL.
