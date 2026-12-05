@@ -19,6 +19,7 @@ Nouveautés et corrections (toutes dans le menu, l'ancien rendu reste disponible
   - **Les murs arrêtent la lumière** (Lumières, Élevé et Ultra) : une propagation qui garde la direction de la lumière limite le niveau vanilla. Mur extérieur d'une maison à porte fermée : de 0,19 à 0,0008 (la valeur sans lampe) ; intérieur des pièces à ±2 %. Curseur **Lumière autour des coins**.
   - Les dalles, escaliers, barrières, tapis et portes ouvertes ne comptent plus comme des murs pleins pour les lumières colorées.
   - Ultra : la lumière tracée ne laisse plus passer une lampe située derrière une face. Lumière directionnelle des blocs corrigée.
+  - Limites : en Performance et Moyen, la fuite reste (la correction a besoin des lumières colorées). La propagation avance d'un bloc par image : après un chargement ou une nouvelle lampe, la lumière met environ 15 images à se remplir, avec des zones sombres passagères.
 - **Ombres** :
   - **Filtre « Réaliste »** (Élevé et Ultra) : pénombre calculée sur la taille réelle du soleil, nette au pied d'un objet et plus douce en s'éloignant ; plus de taches dans les coins, plus de grain au pied des poteaux, plus de fuite de lumière à l'entrée des grottes. Les brins d'herbe et les barrières projettent leur ombre.
   - **Ombre des feuillages** (Moyen, Élevé, Ultra) : ombre douce et large sous les arbres, les toits et les avancées.
