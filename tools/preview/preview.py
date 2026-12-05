@@ -31,6 +31,7 @@ import validate as V  # noqa: E402
 import scene as S  # noqa: E402
 
 SHADERS = V.SHADERS
+PASS_TIMES = None
 
 # ----------------------------------------------------------------------------- math
 def perspective(fovy, aspect, n, f):
@@ -726,11 +727,16 @@ void main() {
             glEnable(GL_BLEND); glBlendFuncSeparate(*[BLEND[x] for x in blend.split()])
         self.set_matrices(np.eye(4), ortho(0, 1, 0, 1, -1, 1))
         self.bind_program(prog)
+        if PASS_TIMES is not None:
+            glFinish(); t0 = time.perf_counter()
         glBegin(GL_QUADS)
         for (x, y) in [(0, 0), (1, 0), (1, 1), (0, 1)]:
             glMultiTexCoord2f(GL_TEXTURE0, x, y)
             glVertex3f(x, y, 0)
         glEnd()
+        if PASS_TIMES is not None:
+            # --pass-times: CPU time of the pass on the software rasterizer (indicative only).
+            glFinish(); PASS_TIMES.setdefault(name, []).append(time.perf_counter() - t0)
         glDisable(GL_BLEND)
         for i in prog.mipmaps:
             glBindTexture(GL_TEXTURE_2D, self.tex[i][self.read[i]])
@@ -1131,9 +1137,29 @@ SCENES = {
     "gallery_glint_chrome": dict(world="gallery", cam=(11.7, 67.8, 18.2), target=(6.5, 66.0, 19.5), time=11300, lookGlint=True),
     "gallery_glint_wet": dict(world="gallery", cam=(9.6, 66.8, 14.7), target=(4.5, 65.0, 16.0), time=11300, lookGlint=True,
                               rain=0.0, wet=0.05, puddles=0.6),
+    # Sunbeams in a room (world "beamroom"): west and east windows, an oak door with
+    # windows in the south wall, a hole in the roof, a glossy marble floor that mirrors
+    # the patch of sun back into the room ("beamroom_planks": the same on planks).
+    "beam_evening": dict(world="beamroom", cam=(11.0, 65.6, 8.5), target=(0.5, 65.5, 5.0), time=11600),
+    "beam_evening_side": dict(world="beamroom", cam=(6.0, 65.6, 9.4), target=(6.0, 65.2, 0.5), time=11600),
+    "beam_evening_planks": dict(world="beamroom_planks", cam=(6.0, 65.6, 9.4), target=(6.0, 65.2, 0.5), time=11600),
+    "beam_reflect": dict(world="beamroom", cam=(2.0, 65.8, 1.5), target=(10.0, 66.0, 6.0), time=11600),
+    "beam_reflect_planks": dict(world="beamroom_planks", cam=(2.0, 65.8, 1.5), target=(10.0, 66.0, 6.0), time=11600),
+    "beam_afternoon": dict(world="beamroom", cam=(6.0, 65.6, 9.4), target=(6.0, 65.2, 0.5), time=10000),
+    "beam_wet": dict(world="beamroom", cam=(6.0, 65.6, 9.4), target=(6.0, 65.2, 0.5), time=10000, rain=0.0, wet=0.8),
+    "beam_morning": dict(world="beamroom", cam=(1.5, 65.6, 8.5), target=(11.5, 65.5, 4.5), time=1000),
+    "beam_noon": dict(world="beamroom", cam=(3.0, 65.6, 2.0), target=(7.0, 64.6, 9.0), time=6000),
+    "beam_noon_door": dict(world="beamroom", cam=(9.5, 65.6, 3.5), target=(5.5, 64.8, 9.6), time=5000),
+    "beam_noon_hole": dict(world="beamroom", cam=(10.5, 65.4, 8.5), target=(7.5, 65.5, 2.0), time=6000),
+    # Lamps at night (world "lamps"): lamp posts, a torch and a sea lantern on a wall, a
+    # lantern behind a window; clear air, rain, wet air after the rain.
+    "lamps_night": dict(world="lamps", cam=(2.0, 65.6, 8.0), target=(0.0, 65.4, -20.0), time=18000),
+    "lamps_rain": dict(world="lamps", cam=(2.0, 65.6, 8.0), target=(0.0, 65.4, -20.0), time=18000, rain=1.0),
+    "lamps_rain_drops": dict(world="lamps", cam=(2.0, 65.6, 8.0), target=(0.0, 65.4, -20.0), time=18000, rain=1.0, extras="rain"),
+    "lamps_humid": dict(world="lamps", cam=(2.0, 65.6, 8.0), target=(0.0, 65.4, -20.0), time=18000, rain=0.0, wet=1.0),
 }
-WORLD_DIRS = {"room": "world0", "gallery": "world0", "gallery_lit": "world0", "leakhouse": "world0", "leakdark": "world0", "overworld": "world0", "sea": "world0", "lab": "world0", "nether": "world-1", "end": "world1"}
-WORLD_BUILDERS = {"room": S.room, "gallery": S.gallery, "gallery_lit": lambda: S.gallery(True), "leakhouse": S.leakhouse, "leakdark": lambda: S.leakhouse(False), "overworld": S.overworld, "sea": S.sea, "lab": S.lab, "nether": S.nether, "end": S.end}
+WORLD_DIRS = {"beamroom": "world0", "beamroom_planks": "world0", "lamps": "world0", "room": "world0", "gallery": "world0", "gallery_lit": "world0", "leakhouse": "world0", "leakdark": "world0", "overworld": "world0", "sea": "world0", "lab": "world0", "nether": "world-1", "end": "world1"}
+WORLD_BUILDERS = {"beamroom": S.beamroom, "beamroom_planks": lambda: S.beamroom("planks"), "lamps": S.lamps, "room": S.room, "gallery": S.gallery, "gallery_lit": lambda: S.gallery(True), "leakhouse": S.leakhouse, "leakdark": lambda: S.leakhouse(False), "overworld": S.overworld, "sea": S.sea, "lab": S.lab, "nether": S.nether, "end": S.end}
 
 
 def main():
@@ -1148,7 +1174,11 @@ def main():
     ap.add_argument("--profile", default=None)
     ap.add_argument("--pbr", action="store_true", help="synthetic LabPBR normal/height maps on every block")
     ap.add_argument("--set", action="append", default=[], help="OPTION=value or OPTION / !OPTION")
+    ap.add_argument("--pass-times", action="store_true",
+                    help="print the median time of each full-screen pass (software GL: indicative only)")
     args = ap.parse_args()
+    global PASS_TIMES
+    PASS_TIMES = {} if args.pass_times else None
 
     glfw.init()
     glfw.window_hint(glfw.VISIBLE, False)
@@ -1205,6 +1235,10 @@ def main():
         bad = int(np.count_nonzero(~np.isfinite(c0[..., :3])))
         expo = float(r.read_buffer(3)[-1, 0, 3])
         print(f"{name}: {out} ({time.time() - t0:.1f}s, mean={img.mean():.1f}, exposure={expo:.2f}, nan/inf in colortex0={bad})")
+        if PASS_TIMES:
+            print("  pass times (ms, median): " + ", ".join(
+                f"{k}={sorted(v)[len(v) // 2] * 1e3:.1f}" for k, v in PASS_TIMES.items()))
+            PASS_TIMES.clear()
 
 
 if __name__ == "__main__":

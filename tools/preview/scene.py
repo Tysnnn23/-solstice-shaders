@@ -459,6 +459,70 @@ def room():
     return w
 
 
+def beamroom(floor="lab_marble"):
+    """Sunbeam bench: a closed white room (interior x 1..11, z 1..9, y 64..67, plank roof
+    at y = 68) on flat ground. West wall: a 3x2 glass window (evening sun); east wall: a
+    2x2 window (morning sun); south wall: a closed oak door (windows in its upper half);
+    one roof block missing (noon beam). Floor: `floor` (glossy LabPBR marble by default,
+    to mirror the patch of sun back into the room)."""
+    w = World(sx=80, sy=40, sz=64, y0=48)
+    w.origin = np.array([-34, 48, -26])
+    for x in range(w.origin[0], w.origin[0] + w.sx):
+        for z in range(w.origin[2], w.origin[2] + w.sz):
+            for y in range(48, 62):
+                w.set(x, y, z, "stone")
+            w.set(x, 62, z, "dirt")
+            w.set(x, 63, z, "grass_block")
+    for x in range(0, 13):
+        for z in range(0, 11):
+            inside = 0 < x < 12 and 0 < z < 10
+            w.set(x, 63, z, floor if inside else "white_concrete")
+            for y in range(64, 69):
+                if y == 68:
+                    w.set(x, y, z, "planks")
+                elif not inside:
+                    w.set(x, y, z, "white_concrete")
+                else:
+                    w.set(x, y, z, "air")
+    for z in (4, 5, 6):
+        for y in (65, 66):
+            w.set(0, y, z, "glass_cutout")
+    for z in (4, 5):
+        for y in (65, 66):
+            w.set(12, y, z, "glass_cutout")
+    w.set(6, 64, 10, "oak_door_lower"); w.set(6, 65, 10, "oak_door_upper")
+    w.set(8, 68, 3, "air")
+    return w
+
+
+def lamps():
+    """Night lamp bench: flat grass, lamp posts (two fence blocks and a lantern), a torch
+    and a sea lantern on a stone wall, a lit window, spread along the view."""
+    w = World(sx=96, sy=32, sz=96, y0=50)
+    for x in range(w.origin[0], w.origin[0] + w.sx):
+        for z in range(w.origin[2], w.origin[2] + w.sz):
+            for y in range(50, 63):
+                w.set(x, y, z, "stone")
+            w.set(x, 63, z, "grass_block")
+    for x, z in ((0, 0), (6, -10), (-5, -22), (4, -36)):
+        w.set(x, 64, z, "oak_fence"); w.set(x, 65, z, "oak_fence"); w.set(x, 66, z, "lantern")
+    # A wall with a torch and a sea lantern, and a small house with a lantern behind a window.
+    for x in range(-14, -8):
+        for y in range(64, 68):
+            w.set(x, y, -8, "stone")
+    w.set(-12, 66, -7, "torch")
+    w.set(-9, 66, -7, "sea_lantern")
+    for x in range(10, 16):
+        for z in range(-20, -14):
+            for y in range(64, 69):
+                edge = x in (10, 15) or z in (-20, -15) or y == 68
+                w.set(x, y, z, "planks" if edge else "air")
+    for y in (65, 66):
+        w.set(10, y, -17, "glass_cutout"); w.set(10, y, -18, "glass_cutout")
+    w.set(12, 67, -17, "lantern")
+    return w
+
+
 def gallery(lights=False):
     """Specular test house on flat ground: a closed room (interior x 0..8, z 0..8) with a
     polished andesite floor, stone walls and a plank roof, a wide window in the west wall

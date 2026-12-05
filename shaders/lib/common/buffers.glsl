@@ -23,7 +23,8 @@
                                                bottom-left SKY_LUT_W x SKY_LUT_H texels, then one row of
                                                per-frame constants (sun/moon/ambient colors), see sky.glsl.
  colortex5  RGBA16F         half   no          Half-resolution scratch: ambient occlusion (deferred),
-                                               then volumetric fog rgb = in-scatter, a = transmittance (composite).
+                                               then volumetric fog rgb = in-scatter (+ the patch of sunlight mirrored by
+                                               a glossy floor, REFLECTED_SUNBEAMS), a = transmittance (composite).
                                                DOF: colour * w, w (composite3, mip-mapped by composite4), then the
                                                blurred own layer (composite4).
  colortex6  RGBA16F         full   no          Forward-lit translucents (glass, particles, weather), premultiplied

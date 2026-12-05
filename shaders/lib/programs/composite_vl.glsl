@@ -29,12 +29,36 @@ uniform sampler2D colortex4;
 // outside, near the eye only, so the landscape seen through a window keeps its own air.
 #define USE_INDOOR_DUST
 #include "/lib/lighting/indoor.glsl"
+  #ifdef INDOOR_BEAMS
+  // Brighter beams, forward-scattering dust, steps gathered in the room.
+  #define USE_INDOOR_BEAMS
+  #endif
+  #if defined REFLECTED_SUNBEAMS && defined SHADOWS
+  // Second beam and patch of light mirrored by a glossy floor (lib/lighting/mirror_sun.glsl).
+  #define USE_MIRROR_BEAMS
+  #endif
+#endif
+
+#ifdef USE_MIRROR_BEAMS
+uniform sampler2D depthtex0;
+uniform sampler2D colortex1;
+uniform sampler2D colortex2;
+#include "/lib/common/encoding.glsl"
+#include "/lib/common/materials.glsl"
+#include "/lib/common/gbuffer.glsl"
+#include "/lib/lighting/brdf.glsl"
+#include "/lib/lighting/material.glsl"
+#include "/lib/lighting/mirror_sun.glsl"
 #endif
 
 #if defined USE_FLOOD && defined FOG_BLOCKLIGHT
 #define FOG_FLOOD
 // In-scattered radiance of a level-15 source one block away (the halo of a torch).
 const float FOG_FLOOD_GAIN = 0.3;
+  #if defined VL_LAMP_HALOS && defined WORLD_OVERWORLD
+  // Halos of the lamps in rain, fog and humid air (haloSigma).
+  #define USE_VL_HALOS
+  #endif
 #endif
 
 #ifdef VSH
@@ -45,6 +69,16 @@ flat out float mist;
 #ifdef USE_INDOOR_DUST
 flat out float dustSigma;
 flat out vec3 dustAmbient;
+#endif
+#ifdef USE_INDOOR_BEAMS
+flat out float dustAmbientShare;
+#endif
+#ifdef USE_MIRROR_BEAMS
+flat out float mirrorFloor;
+flat out float mirrorWeight;
+#endif
+#ifdef USE_VL_HALOS
+flat out float haloSigma;
 #endif
 
 void main() {
@@ -66,13 +100,35 @@ void main() {
     // the sky light that really reaches the room, which is little.
     dustSigma = 0.006 * INDOOR_DUST * indoorDaylight();
     dustAmbient = ambientRadiance * pow(eyeSky, 2.6) * indoorSkyFalloff(eyeSky);
+  #ifdef USE_INDOOR_BEAMS
+    // More dust at low sun and in humid air. The diffuse light of the room it scatters
+    // stays at the 1.11 level: only the beams brighten, the room keeps its contrast.
+    float dustGain = indoorDustAmount(sunDir, mist);
+    dustSigma = 0.006 * INDOOR_DUST * indoorDustDaylight() * dustGain;
+    dustAmbientShare = 1.0 / dustGain;
+  #endif
+#endif
+#ifdef USE_MIRROR_BEAMS
+    mirrorFloor = mirrorFloorHeight();
+  #ifdef USE_INDOOR_BEAMS
+    mirrorWeight = indoorDustDaylight();
+  #else
+    mirrorWeight = indoorDaylight();
+  #endif
+#endif
+#ifdef USE_VL_HALOS
+    // Extra scattering of the block light by water droplets: rain, mist and the humid air
+    // after the rain; a trace (0.06 % per block) in clear air.
+    haloSigma = LAMP_HALO_STRENGTH * (0.0006 + 0.012 * rainStrength + 0.006 * wetness + 0.004 * mist);
 #endif
     ambientRadiance *= eyeSky * eyeSky;
 }
 #endif
 
 #ifdef FSH
+#ifndef USE_MIRROR_BEAMS
 uniform sampler2D depthtex0;
+#endif
 
 flat in vec3 lightDir;
 flat in vec3 lightColor;
@@ -81,6 +137,16 @@ flat in float mist;
 #ifdef USE_INDOOR_DUST
 flat in float dustSigma;
 flat in vec3 dustAmbient;
+#endif
+#ifdef USE_INDOOR_BEAMS
+flat in float dustAmbientShare;
+#endif
+#ifdef USE_MIRROR_BEAMS
+flat in float mirrorFloor;
+flat in float mirrorWeight;
+#endif
+#ifdef USE_VL_HALOS
+flat in float haloSigma;
 #endif
 
 /* RENDERTARGETS: 5 */
@@ -217,15 +283,64 @@ void main() {
     vec3 shadowStart = projectOrtho(shadowProjection, transformPoint(shadowModelView, vec3(0.0)));
     vec3 shadowEnd   = projectOrtho(shadowProjection, transformPoint(shadowModelView, dir * maxDist));
 
+  #if defined USE_INDOOR_BEAMS || defined USE_MIRROR_BEAMS || defined USE_VL_HALOS
+    #define VL_SOURCES
+  #endif
+  #ifdef USE_INDOOR_BEAMS
+    // In a room the dust fills the first blocks: half the steps go there, spread almost
+    // evenly (the beams cross the room, they do not start at the eye), the rest beyond.
+    float roomEnd = dustSigma > 1e-6 ? min(maxDist, 16.0) : 0.0;
+    const float DUST_EXT = INDOOR_DUST_EXTINCTION;
+    float dustAmbientGain = dustAmbientShare;
+  #elif defined VL_SOURCES
+    const float DUST_EXT = 1.0;
+    const float dustAmbientGain = 1.0;
+  #endif
+  #ifdef USE_MIRROR_BEAMS
+    // The mirrored sun: below the horizon by the sun's elevation, seen from above the floor.
+    vec3 mirrorDir = vec3(lightDir.x, -lightDir.y, lightDir.z);
+    bool mirrorOn = mirrorWeight > 1e-4 && lightDir.y > 0.05 && sunAngle < 0.5;
+    vec3 mirrorScatter = lightColor * vlPhase(dot(dir, mirrorDir)) * GODRAY_STRENGTH;
+    // Floor point q(t) mirroring the sun to the point dir * t (lifted 0.1 block for the
+    // shadow test): affine in t, as are its shadow clip coordinates.
+    float sunSin = max(lightDir.y, 0.05);
+    vec3 mirrorSlope = dir + mirrorDir * (dir.y / sunSin);
+    vec3 mirrorBase = -mirrorDir * (mirrorFloor / sunSin);
+    vec3 mirrorShadowStart = projectOrtho(shadowProjection, transformPoint(shadowModelView, mirrorBase + vec3(0.0, 0.1, 0.0)));
+    vec3 mirrorShadowEnd = projectOrtho(shadowProjection, transformPoint(shadowModelView, mirrorBase + mirrorSlope * maxDist + vec3(0.0, 0.1, 0.0)));
+    // The floor under one view ray is one material: read once, at the first sunlit point.
+    vec3 mirrorR = vec3(0.0);
+    bool mirrorKnown = false;
+  #endif
+
     float tPrev = 0.0;
     float cloudVis = 1.0;
     for (int i = 0; i < VL_STEPS; ++i) {
+  #ifdef USE_INDOOR_BEAMS
+        float x = (float(i) + jitter) / float(VL_STEPS);
+        float xn = (float(i) + 1.0) / float(VL_STEPS);
+        float t, tNext;
+        if (roomEnd <= 0.0) {
+            // Quadratic step distribution: dense near the camera where rays are sharpest.
+            t = maxDist * x * x;
+            tNext = maxDist * xn * xn;
+        } else if (roomEnd >= maxDist) {
+            t = maxDist * pow(x, 1.3);
+            tNext = maxDist * pow(xn, 1.3);
+        } else {
+            t = x < 0.5 ? roomEnd * pow(2.0 * x, 1.3) : roomEnd + (maxDist - roomEnd) * sqr(2.0 * x - 1.0);
+            tNext = xn <= 0.5 ? roomEnd * pow(2.0 * xn, 1.3) : roomEnd + (maxDist - roomEnd) * sqr(2.0 * xn - 1.0);
+        }
+        float dt = tNext - tPrev;
+        tPrev = tNext;
+  #else
         // Quadratic step distribution: dense near the camera where rays are sharpest.
         float x = (float(i) + jitter) / float(VL_STEPS);
         float t = maxDist * x * x;
         float xn = (float(i) + 1.0) / float(VL_STEPS);
         float dt = maxDist * xn * xn - tPrev;
         tPrev = maxDist * xn * xn;
+  #endif
 
         vec3 p = dir * t;
   #ifdef WORLD_END
@@ -233,16 +348,26 @@ void main() {
   #else
         float sigma = mediumDensity(medium, p.y + cameraPosition.y);
   #endif
+  #ifdef VL_SOURCES
+        float dust = 0.0;
+    #ifdef USE_INDOOR_DUST
+        // Within the room: fades out between 6 and 16 blocks from the eye.
+        dust = dustSigma * (1.0 - smoothstep(6.0, 16.0, t));
+    #endif
+        float sigmaT = sigma + dust * DUST_EXT;
+        if (sigmaT < 1e-7) continue;
+  #else
         vec3 ambientHere = ambientRadiance;
-  #ifdef USE_INDOOR_DUST
+    #ifdef USE_INDOOR_DUST
         // Within the room: fades out between 6 and 16 blocks from the eye.
         float dust = dustSigma * (1.0 - smoothstep(6.0, 16.0, t));
         if (dust > 0.0) {
             ambientHere = (ambientRadiance * sigma + dustAmbient * dust) / (sigma + dust);
             sigma += dust;
         }
-  #endif
+    #endif
         if (sigma < 1e-7) continue;
+  #endif
 
         vec3 sc = mix(shadowStart, shadowEnd, t / maxDist);
         vec3 coord = distortShadowClip(sc) * 0.5 + 0.5;
@@ -256,15 +381,65 @@ void main() {
         visible *= cloudVis;
   #endif
 
+  #ifdef VL_SOURCES
+        // Scattering of each medium (haze, dust, droplets around the lamps) over the
+        // extinction, which the dust takes only in part (INDOOR_DUST_EXTINCTION).
+        vec3 sun = sunScatter * visible;
+        vec3 block = fogBlockLight(p);
+        vec3 source = sigma * (sun + ambientRadiance + block);
+    #ifdef USE_INDOOR_DUST
+        if (dust > 0.0) {
+            source += dust * (sun + dustAmbient * dustAmbientGain);
+      #ifdef USE_MIRROR_BEAMS
+            // The second beam, mirrored by the floor.
+            if (mirrorOn && p.y - mirrorFloor > 0.05) {
+                vec3 lit = mirrorSunlit(mix(mirrorShadowStart, mirrorShadowEnd, t / maxDist));
+                if (maxOf(lit) > 0.0) {
+                    if (!mirrorKnown) {
+                        mirrorR = mirrorReflectanceAt(mirrorBase + mirrorSlope * t, lightDir.y);
+                        mirrorKnown = true;
+                    }
+                    source += dust * mirrorScatter * mirrorR * lit * cloudVis;
+                }
+            }
+      #endif
+        }
+    #endif
+    #ifdef USE_VL_HALOS
+        source += haloSigma * block;
+    #endif
+        float stepT = exp(-sigmaT * dt);
+        inscatter += transmittance * source * albedo * ((1.0 - stepT) / sigmaT);
+        transmittance *= stepT;
+  #else
         float stepT = exp(-sigma * dt);
         vec3 radiance = (sunScatter * visible + ambientHere + fogBlockLight(p)) * albedo;
-  #ifdef WORLD_END
+    #ifdef WORLD_END
         radiance += flashScatter * albedo;
-  #endif
+    #endif
         // Energy-conserving integration of a homogeneous segment.
         inscatter += transmittance * radiance * (1.0 - stepT);
         transmittance *= stepT;
+  #endif
     }
+  #ifdef USE_MIRROR_BEAMS
+    // Patch of mirrored sunlight on the walls and the ceiling (diffuse, from the floor's
+    // mirror image of the sun), added in front of the surface like the in-scatter.
+    if (mirrorOn && depth < 1.0 && !isHand(depth) && sceneDist < 24.0) {
+        GBuffer g = decodeGBuffer(texelFetch(colortex1, px, 0), texelFetch(colortex2, px, 0));
+        float h = playerPos.y - mirrorFloor;
+        float cosN = dot(g.flatNormal, mirrorDir);
+        if (h > 0.15 && cosN > 0.0 && !isTranslucentMat(g.id) && g.id != MAT_HAND && !isEmitter(g.id)) {
+            vec3 q = playerPos + mirrorDir * (h / sunSin);
+            vec3 lit = mirrorSunlit(projectOrtho(shadowProjection, transformPoint(shadowModelView, q + vec3(0.0, 0.1, 0.0))));
+            if (maxOf(lit) > 0.0) {
+                vec3 R = mirrorReflectanceAt(q, lightDir.y);
+                inscatter += transmittance * g.albedo * (lightColor / PI) * R * lit
+                           * (cosN * cloudShadow(q + cameraPosition, lightDir) * mirrorWeight);
+            }
+        }
+    }
+  #endif
 #endif
     outVolumetric = vec4(inscatter, transmittance);
 }

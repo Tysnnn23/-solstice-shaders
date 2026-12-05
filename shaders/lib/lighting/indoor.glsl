@@ -131,15 +131,49 @@ float eyeEnclosure() {
     return smoothstep(4.5, 7.5, level) * (1.0 - smoothstep(11.5, 13.5, level));
 }
 
-// 1 when the eye is in a room by day.
-float indoorDaylight() {
+// 1 by day.
+float daylightFactor() {
     float day = smoothstep(0.03, 0.15, luminance(skyConstant(SKYC_LIGHT)) + luminance(skyConstant(SKYC_SH0)));
     // Moonlight never counts as daylight.
-    return eyeEnclosure() * day * (sunAngle < 0.5 ? 1.0 : 0.0);
+    return day * (sunAngle < 0.5 ? 1.0 : 0.0);
+}
+
+// 1 when the eye is in a room by day.
+float indoorDaylight() {
+    return eyeEnclosure() * daylightFactor();
 }
 #else
 float eyeEnclosure() { return 0.0; }
+float daylightFactor() { return 0.0; }
 float indoorDaylight() { return 0.0; }
+#endif
+
+#if defined USE_INDOOR_DUST && defined INDOOR_BEAMS && defined WORLD_OVERWORLD
+// Dust in the air of a room (INDOOR_BEAMS), relative to the 1.11 density (0.006 per block):
+// a little at any hour (beams faint but present at noon), more when the sun is low (it
+// comes in deep and the beams are long and golden), more in humid air: soaked ground
+// after the rain (wetness), rain, morning mist (mist, from mistFactor), wet biomes.
+// Requires volumetrics.glsl (humiditySmooth).
+float indoorDustAmount(vec3 sunDirWorld, float mist) {
+    float low = 1.0 - smoothstep(0.12, 0.6, sunDirWorld.y);
+    float humid = saturate(0.8 * wetness + 0.5 * rainStrength + mist + 0.25 * saturate(humiditySmooth));
+    return 3.0 * (1.0 + 1.5 * low) * (1.0 + 1.2 * humid);
+}
+
+// 1 when the eye is in a room by day, for the dust: as indoorDaylight, but up to sky light
+// 13 at the eye (next to a window or an open door, vanilla sky light goes through glass
+// and doors), faded out by 14.5 (the open air).
+float indoorDustDaylight() {
+    float level = float(eyeBrightnessSmooth.y) / 16.0;
+    float enclosure = smoothstep(4.5, 7.5, level) * (1.0 - smoothstep(12.5, 14.5, level));
+    return enclosure * daylightFactor();
+}
+
+// Dust grains are large next to the wavelength: most of what they scatter goes a few
+// degrees off its way and still reaches the eye from the same direction. Only the rest
+// dims the room seen through the dust (the forward peak is left out of the extinction,
+// as delta-Eddington scaling does), so the beams brighten without a grey veil.
+const float INDOOR_DUST_EXTINCTION = 0.35;
 #endif
 
 #endif

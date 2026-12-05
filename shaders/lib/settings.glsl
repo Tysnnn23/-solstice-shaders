@@ -94,6 +94,23 @@ const float shadowDistance = 160.0; // [64.0 96.0 128.0 160.0 192.0 224.0 256.0]
 // Dust in the air of a room by day: the sunbeams of the windows show. Needs VOLUMETRIC_LIGHT.
 #define INDOOR_SHAFTS
 #define INDOOR_DUST 1.0 // [0.5 1.0 1.5 2.0 3.0]
+// Brighter sunbeams in rooms (needs INDOOR_SHAFTS): the dust scatters mostly forward (the
+// room behind it is barely dimmed, no grey veil), a little always, more when the sun is
+// low (long golden beams) and in humid air (after the rain, morning mist). The steps of
+// the volumetric light gather in the room. Off: the 1.11 indoor dust.
+#define INDOOR_BEAMS
+// Sunlight mirrored by a glossy floor (polished stone, LabPBR, metal, water) sends a
+// second, weaker beam into the room and a patch of light on the walls and the ceiling
+// (needs INDOOR_SHAFTS). Off-screen mirrors are found in the voxel volume of COLORED_LIGHTS.
+#define REFLECTED_SUNBEAMS
+// Glow around torches, lanterns and lamps in rain, fog and under water: the volumetric
+// light scatters the block light of the colored lights (needs VOLUMETRIC_LIGHT, COLORED_LIGHTS
+// and FOG_BLOCKLIGHT). Almost nothing in clear air.
+#define VL_LAMP_HALOS
+// Cheap halo for any profile: the wide bloom grows with the rain, the fog or the water in
+// front of the lights, at night and in the dark (needs BLOOM).
+#define FOG_BLOOM_HALOS
+#define LAMP_HALO_STRENGTH 1.0 // [0.5 0.75 1.0 1.5 2.0 3.0]
 
 // ---------------------------------------------------------------- Water & reflections
 #define WATER_WAVES
@@ -462,6 +479,14 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #ifdef INDOOR_BOUNCE
 #endif
 #ifdef INDOOR_SHAFTS
+#endif
+#ifdef INDOOR_BEAMS
+#endif
+#ifdef REFLECTED_SUNBEAMS
+#endif
+#ifdef VL_LAMP_HALOS
+#endif
+#ifdef FOG_BLOOM_HALOS
 #endif
 #ifdef INDOOR_ADAPTATION
 #endif
