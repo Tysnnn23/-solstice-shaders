@@ -75,7 +75,8 @@ vec3 starField(vec3 dir, vec3 sunDir) {
     float star = exp(-d * d * 22.0) * presence * (0.15 + magnitude * 2.0);
     // Subtle twinkle.
     star *= 0.8 + 0.2 * sin(frameTimeCounter * (2.0 + h.x * 3.0) + h.y * TAU);
-    vec3 color = blackbody(mix(3200.0, 11000.0, h.z * h.z));
+    // Naked-eye stars look mostly white to blue-white; only a few read as orange.
+    vec3 color = blackbody(mix(4500.0, 11000.0, h.z));
     return color * star * 0.008 * sunIlluminance;
 #else
     return vec3(0.0);

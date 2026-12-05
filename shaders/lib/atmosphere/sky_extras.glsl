@@ -58,9 +58,9 @@ vec3 planets(vec3 c) {
         vec3 pos = normalize(vec3(tilt, cos(angle), sin(angle)));
         float d = 1.0 - dot(c, pos);
         if (d > 2e-3) continue;
-        vec3 hue = i == 0 ? vec3(1.0, 0.97, 0.88) : (i == 1 ? vec3(1.0, 0.92, 0.78) : vec3(1.0, 0.55, 0.33));
+        vec3 hue = i == 0 ? vec3(1.0, 0.98, 0.94) : (i == 1 ? vec3(1.0, 0.97, 0.92) : vec3(1.0, 0.75, 0.6));
         float power = i == 0 ? 0.07 : (i == 1 ? 0.04 : 0.02);
-        sum += hue * power * (exp(-d * 6.0e5) + 0.04 * exp(-d * 1.5e4));
+        sum += hue * power * (exp(-d * 6.0e5) + 0.01 * exp(-d * 1.5e4));
     }
     return sum * sunIlluminance;
 }
