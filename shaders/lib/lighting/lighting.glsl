@@ -22,7 +22,7 @@ float skylightFalloff(float sky) {
 //    light around; far from it nothing is left (no uniform wash between lamps).
 #define BL_SOURCE_RADIUS 0.75
 // Distance (blocks) where the direct light of a lamp has faded out.
-float blockLightReach() { return 8.0 / sqrt(BLOCKLIGHT_FALLOFF); }
+float blockLightReach() { return 7.0 / sqrt(BLOCKLIGHT_FALLOFF); }
 
 float blockLightDirect(float dist) {
     const float r2 = BL_SOURCE_RADIUS * BL_SOURCE_RADIUS;
@@ -34,7 +34,8 @@ float blockLightDirect(float dist) {
 // level = vanilla light level (0-15).
 float blockLightBounce(float level) {
     float l = saturate(level / 15.0);
-    return BLOCKLIGHT_BOUNCE * 0.05 * l * l * l;
+    l *= l;
+    return BLOCKLIGHT_BOUNCE * 0.05 * l * l;
 }
 
 // Omnidirectional block light from the lightmap (0-1), for the passes that know nothing

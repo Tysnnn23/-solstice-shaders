@@ -20,7 +20,12 @@
 // Realistic style: soft light bounced around the lamps (0 = direct light only).
 #define BLOCKLIGHT_BOUNCE 1.0 // [0.0 0.5 1.0 1.5 2.0]
 // Realistic style: color saturation of the block light (1 = pure color temperature).
-#define BLOCKLIGHT_SATURATION 0.8 // [0.5 0.6 0.7 0.8 0.9 1.0]
+#define BLOCKLIGHT_SATURATION 1.0 // [0.5 0.6 0.7 0.8 0.9 1.0 1.1 1.2]
+// Realistic style, colored lights (High, Ultra): probes in the light volume find how far
+// the lamp really is (0 = off: diamond-shaped pools of vanilla light, smooth everywhere;
+// 1 = rounder pools, a few dark patches in rough caves; 2 = also the exact direction of
+// the lamp, more patches where several lights meet). Off by default.
+#define BLOCKLIGHT_PROBES 0 // [0 1 2]
 #define MIN_LIGHT 1.0 // [0.0 0.5 1.0 2.0 4.0]
 #define VANILLA_AO 0.85 // [0.0 0.25 0.5 0.75 0.85 1.0]
 #define COLORED_LIGHTS

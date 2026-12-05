@@ -27,6 +27,11 @@ option.BLOCKLIGHT_BOUNCE=Bounced lamp light
 option.BLOCKLIGHT_BOUNCE.comment=Realistic style: soft light sent back around a lamp by the walls and the ground. 0 = direct light only, darker between lamps.
 option.BLOCKLIGHT_SATURATION=Lamp color saturation
 option.BLOCKLIGHT_SATURATION.comment=Realistic style: how colored lamp light is. 1 = the pure color temperature (deep orange torches), lower = closer to white, as the eye sees it.
+option.BLOCKLIGHT_PROBES=Lamp distance probes
+option.BLOCKLIGHT_PROBES.comment=Realistic style, colored lights: probes in the light volume find how far each lamp really is. Off: diamond-shaped pools like vanilla light, smooth everywhere. Distance: rounder pools, can leave a few dark patches in rough caves. Distance and direction: sharper shading of the faces turned away, more patches where several lamps meet.
+value.BLOCKLIGHT_PROBES.0=Off
+value.BLOCKLIGHT_PROBES.1=Distance
+value.BLOCKLIGHT_PROBES.2=Distance and direction
 option.MIN_LIGHT=Minimum cave light
 option.MIN_LIGHT.comment=Faint ambient light so that caves are never completely black.
 option.VANILLA_AO=Block ambient occlusion

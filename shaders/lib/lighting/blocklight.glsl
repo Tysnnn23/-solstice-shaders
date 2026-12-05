@@ -40,7 +40,7 @@ struct BlockLight {
 // straight-line distance (round pools instead of the diamonds of vanilla light) and the
 // true direction of the lamp (Lambert). Axes where the probe is lost (a wall, beyond the
 // probe) share what is left of the Manhattan distance.
-#ifdef USE_FLOOD
+#if defined USE_FLOOD && BLOCKLIGHT_PROBES > 0
 #define BL_PROBE 5.0
 // lvl = flood level (0-15) at vp, grad = its gradient (towards the light).
 // Returns the offset to the light in blocks (towards it), vec3(0) right at the light.
@@ -82,16 +82,18 @@ float blockLightLambert(float NoL) {
     return saturate((NoL + wrap) / (1.0 + wrap));
 }
 
-// Same from the gradient alone (lg = its direction), where the probes cannot be trusted:
-// off the axes of the lamp it is an octant diagonal that only tells roughly where the
-// lamp is, so a soft curve between the face turned to it (1) and the face turned away
-// (0.6 with DIRECTIONAL_BLOCKLIGHT 0.5); right above or below the lamp it is vertical
-// and exact.
+// Same from the gradient of the flood (lg = its direction). Off the axes of the lamp it
+// is an octant diagonal that only tells roughly where the lamp is, and it can flip from
+// one block to the next where two lights meet or around obstacles: it only modulates
+// the light, between the face turned to the lamp (1) and the face turned away (0.7 with
+// DIRECTIONAL_BLOCKLIGHT 0.5), never a dark patch. Right above or below the lamp it is
+// vertical and exact (a post under a lantern): there the full cosine, softly wrapped.
 float blockLightLambertRough(vec3 normal, vec3 lg) {
     float NoL = dot(normal, lg);
-    float away = saturate(1.0 - 0.8 * float(DIRECTIONAL_BLOCKLIGHT));
-    float rough = mix(away, 1.0, saturate(NoL * 0.75 + 0.25));
-    return mix(rough, blockLightLambert(NoL), saturate((abs(lg.y) - 0.8) / 0.15));
+    float away = saturate(1.0 - 0.6 * float(DIRECTIONAL_BLOCKLIGHT));
+    float rough = mix(away, 1.0, saturate(NoL * 0.5 + 0.5));
+    float vertical = saturate((abs(lg.y) - 0.85) / 0.12);
+    return mix(rough, max(blockLightLambert(NoL), 0.35), vertical);
 }
 #endif
 
@@ -144,15 +146,18 @@ BlockLight blockLightAt(vec3 playerPos, vec3 flatNormal, vec3 normal) {
                 // come around obstacles, several lights about as strong) the gradient no
                 // longer points to a light: omnidirectional, Manhattan distance.
                 float w = saturate(g * top / lum * 7.5) * edge * smoothstep(0.3, 0.55, top);
-                float lvl = top * 15.0;
-                float trust;
-                vec3 offset = floodLightOffset(vp, lvl, grad, trust);
-                float len = length(offset);
                 float facing = blockLightLambertRough(normal, l);
+#if BLOCKLIGHT_PROBES > 0
+                float trust;
+                vec3 offset = floodLightOffset(vp, top * 15.0, grad, trust);
+                float len = length(offset);
                 if (len > 0.5) {
                     b.dist = mix(1.0, len / max(dot(abs(offset), vec3(1.0)), 1e-3), w * trust);
+  #if BLOCKLIGHT_PROBES == 2
                     facing = mix(facing, blockLightLambert(dot(normal, offset / len)), trust);
+  #endif
                 }
+#endif
                 // DIRECTIONAL_BLOCKLIGHT 0.5 (default) and up: full direction; 0 = omni.
                 b.dir = mix(1.0, facing, w * saturate(float(DIRECTIONAL_BLOCKLIGHT) * 2.0));
 #else
@@ -177,8 +182,9 @@ BlockLight blockLightAt(vec3 playerPos, vec3 flatNormal, vec3 normal) {
 // color shows in full where the light fades out. direct = blockLightDirect() (1 at one
 // block from the lamp).
 vec3 blockLightTint(vec3 color, float direct) {
-    float hot = smoothstep(0.08, 1.5, direct);
-    return saturateColor(color, BLOCKLIGHT_SATURATION * (1.0 - 0.3 * hot));
+    // Whiter only within about a block and a half of the lamp (direct > 0.4).
+    float hot = smoothstep(0.4, 1.0, direct);
+    return saturateColor(color, BLOCKLIGHT_SATURATION * (1.0 - 0.35 * hot));
 }
 #endif
 

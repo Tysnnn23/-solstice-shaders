@@ -27,6 +27,11 @@ option.BLOCKLIGHT_BOUNCE=Lumière renvoyée des lampes
 option.BLOCKLIGHT_BOUNCE.comment=Style réaliste : lumière douce renvoyée autour d'une lampe par les murs et le sol. 0 = lumière directe seule, plus sombre entre les lampes.
 option.BLOCKLIGHT_SATURATION=Saturation des lampes
 option.BLOCKLIGHT_SATURATION.comment=Style réaliste : à quel point la lumière des lampes est colorée. 1 = la température de couleur pure (torches orange profond), plus bas = plus proche du blanc, comme l'œil la voit.
+option.BLOCKLIGHT_PROBES=Sondes de distance des lampes
+option.BLOCKLIGHT_PROBES.comment=Style réaliste, lumières colorées : des sondes dans le volume de lumière mesurent la vraie distance de chaque lampe. Désactivé : flaques en losange comme la lumière vanilla, lisses partout. Distance : flaques plus rondes, peut laisser quelques taches sombres dans les grottes accidentées. Distance et direction : faces tournées à l'opposé plus nettes, plus de taches là où plusieurs lampes se rejoignent.
+value.BLOCKLIGHT_PROBES.0=Désactivé
+value.BLOCKLIGHT_PROBES.1=Distance
+value.BLOCKLIGHT_PROBES.2=Distance et direction
 option.MIN_LIGHT=Lumière minimale en grotte
 option.MIN_LIGHT.comment=Légère lumière ambiante pour que les grottes ne soient jamais totalement noires.
 option.VANILLA_AO=Occlusion des blocs
