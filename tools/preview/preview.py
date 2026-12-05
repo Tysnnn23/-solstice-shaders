@@ -1011,6 +1011,15 @@ SCENES = {
     "waterfall":   dict(world="overworld", cam=(5, 67, 34), target=(10, 66, 27), time=4000),
     "night_sky":   dict(world="overworld", cam=(-8, 74, 40), target=(20, 120, 0), time=18000, cold=1.0),
     "night_wide":  dict(world="overworld", cam=(-8, 74, 40), target=(30, 92, -20), time=20000, cold=1.0),
+    # Night look (NIGHT_STYLE): the moon rising over the lake (moon and its reflection in
+    # view), a low moon from the side (moonlit faces against shadowed ones), the same
+    # landscape against the moon (backlit), and the night scene under a new moon and a
+    # quarter moon (moonPhase: 0 full, 2 last quarter, 4 new).
+    "night_moonrise": dict(world="overworld", cam=(-30, 74, 30), target=(30, 70, 44), time=14500),
+    "night_side":  dict(world="overworld", cam=(5, 74, -40), target=(0, 66, 10), time=21000),
+    "night_backlit": dict(world="overworld", cam=(40, 74, 20), target=(0, 72, 15), time=21000),
+    "night_new":   dict(world="overworld", cam=(-8, 72, 40), target=(10, 64, 10), time=18000, moonPhase=4),
+    "night_quarter": dict(world="overworld", cam=(-8, 72, 40), target=(10, 64, 10), time=18000, moonPhase=2),
     "sunset_sky":  dict(world="overworld", cam=(-8, 74, 40), target=(-60, 84, 20), time=12600),
     "sunrise":     dict(world="overworld", cam=(-8, 74, 40), target=(60, 80, 30), time=23300),
     "rainbow":     dict(world="overworld", cam=(-8, 74, 40), target=(-60, 86, 20), time=2200, wet=1.0),

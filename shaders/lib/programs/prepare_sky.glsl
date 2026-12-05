@@ -35,14 +35,30 @@ float weatherDim() { return 1.0 - 0.55 * rainStrength - 0.25 * thunderStrength; 
 
 float moonPhaseBrightness() {
     // 0 = full moon, 4 = new moon.
+#if NIGHT_STYLE == 1
+    // Lunar phase law (lib/atmosphere/atmosphere.glsl): a new moon gives no light at all.
+    return moonPhaseLight();
+#else
     float phase = float(moonPhase);
     return mix(1.0, 0.08, 0.5 - 0.5 * cos(phase * PI / 4.0));
+#endif
 }
+
+#if NIGHT_STYLE == 1
+// Night amount of this frame (0 by day, lib/atmosphere/atmosphere.glsl).
+float nightNow() { return nightAmount(sunDir.y); }
+#endif
 
 vec3 skyRadianceWeather(vec3 ro, vec3 dir, vec3 sunI, vec3 moonI, float mieMul) {
     vec3 L = computeSkyRadiance(ro, dir, sunDir, moonDir, sunI, moonI, mieMul);
     // Faint night airglow so that moonless nights are not pure black.
-    L += vec3(0.0010, 0.0014, 0.0024) * 0.012 * (1.0 + max(dir.y, 0.0));
+    vec3 glow = vec3(0.0010, 0.0014, 0.0024) * 0.012 * (1.0 + max(dir.y, 0.0));
+#if NIGHT_STYLE == 1
+    // Airglow and starlight of the moonless sky, brighter towards the horizon.
+    float night = nightNow();
+    if (night > 0.0) glow = mix(glow, nightSkyGlow(dir), night);
+#endif
+    L += glow;
     float grey = luminance(L);
     L = mix(L, vec3(grey) * vec3(0.92, 0.96, 1.0), 0.75 * rainStrength);
     return L * weatherDim();
@@ -108,13 +124,31 @@ void main() {
 #ifdef COOL_MOONLIGHT
     // Moonlight as the dark-adapted eye sees it: rod vision shifts it towards blue-grey,
     // so even a low, reddened moon does not paint the night brown. (Same luminance.)
-    moonI *= vec3(0.93, 1.0, 1.14);
+    vec3 moonTint = vec3(0.93, 1.0, 1.14);
+#else
+    vec3 moonTint = vec3(1.0);
+#endif
+#if NIGHT_STYLE == 1
+    // At night the eye model of the display transform (lib/post/night_vision.glsl) makes
+    // the blue shift: the light itself stays physical, sunlight reflected by the slightly
+    // red lunar soil (~4100 K, same luminance).
+    moonTint = mix(moonTint, vec3(1.06, 1.0, 0.9), nightNow());
+#endif
+    moonI *= moonTint;
+
+    // The moonlit sky as it is seen (sky background, distance fog, reflections). The
+    // irradiance constants (ambient light, clouds) and the moonlight keep the physical
+    // values. NIGHT_STYLE 1: the dark-adapted eye sees the moonlit sky as a deep blue,
+    // darker than the moonlit ground, as in a good night photograph ("day for night").
+    vec3 moonView = moonI;
+#if NIGHT_STYLE == 1
+    moonView *= mix(1.0, 0.45, nightNow());
 #endif
 
     if (px.x < SKY_LUT_W && px.y < SKY_LUT_H) {
         vec2 uv = vec2(px) / vec2(SKY_LUT_W - 1, SKY_LUT_H - 1);
         vec3 dir = skyLutDir(uv);
-        outData = vec4(skyViewLook(skyRadianceWeather(ro, dir, sunI, moonI, mieMul)), 1.0);
+        outData = vec4(skyViewLook(skyRadianceWeather(ro, dir, sunI, moonView, mieMul)), 1.0);
         return;
     }
 
@@ -161,11 +195,11 @@ void main() {
     } else if (px.x == SKYC_FOG) {
         for (int i = 0; i < 8; ++i) {
             float a = float(i) * (TAU / 8.0);
-            result += skyRadianceWeather(ro, normalize(vec3(cos(a), 0.06, sin(a))), sunI, moonI, mieMul);
+            result += skyRadianceWeather(ro, normalize(vec3(cos(a), 0.06, sin(a))), sunI, moonView, mieMul);
         }
         result = skyViewLook(result / 8.0);
     } else if (px.x == SKYC_ZENITH) {
-        result = skyViewLook(skyRadianceWeather(ro, vec3(0.0, 1.0, 0.0), sunI, moonI, mieMul));
+        result = skyViewLook(skyRadianceWeather(ro, vec3(0.0, 1.0, 0.0), sunI, moonView, mieMul));
     }
     outData = vec4(result, 1.0);
 }
