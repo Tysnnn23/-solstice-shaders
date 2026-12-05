@@ -182,6 +182,11 @@ void main() {
     slope = mix(0.75, 1.0, indoor);
     maxExposure = mix(32.0, 64.0, indoor);
 #endif
+#if UNDERWATER_STYLE == 1
+    // Under water the eye adapts only in part: the depths stay dark blue, the surface
+    // and the shafts bright.
+    if (isEyeInWater == 1) slope = 0.55;
+#endif
     // All curves meet at an average luminance of 0.25 (open daylight).
     float target = 0.18 / (pow(avgLum, slope) * pow(0.25, 1.0 - slope));
     target = clamp(target, 0.08, maxExposure);

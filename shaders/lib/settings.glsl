@@ -109,6 +109,17 @@ const float shadowDistance = 160.0; // [64.0 96.0 128.0 160.0 192.0 224.0 256.0]
 #define SCREEN_GODRAYS
 #define GODRAY_STRENGTH 1.5 // [0.5 0.75 1.0 1.5 2.0 3.0 4.0]
 #define UNDERWATER_RAYS
+// View with the camera under water. 0 = classic (1.12). 1 = deep: daylight fades with the
+// depth of the eye and along the view (red first: dark blue towards the depths, bright
+// towards the surface), the floor takes the color of the water above it, the sun comes
+// down in bright shafts that drift with the waves (screen-space version without
+// VOLUMETRIC_LIGHT), Snell's window shows the sky and the clouds overhead, the surface
+// around it mirrors the depths.
+#define UNDERWATER_STYLE 1 // [0 1]
+// Visibility under water (UNDERWATER_STYLE 1): density of the water seen from inside.
+#define UNDERWATER_FOG 0.75 // [0.5 0.75 1.0 1.25 1.5 2.0 3.0]
+// Brightness of the sun shafts under water (UNDERWATER_STYLE 1).
+#define UNDERWATER_RAY_STRENGTH 2.0 // [0.0 0.5 1.0 1.5 2.0 3.0 4.0]
 // Dust in the air of a room by day: the sunbeams of the windows show. Needs VOLUMETRIC_LIGHT.
 #define INDOOR_SHAFTS
 #define INDOOR_DUST 1.0 // [0.5 1.0 1.5 2.0 3.0]

@@ -281,6 +281,14 @@ option.GODRAY_STRENGTH=Force des rayons
 option.GODRAY_STRENGTH.comment=Intensité de la lumière du soleil diffusée dans l'air. Plus haut = rayons plus marqués à travers les arbres et les nuages.
 option.UNDERWATER_RAYS=Rayons sous l'eau
 option.UNDERWATER_RAYS.comment=Faisceaux de lumière qui descendent de la surface quand on est sous l'eau.
+option.UNDERWATER_STYLE=Vue sous l'eau
+option.UNDERWATER_STYLE.comment=Rendu de l'eau quand la caméra est sous l'eau. Profonde : la lumière du jour baisse avec la profondeur (le rouge d'abord) : bleu sombre vers le fond, clair vers la surface, rayons du soleil qui bougent avec les vagues, ciel et nuages dans la fenêtre de Snell au-dessus, la surface autour reflète les profondeurs.
+value.UNDERWATER_STYLE.0=Classique (1.12)
+value.UNDERWATER_STYLE.1=Profonde
+option.UNDERWATER_FOG=Brouillard sous l'eau
+option.UNDERWATER_FOG.comment=Densité de l'eau vue de l'intérieur (vue Profonde). Plus haut = moins de visibilité, bleu plus profond.
+option.UNDERWATER_RAY_STRENGTH=Force des rayons sous l'eau
+option.UNDERWATER_RAY_STRENGTH.comment=Intensité des rayons du soleil sous l'eau (vue Profonde). Sans lumière volumétrique, une version plus légère est dessinée.
 option.CLOUD_REFLECTIONS=Reflets des nuages
 option.CLOUD_REFLECTIONS.comment=L'eau reflète les vrais nuages volumétriques visibles à l'écran, au lieu d'une version simplifiée.
 option.WATER_REFLECTION_OCCLUSION=Reflets des rives
