@@ -54,6 +54,12 @@ void main() {
         for (int x = 0; x < 4; ++x) {
             vec2 p = origin + (vec2(x, y) * 2.0 + 1.0) * (cell / 8.0);
             float ev = leEv(textureLod(colortex0, p / viewSize, 0.0).rgb, logExposure);
+#if LIGHTNING_STYLE == 1 && defined WORLD_OVERWORLD
+            // Lightning hook: the channel of a bolt (lib/atmosphere/lightning.glsl) is a pixel
+            // or two wide and far brighter than anything else: no bright area to adapt to
+            // (it would darken a band of sky and rain along it during the flash).
+            if (lightningBoltPosition.w > 0.5 && ev > 8.0) ev = 0.0;
+#endif
             float w = smoothstep(LE_POP_LO, LE_POP_HI, ev);
             if (w > 0.0) {
                 // Sky light of one of the 2x2 pixels: the open sky, the outside seen through

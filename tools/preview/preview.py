@@ -600,6 +600,17 @@ void main() {
         # Pretend the player stands far from the world origin (float precision tests).
         coord = np.array(sc.get("coordOffset", (0.0, 0.0, 0.0)), float)
         fog = sc.get("fogColor", (0.6, 0.7, 0.9))
+        # Lightning: "boltAge" = age of the bolt (s) at the last frame of the render
+        # (--frames), the bolt only exists from its age 0 on (custom uniform
+        # lightningAgeSmooth = smooth(lightningBoltPosition.w, 10, 0) = 1 - 2^-age).
+        # Without it the bolt exists in every frame, half a second old at the first one.
+        bolt_age = None
+        if "bolt" in sc:
+            last = getattr(self, "frames", 1) - 1
+            bolt_age = sc["boltAge"] - (last - frame) / 60.0 if "boltAge" in sc else 0.5 + frame / 60.0
+            if bolt_age < 0.0:
+                bolt_age = None
+        self.bolt_active = bolt_age is not None
         self.uvals = dict(
             gbufferModelView=view, gbufferModelViewInverse=np.linalg.inv(view), gbufferProjection=proj,
             gbufferProjectionInverse=np.linalg.inv(proj), gbufferPreviousModelView=prev_view, gbufferPreviousProjection=proj,
@@ -614,7 +625,8 @@ void main() {
             isEyeInWater=sc.get("eyeInWater", 0), heldItemId=sc.get("heldId", -1), heldItemId2=-1, heldBlockLightValue=sc.get("held", 0),
             heldBlockLightValue2=0, renderStage=0, eyeBrightness=(bl * 16, sl * 16), eyeBrightnessSmooth=(bl * 16, sl * 16),
             fogColor=fog, skyColor=(0.5, 0.7, 1.0), entityColor=(0, 0, 0, 0), entityId=-1, blockEntityId=-1,
-            lightningBoltPosition=tuple(sc["bolt"]) + (1,) if "bolt" in sc else (0, 0, 0, 0), endFlashIntensity=sc.get("endFlash", 0.0),
+            lightningBoltPosition=tuple(sc["bolt"]) + (1,) if bolt_age is not None else (0, 0, 0, 0),
+            lightningAgeSmooth=0.0 if bolt_age is None else 1.0 - 2.0 ** -bolt_age, endFlashIntensity=sc.get("endFlash", 0.0),
             endFlashPosition=v3 @ (np.array(sc.get("flashDir", (0.0, 1.0, 0.0))) / np.linalg.norm(sc.get("flashDir", (0.0, 1.0, 0.0)))) * 100,
             temperature=0.8, rainfall=0.4, humiditySmooth=0.4, coldSmooth=sc.get("cold", 0.0), biome_precipitation=1,
             centerDepthSmooth=(self.center_depth if sc.get("autofocus") and getattr(self, "center_depth", None) is not None else
@@ -680,8 +692,13 @@ void main() {
             return
         if not hasattr(self, "extra_tex"):
             self.extra_tex = {}
-        for e in S.EXTRAS[sc["extras"]](dict(sc, _world=self.world)):
+        entries = []
+        for name in sc["extras"].split("+"):
+            entries += S.EXTRAS[name](dict(sc, _world=self.world))
+        for e in entries:
             if e["stage"] != stage or len(e["verts"]) == 0:
+                continue
+            if e["prog"] == "gbuffers_lightning" and "bolt" in sc and not self.bolt_active:
                 continue
             saved, saved_atlas = dict(self.uvals), self.atlas
             self.uvals.update(e.get("uniforms", {}))
@@ -1063,14 +1080,33 @@ SCENES = {
     "pt_move_house": dict(world="overworld", cam=(5.2, 66.3, 30.5), target=(14, 65.3, 23.5), time=4000,
                           moveFrom=((6, 66.5, 29), (14, 65.5, 25.2), 23)),
     "motion_pan":  dict(world="overworld", cam=(6, 66.5, 29), target=(14, 65.5, 25.2), time=4000, camVel=(0.0, 0.0, 0.35)),
-    "bolt_0":      dict(world="overworld", cam=(12, 68.5, 44), target=(2, 69, 30), time=6000, rain=1.0, thunder=1.0, extras="rain",
-                        bolt=(-16.0, -4.0, -22.0), t0=10.00400),
-    "bolt_1":      dict(world="overworld", cam=(12, 68.5, 44), target=(2, 69, 30), time=6000, rain=1.0, thunder=1.0, extras="rain",
-                        bolt=(-16.0, -4.0, -22.0), t0=10.04945),
-    "bolt_2":      dict(world="overworld", cam=(12, 68.5, 44), target=(2, 69, 30), time=6000, rain=1.0, thunder=1.0, extras="rain",
-                        bolt=(-16.0, -4.0, -22.0), t0=10.09491),
-    "bolt_3":      dict(world="overworld", cam=(12, 68.5, 44), target=(2, 69, 30), time=6000, rain=1.0, thunder=1.0, extras="rain",
-                        bolt=(-16.0, -4.0, -22.0), t0=10.14036),
+    # Lightning: the vanilla bolt is drawn (scene.bolt) from its strike point "bolt"
+    # (relative to the camera); "boltAge" = its age at the last of 24 frames (--frames 24).
+    # Strokes of this bolt with LIGHTNING_STYLE 1: 0, 71, 170 and 233 ms.
+    # bolt_0: first return stroke, bolt_1: between two strokes, bolt_2: second stroke,
+    # bolt_3: afterglow of the flash.
+    "bolt_0":      dict(world="overworld", cam=(12, 68.5, 44), target=(2, 69, 30), time=6000, rain=1.0, thunder=1.0, extras="rain+bolt",
+                        bolt=(-16.0, -4.0, -22.0), t0=10.00400, boltAge=0.008),
+    "bolt_1":      dict(world="overworld", cam=(12, 68.5, 44), target=(2, 69, 30), time=6000, rain=1.0, thunder=1.0, extras="rain+bolt",
+                        bolt=(-16.0, -4.0, -22.0), t0=10.04945, boltAge=0.045),
+    "bolt_2":      dict(world="overworld", cam=(12, 68.5, 44), target=(2, 69, 30), time=6000, rain=1.0, thunder=1.0, extras="rain+bolt",
+                        bolt=(-16.0, -4.0, -22.0), t0=10.09491, boltAge=0.078),
+    "bolt_3":      dict(world="overworld", cam=(12, 68.5, 44), target=(2, 69, 30), time=6000, rain=1.0, thunder=1.0, extras="rain+bolt",
+                        bolt=(-16.0, -4.0, -22.0), t0=10.14036, boltAge=0.30),
+    # The same strike at night, first stroke.
+    "bolt_night":  dict(world="overworld", cam=(12, 68.5, 44), target=(2, 69, 30), time=18000, rain=1.0, thunder=1.0, extras="rain+bolt",
+                        bolt=(-16.0, -4.0, -22.0), t0=10.00400, boltAge=0.008),
+    # Landscape lit by a strike behind the hill, seen from above (direction of the light,
+    # shadows away from it), day and night.
+    "storm_bolt":  dict(world="overworld", cam=(-8, 74, 40), target=(30, 80, -20), time=6000, rain=1.0, thunder=1.0, extras="bolt",
+                        bolt=(52.0, -10.0, -52.0), t0=10.004, boltAge=0.008),
+    "storm_bolt_night": dict(world="overworld", cam=(-8, 74, 40), target=(30, 80, -20), time=18000, rain=1.0, thunder=1.0, extras="bolt",
+                        bolt=(52.0, -10.0, -52.0), t0=10.004, boltAge=0.008),
+    # A strike far away (about 220 blocks), in the rain.
+    "storm_bolt_far": dict(world="overworld", cam=(-8, 74, 40), target=(30, 95, -20), time=6000, rain=1.0, thunder=1.0, extras="bolt",
+                        bolt=(150.0, -10.0, -160.0), t0=10.004, boltAge=0.008),
+    # Discharge inside the cloud deck (STORM_LIGHTNING, style 1 schedule: one starts at 12.96 s).
+    "storm_sheet": dict(world="overworld", cam=(-8, 74, 40), target=(30, 95, -20), time=18000, rain=1.0, thunder=1.0, t0=12.59),
     # Far terrain (Distant Horizons emulated: dh_* programs, dhDepthTex, dhProjection).
     "lod_valley":  dict(world="overworld", cam=(6, 110, 29), target=(-300, 60, -160), time=4000, far=72.0, lod=True),
     "lod_sunset":  dict(world="overworld", cam=(6, 110, 29), target=(-300, 80, 60), time=11800, far=72.0, lod=True),
@@ -1267,6 +1303,7 @@ def main():
             r.set_scene(worlds[wkey])
             r.world_key = wkey
         r.reset_history()
+        r.frames = args.frames
         t0 = time.time()
         for f in range(args.frames):
             r.render_frame(sc, f)

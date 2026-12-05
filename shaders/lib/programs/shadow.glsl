@@ -228,6 +228,15 @@ void main() {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0); // voxelization only: clip everything
     return;
 #endif
+#if defined PROG_SHADOW_LIGHTNING && LIGHTNING_STYLE == 1 && defined WORLD_OVERWORLD
+    // shadow_lightning: realistic lightning draws its own channel (composite), the vanilla
+    // column must not cast a shadow either. Its quads are the only ones colored
+    // (0.45, 0.45, 0.5, 0.3); the rays of the dying dragon keep theirs.
+    if (all(lessThan(abs(gl_Color - vec4(0.45, 0.45, 0.5, 0.3)), vec4(0.02)))) {
+        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+        return;
+    }
+#endif
 #ifdef WAVING_PLANTS
     if (isWaving(materialId)) {
         vec3 playerPos = transformPoint(shadowModelViewInverse, shadowViewPos);
