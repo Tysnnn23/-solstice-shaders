@@ -976,6 +976,21 @@ SCENES = {
                         fogColor=(0.05, 0.25, 0.45)),
     "underwater_up": dict(world="overworld", cam=(-7, 60.5, 27), target=(-4, 66, 21), time=4500, eyeInWater=1,
                         fogColor=(0.1, 0.3, 0.6)),
+    # Deep sea bench (world "reef"): 8 blocks under the surface, sand floor 15 blocks
+    # down (6 to 10 on the bank behind the camera), vanilla underwater fog color (#050533).
+    # Forward, up at the surface, down at the bank, low sun, towards the island, night.
+    "underwater_sea_noon": dict(world="reef", cam=(0, 55, 0), target=(20, 52.5, -8), time=6000, eyeInWater=1,
+                        fogColor=(0.0196, 0.0196, 0.2), far=192.0),
+    "underwater_sea_up": dict(world="reef", cam=(0, 55, 0), target=(2.2, 62.5, -2.0), time=4500, eyeInWater=1,
+                        fogColor=(0.0196, 0.0196, 0.2), far=192.0),
+    "underwater_sea_down": dict(world="reef", cam=(0, 55, 0), target=(-6, 49, 9), time=6000, eyeInWater=1,
+                        fogColor=(0.0196, 0.0196, 0.2), far=192.0),
+    "underwater_sea_low": dict(world="reef", cam=(0, 55, 0), target=(-20, 58.5, 2), time=11300, eyeInWater=1,
+                        fogColor=(0.0196, 0.0196, 0.2), far=192.0),
+    "underwater_sea_shore": dict(world="reef", cam=(0, 55, 0), target=(20, 60.5, -5), time=4500, eyeInWater=1,
+                        fogColor=(0.0196, 0.0196, 0.2), far=192.0),
+    "underwater_sea_night": dict(world="reef", cam=(0, 55, 0), target=(6, 49, -10), time=18000, eyeInWater=1,
+                        fogColor=(0.0196, 0.0196, 0.2), far=192.0),
     "waterfall":   dict(world="overworld", cam=(5, 67, 34), target=(10, 66, 27), time=4000),
     "night_sky":   dict(world="overworld", cam=(-8, 74, 40), target=(20, 120, 0), time=18000, cold=1.0),
     "night_wide":  dict(world="overworld", cam=(-8, 74, 40), target=(30, 92, -20), time=20000, cold=1.0),
@@ -1201,8 +1216,8 @@ SCENES = {
     "pool_rain":   dict(world="poolside", cam=(-5.5, 64.8, -5.0), target=(7.0, 64.2, 1.0), time=11300, rain=1.0),
     "pool_dry":    dict(world="poolside", cam=(-3.0, 64.8, 13.0), target=(7.0, 64.2, 18.0), time=11300),
 }
-WORLD_DIRS = {"beamroom": "world0", "beamroom_planks": "world0", "lamps": "world0", "room": "world0", "gallery": "world0", "gallery_lit": "world0", "leakhouse": "world0", "leakdark": "world0", "overworld": "world0", "sea": "world0", "lab": "world0", "nether": "world-1", "end": "world1", "lamplab": "world0", "poolside": "world0", "cornell": "world0", "cornell_lit": "world0"}
-WORLD_BUILDERS = {"beamroom": S.beamroom, "beamroom_planks": lambda: S.beamroom("planks"), "lamps": S.lamps, "room": S.room, "gallery": S.gallery, "gallery_lit": lambda: S.gallery(True), "leakhouse": S.leakhouse, "leakdark": lambda: S.leakhouse(False), "overworld": S.overworld, "sea": S.sea, "lab": S.lab, "nether": S.nether, "end": S.end, "lamplab": S.lamplab, "poolside": S.poolside, "cornell": S.cornell, "cornell_lit": lambda: S.cornell(True)}
+WORLD_DIRS = {"beamroom": "world0", "beamroom_planks": "world0", "lamps": "world0", "room": "world0", "gallery": "world0", "gallery_lit": "world0", "leakhouse": "world0", "leakdark": "world0", "overworld": "world0", "sea": "world0", "lab": "world0", "nether": "world-1", "end": "world1", "lamplab": "world0", "poolside": "world0", "reef": "world0", "cornell": "world0", "cornell_lit": "world0"}
+WORLD_BUILDERS = {"beamroom": S.beamroom, "beamroom_planks": lambda: S.beamroom("planks"), "lamps": S.lamps, "room": S.room, "gallery": S.gallery, "gallery_lit": lambda: S.gallery(True), "leakhouse": S.leakhouse, "leakdark": lambda: S.leakhouse(False), "overworld": S.overworld, "sea": S.sea, "lab": S.lab, "nether": S.nether, "end": S.end, "lamplab": S.lamplab, "poolside": S.poolside, "reef": S.reef, "cornell": S.cornell, "cornell_lit": lambda: S.cornell(True)}
 
 
 def main():

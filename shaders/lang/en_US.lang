@@ -277,6 +277,14 @@ option.GODRAY_STRENGTH=God ray strength
 option.GODRAY_STRENGTH.comment=Intensity of the sunlight scattered by the air. Higher = stronger shafts through trees and clouds.
 option.UNDERWATER_RAYS=Underwater rays
 option.UNDERWATER_RAYS.comment=Light shafts coming down from the surface when the camera is under water.
+option.UNDERWATER_STYLE=Underwater view
+option.UNDERWATER_STYLE.comment=Look of the water when the camera is under water. Deep: daylight fades with depth (red first): dark blue towards the depths, bright towards the surface, sun shafts drifting with the waves, the sky and clouds in Snell's window overhead, the surface around it mirroring the depths.
+value.UNDERWATER_STYLE.0=Classic (1.12)
+value.UNDERWATER_STYLE.1=Deep
+option.UNDERWATER_FOG=Underwater fog
+option.UNDERWATER_FOG.comment=Density of the water seen from inside (Deep view). Higher = shorter visibility, deeper blue.
+option.UNDERWATER_RAY_STRENGTH=Underwater rays strength
+option.UNDERWATER_RAY_STRENGTH.comment=Brightness of the sun shafts under water (Deep view). Without volumetric light, a cheaper version is drawn.
 option.CLOUD_REFLECTIONS=Cloud reflections
 option.CLOUD_REFLECTIONS.comment=Water reflects the real volumetric clouds visible on screen instead of a simplified version.
 option.WATER_REFLECTION_OCCLUSION=Shore reflections

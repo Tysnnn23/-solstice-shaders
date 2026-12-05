@@ -760,6 +760,67 @@ def sea():
     return w
 
 
+def reef():
+    """Underwater bench: a sea about 15 blocks deep (surface at y 62) over a sand floor with
+    low dunes, a sand bank rising to 6 blocks under the surface behind the camera, stone
+    boulders and an arch, green kelp-like columns, sea lanterns on the floor (night) and a
+    grassy island to the east (window and total reflection tests).
+    The camera scenes stand around (0, 55, 0), 8 blocks under the surface."""
+    w = World(sx=128, sy=40, sz=128, y0=36)
+    w.sky_loss = 1
+    rng = np.random.default_rng(11)
+    xs = np.arange(w.sx) + w.origin[0]
+    zs = np.arange(w.sz) + w.origin[2]
+    X, Z = np.meshgrid(xs, zs, indexing="ij")
+    h = 47 + 1.6 * np.sin(X * 0.17) * np.cos(Z * 0.13) + 1.2 * np.sin(X * 0.05 + Z * 0.08)
+    h += 22 * np.exp(-((X - 34) ** 2 + (Z + 6) ** 2) / 90.0)   # island to the east
+    h += 9 * np.exp(-((X + 6) ** 2 + (Z - 8) ** 2) / 120.0)     # sand bank behind the camera
+    h = np.round(h).astype(int)
+    for i in range(w.sx):
+        for k in range(w.sz):
+            top = h[i, k]
+            w.b[i, :max(top - 3 - w.y0, 0), k] = IDX["stone"]
+            w.b[i, max(top - 3 - w.y0, 0):top + 1 - w.y0, k] = IDX["grass_block"] if top >= 63 else IDX["sand"]
+            if top < 62:
+                w.b[i, top + 1 - w.y0:63 - w.y0, k] = IDX["water"]
+
+    def put(x, y, z, name):
+        w.set(x, y, z, name)
+
+    def floor(x, z):
+        return int(h[x - w.origin[0], z - w.origin[2]])
+
+    # Boulders: rough stone clusters on the floor.
+    for (bx, bz, r) in [(14, -12, 2.6), (-10, -16, 2.0), (22, 8, 3.0), (-18, 6, 2.2), (8, 18, 1.8)]:
+        for dx in range(-3, 4):
+            for dz in range(-3, 4):
+                for dy in range(0, 4):
+                    if dx * dx + dz * dz + (dy * 1.4) ** 2 < r * r + rng.random():
+                        put(bx + dx, floor(bx + dx, bz + dz) + 1 + dy, bz + dz, "stone")
+    # A stone arch ahead of the camera (shafts and shadows under it).
+    ax, az = 18, -4
+    for y in range(floor(ax, az) + 1, 56):
+        put(ax, y, az - 3, "stone"); put(ax, y, az + 3, "stone")
+    for z in range(az - 3, az + 4):
+        put(ax, 56, z, "stone"); put(ax, 57, z, "stone")
+    # Kelp-like columns of green blocks, some reaching close to the surface.
+    for _ in range(26):
+        kx = int(rng.integers(-30, 26))
+        kz = int(rng.integers(-34, 26))
+        if abs(kx) < 4 and abs(kz) < 4:
+            continue
+        base = floor(kx, kz)
+        if base >= 58:
+            continue
+        top = min(base + int(rng.integers(3, 14)), 60)
+        for y in range(base + 1, top + 1):
+            put(kx, y, kz, "green_concrete")
+    # Sea lanterns on the floor (night scene).
+    put(6, floor(6, -9) + 1, -9, "sea_lantern")
+    put(-6, floor(-6, -14) + 1, -14, "sea_lantern")
+    return w
+
+
 def nether():
     w = World(sy=64, y0=20)
     w.has_sky = False
@@ -817,11 +878,14 @@ def flood_light(w, sky=True):
             opaque |= w.b == i
     filt = (w.b == IDX["water"]) | (w.b == IDX["oak_leaves"])  # water/leaves attenuate skylight
     skyl = np.zeros(w.b.shape, np.int32)
+    # Sky light lost per block of water or leaves straight down (vanilla: 1; the older
+    # bench worlds keep 2).
+    loss = getattr(w, "sky_loss", 2)
     if sky:
         sx, sy, sz = w.b.shape
         for y in range(sy - 1, -1, -1):
             above = skyl[:, y + 1, :] if y + 1 < sy else np.full((sx, sz), 15)
-            v = np.where(opaque[:, y, :], 0, np.where(filt[:, y, :], np.maximum(above - 2, 0), above))
+            v = np.where(opaque[:, y, :], 0, np.where(filt[:, y, :], np.maximum(above - loss, 0), above))
             skyl[:, y, :] = v
     blk = np.zeros(w.b.shape, np.int32)
     for name, lv in LIGHT_EMIT.items():

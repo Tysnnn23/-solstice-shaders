@@ -113,6 +113,11 @@ flat in float roomness;
 #endif
 // Sunlight mirrored by the water nearby (WATER_REFLECTED_CAUSTICS): defines USE_REFLECTED_CAUSTICS.
 #include "/lib/water/reflected_caustics.glsl"
+#if UNDERWATER_STYLE == 1 && defined USE_SHADOWS
+// Daylight of submerged surfaces fading with the depth of the water (lib/water/underwater.glsl).
+#define USE_UNDERWATER_LIGHT
+#include "/lib/water/underwater.glsl"
+#endif
 
 uniform sampler2D colortex1;
 uniform sampler2D colortex2;
@@ -267,6 +272,16 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao, float
     applyWetness(wet, g.porosity, g.albedo, g.smoothness);
     float rainSplash;
     g.normal = wetSurfaceNormal(wet, g.normal, g.flatNormal, worldPos, g.smoothness, rainSplash);
+#ifdef USE_UNDERWATER_LIGHT
+    // Camera under water, submerged surface: vanilla sky light loses a level per block of
+    // water, so a deep floor would get neither the sun (leak guard below) nor the sky. Give
+    // the water back to the light level and fade the sky light with the depth instead, red
+    // first, as the daylight really does (composite then leaves the colour of this surface
+    // alone). Seen from above the water, the classic lighting is kept.
+    bool underwaterView = isEyeInWater == 1;
+    float waterAbove = !underwaterView || lodSurface || g.id == MAT_HAND ? 0.0 : submergedDepth(playerPos, lightDir);
+    if (waterAbove > 0.0) g.lightmap.y = min(g.lightmap.y + waterAbove / 15.0, 1.0);
+#endif
 
     vec3 v = -viewDirWorld;
     vec3 n = g.normal;
@@ -304,7 +319,17 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao, float
         thickness = sh.thickness;
 #ifdef WATER_CAUSTICS
         // Light that went through water is focused by the waves.
+  #ifdef USE_UNDERWATER_LIGHT
+        // Sharper network of lines, the same as the shafts seen under water
+        // (lib/water/underwater.glsl), at the vertical depth of this point.
+        if (underwaterView && sh.waterDepth > 0.0 && maxOf(shadow) > 0.004) {
+            float d = sh.waterDepth * lightDir.y;
+            float c = underwaterCaustics(worldPos, underwaterLightDir(lightDir), d, 0.0, 7);
+            shadow *= max(mix(1.0, c, mix(0.4, 1.0, exp(-d / 12.0)) * CAUSTICS_STRENGTH), 0.0);
+        } else if (sh.waterDepth > 0.0 && maxOf(shadow) > 0.004) shadow *= waterCaustics(worldPos + lightDir * sh.waterDepth, sh.waterDepth);
+  #else
         if (sh.waterDepth > 0.0 && maxOf(shadow) > 0.004) shadow *= waterCaustics(worldPos + lightDir * sh.waterDepth, sh.waterDepth);
+  #endif
 #endif
 #ifdef CONTACT_SHADOWS
         // Plants light up by transmission and the hand has its own depth range: skip both.
@@ -393,6 +418,9 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao, float
     skyLight = mix(skyLight, skyConstant(SKYC_SH0), indoor);
 #endif
     vec3 ambient = skyLight * skylightFalloff(g.lightmap.y) * aoColor;
+#ifdef USE_UNDERWATER_LIGHT
+    ambient *= exp(-waterExtinction() * (UNDERWATER_KD * waterAbove));
+#endif
     float canopyShade = 1.0;
 #if defined CANOPY_SHADE && AO_MODE > 0
     // Foliage and roofs overhead hide most of the sky (see canopyCover in deferred_ao).
