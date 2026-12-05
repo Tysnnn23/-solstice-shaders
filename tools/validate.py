@@ -4,8 +4,11 @@
 Checks, for every dimension folder and every profile (+ the defaults):
   * #include resolution (missing files, include cycles)
   * GLSL compilation of every .vsh/.fsh/.gsh/.csh with glslangValidator
-  * every option of lib/settings.glsl is in a menu screen of shaders.properties
-    and translated in both lang files
+  * every option of lib/settings.glsl is in exactly one menu screen of shaders.properties
+    (the QUICK shortcuts aside), every screen is reachable and linked once
+  * en_US.lang and fr_FR.lang have the same keys: a name and a comment for every option
+    and screen, value names for enumerated options, short labels, no stale key; the
+    other French locales are copies of fr_FR.lang (tools/sync_lang.py)
   * profiles only reference existing options and allowed values
   * every colortex referenced by a shader is documented in lib/common/buffers.glsl
 Optional: --gl also compiles AND links each program on a real OpenGL driver
@@ -200,21 +203,123 @@ def check_properties_keys():
             err(f"shaders.properties:{n}: custom uniforms are {m.group(1)}.<type>.<name> = <expression>")
 
 
+# Screen of shortcuts: it repeats options of the tree, every other screen holds each
+# option exactly once.
+QUICK_SCREEN = "QUICK"
+# Labels longer than this are cut in the Iris menu (two columns, ~25 characters).
+MAX_LABEL = 25
+# Options listing looks rather than amounts: each value needs a name (value.X.N).
+ENUM_SUFFIXES = ("_STYLE", "_MODE", "_TYPE", "_QUALITY", "_FILTER", "_LOOK", "_DETAIL", "_PROBES",
+                 "_RANGE", "_SCATTER")
+ENUM_NAMES = {"TONEMAP", "AURORA"}
+LANGS = ["en_US.lang", "fr_FR.lang"]
+
+
+def check_menu(opts, props):
+    """Screen tree: every option exactly once outside QUICK, every screen linked exactly
+    once from the main screen down, no link to a missing screen."""
+    screens = {k[len("screen."):]: v.split() for k, v in props.items()
+               if k.startswith("screen.") and not k.endswith(".columns")}
+    main = props.get("screen", "").split()
+    if not main:
+        err("shaders.properties: no main screen")
+    count, links = {}, {}
+    for sid, toks in [("<main>", main)] + list(screens.items()):
+        for tok in toks:
+            if tok.startswith("["):
+                target = tok[1:-1]
+                links[target] = links.get(target, 0) + 1
+                if target not in screens:
+                    err(f"shaders.properties: screen {sid} links to undefined screen [{target}]")
+            elif tok.startswith("<") or tok == "*":
+                continue
+            elif tok not in opts:
+                err(f"shaders.properties: screen {sid} references unknown option {tok}")
+            elif sid != QUICK_SCREEN:
+                count[tok] = count.get(tok, 0) + 1
+    for name in opts:
+        n = count.get(name, 0)
+        if n == 0:
+            err(f"shaders.properties: option {name} is not in any screen")
+        elif n > 1:
+            err(f"shaders.properties: option {name} is in {n} screens (one only, QUICK aside)")
+    for sid in screens:
+        if links.get(sid, 0) != 1:
+            err(f"shaders.properties: screen {sid} is linked {links.get(sid, 0)} times (exactly once expected)")
+    # Reachable from the main screen (catches screens that only link each other).
+    seen, todo = set(), [t[1:-1] for t in main if t.startswith("[")]
+    while todo:
+        sid = todo.pop()
+        if sid in seen or sid not in screens:
+            continue
+        seen.add(sid)
+        todo += [t[1:-1] for t in screens[sid] if t.startswith("[")]
+    for sid in screens:
+        if sid not in seen:
+            err(f"shaders.properties: screen {sid} cannot be reached from the main screen")
+    return screens
+
+
+def check_lang(opts, props, screens):
+    """Both lang files: same keys, a name and a comment for every option and screen,
+    names for the values of enumerated options, no stale key, short labels; French
+    locale copies in sync (tools/sync_lang.py)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import sync_lang
+    profiles = [k[len("profile."):] for k in props if k.startswith("profile.")]
+    expected = {"profile", "profile.comment"} | {f"profile.{p}" for p in profiles}
+    for sid in screens:
+        expected |= {f"screen.{sid}", f"screen.{sid}.comment"}
+    for name in opts:
+        expected |= {f"option.{name}", f"option.{name}.comment"}
+    maps = {}
+    for lang in LANGS:
+        lp = read_properties(SHADERS / "lang" / lang)
+        if not lp:
+            err(f"missing lang file {lang}")
+            continue
+        maps[lang] = lp
+        for k in sorted(expected - set(lp)):
+            err(f"lang/{lang}: missing {k}")
+        named = {}
+        for k, text in lp.items():
+            if "%" in text.replace("%%", ""):
+                err(f"lang/{lang}: {k}: a lone '%' breaks Minecraft's text formatting, write %%")
+            if k.startswith("value."):
+                name, _, val = k[len("value."):].rpartition(".")
+                if name not in opts:
+                    err(f"lang/{lang}: {k} names a value of unknown option {name}")
+                elif val not in opts[name]["values"]:
+                    err(f"lang/{lang}: {k}: {val} is not a value of {name} {opts[name]['values']}")
+                else:
+                    named.setdefault(name, set()).add(val)
+                continue
+            if k not in expected:
+                err(f"lang/{lang}: stale key {k} (no such option, screen or profile)")
+                continue
+            if k.startswith(("option.", "screen.")) and not k.endswith(".comment"):
+                label = re.sub("§.", "", text)
+                if len(label) > MAX_LABEL:
+                    err(f"lang/{lang}: {k}: '{label}' is {len(label)} characters, the menu cuts it after {MAX_LABEL}")
+        for name, o in opts.items():
+            enum = name in ENUM_NAMES or name.endswith(ENUM_SUFFIXES)
+            if (enum or name in named) and o["values"]:
+                for val in o["values"]:
+                    if val not in named.get(name, set()):
+                        err(f"lang/{lang}: missing value.{name}.{val}")
+    if len(maps) == 2:
+        en, fr = (set(maps[l]) for l in LANGS)
+        for k in sorted(en - fr):
+            err(f"lang/fr_FR.lang: missing {k} (present in en_US.lang)")
+        for k in sorted(fr - en):
+            err(f"lang/en_US.lang: missing {k} (present in fr_FR.lang)")
+    for n in sync_lang.out_of_sync():
+        err(f"lang/{n} is missing or differs from fr_FR.lang: run python3 tools/sync_lang.py")
+
+
 def check_menu_and_lang(opts):
     props = read_properties(SHADERS / "shaders.properties")
-    in_screens = set()
-    for k, v in props.items():
-        if k == "screen" or k.startswith("screen.") and not k.endswith(".columns"):
-            for tok in v.split():
-                in_screens.add(tok)
-    for name in opts:
-        if name not in in_screens:
-            err(f"shaders.properties: option {name} is not in any screen")
-    for tok in in_screens:
-        if tok.startswith("[") or tok.startswith("<") or tok == "*":
-            continue
-        if tok not in opts:
-            err(f"shaders.properties: screen references unknown option {tok}")
+    screens = check_menu(opts, props)
     for tok in props.get("sliders", "").split():
         if tok not in opts:
             err(f"shaders.properties: slider references unknown option {tok}")
@@ -225,7 +330,6 @@ def check_menu_and_lang(opts):
         for tok in v.split():
             if tok.startswith("profile."):
                 continue
-            neg = tok.startswith("!")
             name, _, val = tok.lstrip("!").partition("=")
             if name not in opts:
                 err(f"{k}: unknown option {name}")
@@ -238,22 +342,7 @@ def check_menu_and_lang(opts):
                     err(f"{k}: value {val} not allowed for {name} {o['values']}")
             elif o["kind"] != "bool":
                 err(f"{k}: valued option {name} used as a boolean")
-    # languages
-    for lang in ["en_US.lang", "fr_FR.lang"]:
-        lp = read_properties(SHADERS / "lang" / lang)
-        if not lp:
-            err(f"missing lang file {lang}")
-            continue
-        for name in opts:
-            if f"option.{name}" not in lp:
-                err(f"lang/{lang}: missing option.{name}")
-        for k in props:
-            if k.startswith("screen.") and not k.endswith(".columns"):
-                if k not in lp:
-                    err(f"lang/{lang}: missing {k}")
-            if k.startswith("profile."):
-                if k not in lp:
-                    err(f"lang/{lang}: missing {k}")
+    check_lang(opts, props, screens)
     return props
 
 
