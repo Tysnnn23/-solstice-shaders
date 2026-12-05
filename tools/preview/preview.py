@@ -1185,6 +1185,13 @@ SCENES = {
     "lamps_humid": dict(world="lamps", cam=(2.0, 65.6, 8.0), target=(0.0, 65.4, -20.0), time=18000, rain=0.0, wet=1.0),
     # Shadows of the block light (BLOCKLIGHT_SHADOWS / RT_BLOCKLIGHT): a torch behind
     # pillars, a glowstone in the ceiling, red stained glass, an L corridor lit around a corner.
+    # Emitter showcase (world "lights", BLOCKLIGHT_STYLE): small sources on the ground,
+    # lamp blocks side by side (color mixing), a house lit from inside; by day too.
+    "lights_row":  dict(world="lights", cam=(-3.5, 68.0, 5.5), target=(-3.5, 63.5, -9.0), time=18000),
+    "lights_blocks": dict(world="lights", cam=(-0.5, 66.6, -8.5), target=(-0.5, 64.2, -16.5), time=18000),
+    "lights_close": dict(world="lights", cam=(-15.6, 65.3, -12.4), target=(-15.5, 64.4, -16.0), time=18000),
+    "lights_house": dict(world="lights", cam=(23.5, 65.6, 0.5), target=(29.5, 65.0, -0.5), time=18000),
+    "lights_day":  dict(world="lights", cam=(-3.5, 68.0, 5.5), target=(-3.5, 63.5, -9.0), time=6000),
     "lamps_room":  dict(world="lamplab", cam=(6.5, 66.8, 6.5), target=(-3.0, 64.2, -3.0), time=18000),
     "lamps_glass": dict(world="lamplab", cam=(-4.0, 66.6, 6.8), target=(-4.0, 63.8, 0.5), time=18000),
     "lamps_glow":  dict(world="lamplab", cam=(-5.5, 66.5, 4.5), target=(4.5, 64.0, -3.5), time=18000),
@@ -1201,8 +1208,8 @@ SCENES = {
     "pool_rain":   dict(world="poolside", cam=(-5.5, 64.8, -5.0), target=(7.0, 64.2, 1.0), time=11300, rain=1.0),
     "pool_dry":    dict(world="poolside", cam=(-3.0, 64.8, 13.0), target=(7.0, 64.2, 18.0), time=11300),
 }
-WORLD_DIRS = {"beamroom": "world0", "beamroom_planks": "world0", "lamps": "world0", "room": "world0", "gallery": "world0", "gallery_lit": "world0", "leakhouse": "world0", "leakdark": "world0", "overworld": "world0", "sea": "world0", "lab": "world0", "nether": "world-1", "end": "world1", "lamplab": "world0", "poolside": "world0", "cornell": "world0", "cornell_lit": "world0"}
-WORLD_BUILDERS = {"beamroom": S.beamroom, "beamroom_planks": lambda: S.beamroom("planks"), "lamps": S.lamps, "room": S.room, "gallery": S.gallery, "gallery_lit": lambda: S.gallery(True), "leakhouse": S.leakhouse, "leakdark": lambda: S.leakhouse(False), "overworld": S.overworld, "sea": S.sea, "lab": S.lab, "nether": S.nether, "end": S.end, "lamplab": S.lamplab, "poolside": S.poolside, "cornell": S.cornell, "cornell_lit": lambda: S.cornell(True)}
+WORLD_DIRS = {"lights": "world0", "beamroom": "world0", "beamroom_planks": "world0", "lamps": "world0", "room": "world0", "gallery": "world0", "gallery_lit": "world0", "leakhouse": "world0", "leakdark": "world0", "overworld": "world0", "sea": "world0", "lab": "world0", "nether": "world-1", "end": "world1", "lamplab": "world0", "poolside": "world0", "cornell": "world0", "cornell_lit": "world0"}
+WORLD_BUILDERS = {"lights": S.lights, "beamroom": S.beamroom, "beamroom_planks": lambda: S.beamroom("planks"), "lamps": S.lamps, "room": S.room, "gallery": S.gallery, "gallery_lit": lambda: S.gallery(True), "leakhouse": S.leakhouse, "leakdark": lambda: S.leakhouse(False), "overworld": S.overworld, "sea": S.sea, "lab": S.lab, "nether": S.nether, "end": S.end, "lamplab": S.lamplab, "poolside": S.poolside, "cornell": S.cornell, "cornell_lit": lambda: S.cornell(True)}
 
 
 def main():

@@ -7,6 +7,26 @@
 
 // rgb = color with luminance 1, a = relative intensity.
 vec4 emitterLight(int id) {
+#if BLOCKLIGHT_STYLE == 1
+    // Realistic style: color temperatures of the real counterparts (Planckian locus).
+    // Open flames 1850-1950 K, a flame behind glass (lantern) a little whiter, warm
+    // lamp blocks 2400-3000 K; the sea lantern and the end rod are cool white with a
+    // touch of cyan (an underwater prismarine glow); froglights are pale tints.
+    if (id == MAT_TORCH)            return vec4(blackbody(1900.0), 1.0);
+    if (id == MAT_LANTERN)          return vec4(blackbody(2200.0), 1.0);
+    if (id == MAT_FIRE)             return vec4(blackbody(1850.0), 1.1);
+    if (id == MAT_CANDLE)           return vec4(blackbody(1850.0), 0.6);
+    if (id == MAT_JACK_O_LANTERN)   return vec4(blackbody(1950.0), 0.9);
+    if (id == MAT_GLOWSTONE)        return vec4(blackbody(2900.0), 1.0);
+    if (id == MAT_REDSTONE_LAMP)    return vec4(blackbody(2500.0), 0.95);
+    if (id == MAT_SHROOMLIGHT)      return vec4(blackbody(2400.0), 0.9);
+    if (id == MAT_SEA_LANTERN)      return vec4(0.81, 1.03, 1.26, 1.0);   // ~8000 K, a touch of cyan
+    if (id == MAT_END_ROD)          return vec4(1.01, 0.98, 1.14, 0.9);   // ~7000 K
+    if (id == MAT_FROG_OCHRE)       return vec4(vec3(1.2, 0.98, 0.62), 0.9);
+    if (id == MAT_FROG_VERDANT)     return vec4(vec3(0.82, 1.1, 0.72), 0.9);
+    if (id == MAT_FROG_PEARL)       return vec4(vec3(1.12, 0.9, 1.1), 0.9);
+    if (id == MAT_SOUL_FIRE)        return vec4(0.24, 1.18, 1.45, 0.8);
+#endif
     // Flames and incandescent sources (blackbody).
     if (id == MAT_TORCH)            return vec4(blackbody(1900.0), 1.0);
     if (id == MAT_LANTERN)          return vec4(blackbody(2000.0), 1.0);

@@ -30,6 +30,9 @@ flat out vec3 lightColor;
 flat out vec3 sunTransmittance;
 flat out vec3 zenithTransmittance;
 flat out float emissionScale;
+#if BLOCKLIGHT_STYLE == 1
+flat out float lampEmissionScale;
+#endif
 uniform sampler2D colortex3;
 #ifdef USE_ROOM_ESTIMATE
 // The room estimate of composite_taa (lib/lighting/indoor.glsl), from the last frame.
@@ -49,6 +52,13 @@ void main() {
     float exposureNow = texelFetch(colortex3, ivec2(0), 0).a;
     if (!(exposureNow > 0.01 && exposureNow < 100.0)) exposureNow = 4.0;
     emissionScale = EMISSION_STRENGTH * clamp(sqrt(4.0 / exposureNow), 0.6, 2.0);
+#if BLOCKLIGHT_STYLE == 1
+    // Light sources (realistic style): their glowing texels follow the eye adaptation
+    // almost fully, so on screen a white texel is about 4.5 by day, 6 in a cave and 8 at
+    // night (scale * exposure): a lamp stays a bright, readable object whatever the
+    // adaptation, and the tonemap and bloom keep the texture of its darker texels.
+    lampEmissionScale = EMISSION_STRENGTH * 4.5 * pow(exposureNow, -0.85);
+#endif
     sunDir   = normalize(mat3(gbufferModelViewInverse) * sunPosition);
     moonDir  = normalize(mat3(gbufferModelViewInverse) * moonPosition);
     lightDir = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
@@ -126,6 +136,9 @@ flat in vec3 lightColor;
 flat in vec3 sunTransmittance;
 flat in vec3 zenithTransmittance;
 flat in float emissionScale;
+#if BLOCKLIGHT_STYLE == 1
+flat in float lampEmissionScale;
+#endif
 
 /* RENDERTARGETS: 0 */
 layout(location = 0) out vec4 outColor;
@@ -551,6 +564,17 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao, float
 #endif
 
     // Emission.
+#if BLOCKLIGHT_STYLE == 1
+    if (isLampEmitter(g.id)) {
+        // The brightest texels of a light source (the core of a flame, the crystals of a
+        // glowstone) turn white-hot; the others keep the color of the texture.
+        // Square curve: the dim texels still glow a little in their own color, so the
+        // block reads as a source and not as a lit block.
+        float hot = g.emission * g.emission;
+        vec3 glow = mix(g.albedo, vec3(maxOf(g.albedo)), 0.25 * hot);
+        color += glow * hot * lampEmissionScale;
+    } else
+#endif
     color += g.albedo * g.emission * emissionScale;
     return color;
 }

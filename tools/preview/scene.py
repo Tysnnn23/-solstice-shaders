@@ -102,10 +102,33 @@ BLOCKS = [
     # Colour bleeding bench (cornell world).
     ("red_concrete", (136, 136, 136), 1, "solid"),
     ("green_concrete", (138, 138, 138), 1, "solid"),
+    # Light sources of the emitter showcase (world "lights"), on tiles of their own that
+    # look like the vanilla ones: a lit core and darker texels (frames, joints, crust).
+    ("glowstone_tex", (204, 204, 204), _block_id("glowstone"), "solid_emitter"),
+    ("sea_lantern_tex", (205, 205, 205), _block_id("sea_lantern"), "solid_emitter"),
+    ("shroomlight", (206, 206, 206), _block_id("shroomlight"), "solid_emitter"),
+    ("redstone_lamp", (207, 207, 207), _block_id("redstone_lamp", lit="true"), "solid_emitter"),
+    ("jack_o_lantern", (220, 221, 220), _block_id("jack_o_lantern"), "solid_emitter"),
+    ("ochre_froglight", (222, 222, 222), _block_id("ochre_froglight"), "solid_emitter"),
+    ("verdant_froglight", (223, 223, 223), _block_id("verdant_froglight"), "solid_emitter"),
+    ("pearlescent_froglight", (236, 236, 236), _block_id("pearlescent_froglight"), "solid_emitter"),
+    ("soul_torch", (237, 237, 237), _block_id("soul_torch"), "emitter_partial"),
+    ("campfire", (238, 238, 238), _block_id("campfire", lit="true"), "emitter_partial"),
+    ("end_rod", (239, 239, 239), _block_id("end_rod"), "emitter_partial"),
+    ("candles", (252, 252, 252), _block_id("candle", lit="true"), "emitter_partial"),
+    ("torch_tex", (253, 253, 253), _block_id("torch"), "emitter_partial"),
+    ("lantern_tex", (254, 254, 254), _block_id("lantern"), "emitter_partial"),
 ]
 IDX = {b[0]: i for i, b in enumerate(BLOCKS)}
 LIGHT_EMIT = {"torch": 14, "lantern": 15, "soul_lantern": 10, "glowstone": 15, "sea_lantern": 15, "lava": 15,
-              "amethyst_cluster": 5}
+              "amethyst_cluster": 5,
+              "glowstone_tex": 15, "sea_lantern_tex": 15, "shroomlight": 15, "redstone_lamp": 15,
+              "jack_o_lantern": 15, "ochre_froglight": 15, "verdant_froglight": 15, "pearlescent_froglight": 15,
+              "soul_torch": 10, "campfire": 15, "end_rod": 14, "candles": 12, "torch_tex": 14, "lantern_tex": 15}
+# Thin boxes drawn for the small light sources (half width, height); the others: lantern.
+EMITTER_BOX = {"torch": (0.125, 0.62), "torch_tex": (0.0625, 0.62), "soul_torch": (0.0625, 0.62),
+               "end_rod": (0.0625, 1.0), "candles": (0.19, 0.4), "campfire": (0.45, 0.45),
+               "lantern_tex": (0.19, 0.56)}
 
 
 def rng_noise(seed, shape):
@@ -196,7 +219,73 @@ def make_atlas():
     # down to the last level).
     tile(136, (0.56, 0.13, 0.13), 0.03)          # red concrete
     tile(138, (0.29, 0.43, 0.14), 0.03)          # green concrete
+    _emitter_tiles(atlas, rng)
     return atlas
+
+
+def _emitter_tiles(atlas, rng):
+    """Light sources of the emitter showcase (world "lights"), drawn after every other
+    tile (their random noise is unchanged) in the empty 4x4-tile corner of the atlas at
+    tiles 204-207, 220-223, 236-239, 252-255 (mips of the other tiles unchanged up to that
+    size). Patterns modelled on the vanilla textures (sRGB)."""
+    T = 16
+    y, x = np.mgrid[0:T, 0:T]
+
+    def put(i, rgb, alpha=None):
+        tx, ty = (i % 16) * T, (i // 16) * T
+        atlas[ty:ty + T, tx:tx + T, :3] = np.clip(rgb, 0, 1)
+        atlas[ty:ty + T, tx:tx + T, 3] = 1.0 if alpha is None else alpha
+
+    def noise(var):
+        return 1 + (rng.random((T, T, 1)) * 2 - 1) * var
+
+    def col(c):
+        return np.array(c, np.float32)[None, None, :]
+
+    # Glowstone: bright yellow-white crystals in a darker amber-brown crust.
+    blobs = rng.random((T, T))
+    k = np.where(blobs > 0.55, 1.0, np.where(blobs > 0.3, 0.55, 0.25))[..., None]
+    put(204, (col((0.42, 0.28, 0.14)) * (1 - k) + col((1.0, 0.86, 0.52)) * k) * noise(0.08))
+    # Sea lantern: pale cyan-white, four lighter squares with brighter cores, bluish grooves.
+    groove = (x % 8 == 0) | (y % 8 == 0) | (x % 8 == 7) | (y % 8 == 7)
+    core = ((x % 8) >= 3) & ((x % 8) <= 4) & ((y % 8) >= 3) & ((y % 8) <= 4)
+    base = np.where(groove, 0.62, np.where(core, 1.0, 0.86))[..., None]
+    put(205, base * col((0.80, 0.93, 0.92)) * noise(0.04))
+    # Shroomlight: orange with yellow spots.
+    sp = rng.random((T, T)) > 0.72
+    put(206, np.where(sp[..., None], col((1.0, 0.84, 0.48)), col((0.93, 0.52, 0.24))) * noise(0.08))
+    # Lit redstone lamp: warm yellow-orange panes in a dark brown frame and grid.
+    frame = (x == 0) | (y == 0) | (x == 15) | (y == 15) | (x == 5) | (x == 10) | (y == 5) | (y == 10)
+    put(207, np.where(frame[..., None], col((0.36, 0.22, 0.12)), col((0.98, 0.78, 0.46))) * noise(0.06))
+    # Jack o'lantern: pumpkin top (dark orange ribs) and a carved face glowing yellow.
+    ribs = np.where(x % 4 == 0, 0.75, 1.0)[..., None]
+    put(220, col((0.80, 0.45, 0.10)) * ribs * noise(0.06))
+    face = ((y >= 3) & (y <= 5) & (((x >= 3) & (x <= 5)) | ((x >= 10) & (x <= 12)))) | ((y >= 9) & (y <= 11) & (x >= 3) & (x <= 12))
+    put(221, np.where(face[..., None], col((1.0, 0.86, 0.36)), col((0.80, 0.45, 0.10)) * ribs) * noise(0.05))
+    # Froglights: pale tints, a slightly darker rim.
+    rim = ((x == 0) | (y == 0) | (x == 15) | (y == 15))[..., None]
+    for i, c in ((222, (0.98, 0.92, 0.62)), (223, (0.84, 0.96, 0.72)), (236, (0.96, 0.84, 0.92))):
+        put(i, np.where(rim, 0.78, 1.0) * col(c) * noise(0.05))
+    # Soul torch: stick, cyan flame on the top rows.
+    stick = col((0.42, 0.30, 0.16)) * noise(0.1)
+    flame = (y <= 4)[..., None]
+    put(237, np.where(flame, col((0.50, 0.92, 1.0)) * np.where(y <= 1, 1.0, 0.85)[..., None], stick))
+    # Campfire: dark logs at the bottom, orange flame above with a whiter core.
+    logs = (y >= 11)[..., None]
+    fl = np.where(((x >= 5) & (x <= 10) & (y >= 3) & (y <= 8))[..., None], col((1.0, 0.92, 0.66)), col((1.0, 0.62, 0.22)))
+    put(238, np.where(logs, col((0.30, 0.22, 0.14)) * noise(0.1), fl * noise(0.05)))
+    # End rod: white rod, a little warmer base.
+    put(239, np.where((y >= 14)[..., None], col((0.70, 0.62, 0.55)), col((0.97, 0.95, 0.93))) * noise(0.03))
+    # Candles: cream wax, flame on the top rows.
+    put(252, np.where((y <= 3)[..., None], col((1.0, 0.86, 0.50)), col((0.88, 0.84, 0.72)) * noise(0.04)))
+    # Torch: brown stick, yellow flame with a whiter core on the top rows (vanilla-like).
+    tf = np.where(y <= 1, 1.0, np.where(y <= 3, 0.92, 0.80))[..., None] * col((1.0, 0.86, 0.48))
+    put(253, np.where((y <= 5)[..., None], tf, stick))
+    # Lantern: dark iron frame, warm glass with the flame in the middle.
+    glass = (x >= 3) & (x <= 12) & (y >= 4) & (y <= 13)
+    flm = (x >= 6) & (x <= 9) & (y >= 7) & (y <= 11)
+    put(254, np.where(flm[..., None], col((1.0, 0.92, 0.62)),
+                      np.where(glass[..., None], col((0.95, 0.66, 0.32)), col((0.22, 0.21, 0.22)) * noise(0.1))))
 
 
 def make_spec_atlas():
@@ -528,6 +617,46 @@ def lamps():
     for y in (65, 66):
         w.set(10, y, -17, "glass_cutout"); w.set(10, y, -18, "glass_cutout")
     w.set(12, 67, -17, "lantern")
+    return w
+
+
+def lights():
+    """Emitter showcase at night: every kind of light source side by side.
+    Flat ground (white concrete y 63 in the lit area, grass beyond).
+    Row A (z = -6), small sources on the ground, 7 blocks apart (pools apart):
+      x = -21 torch, -14 lantern, -7 soul torch, 0 campfire, 7 end rod, 14 candles.
+    Row B (z = -16), lamp blocks on the ground on a stone base, 5 blocks apart (pools
+      overlap: color mixing): x = -18 glowstone, -13 sea lantern, -8 shroomlight,
+      -3 redstone lamp, 2 jack o'lantern, 7 ochre, 12 verdant, 17 pearlescent froglight.
+    House (x 22..30, z -4..4, y 64..68, planks), open on its west side by a 2-wide door at
+      z 0..1: inside a lantern hanging from the ceiling (27, 67, 2), a soul lantern on the
+      floor at (28, 64, -2) and a sea lantern in the back wall (30, 65, 0)."""
+    w = World(sx=96, sy=32, sz=96, y0=50)
+    for x in range(w.origin[0], w.origin[0] + w.sx):
+        for z in range(w.origin[2], w.origin[2] + w.sz):
+            for y in range(50, 63):
+                w.set(x, y, z, "stone")
+            near = -30 <= x <= 22 and -22 <= z <= 2
+            w.set(x, 63, z, "white_concrete" if near else "grass_block")
+    for x, name in ((-21, "torch_tex"), (-14, "lantern_tex"), (-7, "soul_torch"), (0, "campfire"),
+                    (7, "end_rod"), (14, "candles")):
+        w.set(x, 64, -6, name)
+    for i, name in enumerate(("glowstone_tex", "sea_lantern_tex", "shroomlight", "redstone_lamp",
+                              "jack_o_lantern", "ochre_froglight", "verdant_froglight", "pearlescent_froglight")):
+        x = -18 + 5 * i
+        w.set(x, 64, -16, name)
+    for x in range(22, 31):
+        for z in range(-4, 5):
+            for y in range(64, 69):
+                edge = x in (22, 30) or z in (-4, 4) or y == 68
+                w.set(x, y, z, "planks" if edge else "air")
+            w.set(x, 63, z, "planks")
+    for y in (64, 65):
+        for z in (0, 1):
+            w.set(22, y, z, "air")
+    w.set(27, 67, 2, "lantern_tex")
+    w.set(28, 64, -2, "soul_lantern")
+    w.set(30, 65, 0, "sea_lantern_tex")
     return w
 
 
@@ -957,8 +1086,7 @@ def build_mesh(w):
                                         (0.5 - c[0]) * 64, (0.5 - c[1]) * 64, (0.5 - c[2]) * 64, emit])
                 continue
             # thin box: 4/16 wide, 10/16 tall (torch) or 8/16 (lantern)
-            hw = 0.125 if name == "torch" else 0.22
-            ht = 0.62 if name == "torch" else 0.55
+            hw, ht = EMITTER_BOX.get(name, (0.22, 0.55))
             for (n, corners, tan) in FACES:
                 uv = uvs_for(tile, [(0, 16), (0, 0), (16, 0), (16, 16)] if n[1] == 0 else [(0, 0), (0, 16), (16, 16), (16, 0)])
                 for c, t in zip(corners, uv):

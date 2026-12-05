@@ -91,6 +91,15 @@
 bool isPlant(int id)     { return id >= MAT_GRASS && id <= MAT_PLANT_SOLID; }
 bool isWaving(int id)    { return id >= MAT_GRASS && id <= MAT_LILYPAD; }
 bool isEmitter(int id)   { return id >= MAT_EMITTER_FIRST && id <= MAT_EMITTER_LAST; }
+// Light sources whose glowing texels the realistic block light style (BLOCKLIGHT_STYLE 1)
+// draws at a steady on-screen brightness (see deferred_lighting.glsl).
+bool isLampEmitter(int id) {
+    return id == MAT_TORCH || id == MAT_LANTERN || id == MAT_SOUL_FIRE || id == MAT_FIRE
+        || id == MAT_GLOWSTONE || id == MAT_SEA_LANTERN || id == MAT_END_ROD || id == MAT_REDSTONE_LAMP
+        || id == MAT_SHROOMLIGHT || id == MAT_JACK_O_LANTERN || id == MAT_FROG_OCHRE
+        || id == MAT_FROG_VERDANT || id == MAT_FROG_PEARL || id == MAT_CANDLE || id == MAT_COPPER_FIRE
+        || id == MAT_COPPER_BULB || id == MAT_BEACON;
+}
 bool isTranslucentMat(int id) { return id >= MAT_WATER && id <= MAT_TINTED_GLASS; }
 bool isMetalMat(int id)  { return id == MAT_METAL || id == MAT_METAL_OPENINGS; }
 

@@ -12,6 +12,15 @@
 #define BLOCKLIGHT_TEMP 2300 // [1800 2000 2300 2700 3000 3500 4000 5000]
 #define BLOCKLIGHT_FALLOFF 1.0 // [0.5 0.75 1.0 1.5 2.0]
 #define EMISSION_STRENGTH 4.0 // [1.0 2.0 3.0 4.0 6.0 8.0]
+// Look of the block light (lib/lighting/lighting.glsl, blocklight.glsl, emitters.glsl):
+// 0 = classic (vanilla level -> soft curve, glowing blocks follow the eye halfway),
+// 1 = realistic (windowed inverse square with a short bounced tail, faces turned away
+// from the lamp darker, white-hot centers, lamp blocks keep their texture).
+#define BLOCKLIGHT_STYLE 1 // [0 1]
+// Realistic style: soft light bounced around the lamps (0 = direct light only).
+#define BLOCKLIGHT_BOUNCE 1.0 // [0.0 0.5 1.0 1.5 2.0]
+// Realistic style: color saturation of the block light (1 = pure color temperature).
+#define BLOCKLIGHT_SATURATION 0.8 // [0.5 0.6 0.7 0.8 0.9 1.0]
 #define MIN_LIGHT 1.0 // [0.0 0.5 1.0 2.0 4.0]
 #define VANILLA_AO 0.85 // [0.0 0.25 0.5 0.75 0.85 1.0]
 #define COLORED_LIGHTS

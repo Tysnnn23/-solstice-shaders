@@ -19,6 +19,14 @@ option.BLOCKLIGHT_FALLOFF=Block light falloff
 option.BLOCKLIGHT_FALLOFF.comment=How quickly light fades with distance. Higher = more realistic, darker corners.
 option.EMISSION_STRENGTH=Emission strength
 option.EMISSION_STRENGTH.comment=Brightness of glowing surfaces (lava, glowstone, flames).
+option.BLOCKLIGHT_STYLE=Block light style
+option.BLOCKLIGHT_STYLE.comment=Classic: the soft look of earlier versions. Realistic: each lamp makes a bright pool that fades quickly, white-hot near the flame and colored further away; faces turned away from it are darker; glowing blocks keep their texture.
+value.BLOCKLIGHT_STYLE.0=Classic
+value.BLOCKLIGHT_STYLE.1=Realistic
+option.BLOCKLIGHT_BOUNCE=Bounced lamp light
+option.BLOCKLIGHT_BOUNCE.comment=Realistic style: soft light sent back around a lamp by the walls and the ground. 0 = direct light only, darker between lamps.
+option.BLOCKLIGHT_SATURATION=Lamp color saturation
+option.BLOCKLIGHT_SATURATION.comment=Realistic style: how colored lamp light is. 1 = the pure color temperature (deep orange torches), lower = closer to white, as the eye sees it.
 option.MIN_LIGHT=Minimum cave light
 option.MIN_LIGHT.comment=Faint ambient light so that caves are never completely black.
 option.VANILLA_AO=Block ambient occlusion

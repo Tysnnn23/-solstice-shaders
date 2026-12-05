@@ -45,6 +45,31 @@ float emitterMask(int id, vec3 albedo) {
     return smoothstep(0.55, 0.85, l) * smoothstep(0.05, 0.3, albedo.r - albedo.b + 0.15);
 }
 
+#if BLOCKLIGHT_STYLE == 1
+// Realistic style: emission of a texel of a light source (albedo in sRGB). Lamp blocks
+// glow on their whole face but their darker texels (frames, joints, the crust between
+// the glowstone crystals) much less than the bright ones, so the texture still reads;
+// flames glow on their bright texels only (not the stick, not the lantern frame), the
+// whitest ones most (the core of the flame).
+float emitterMaskRealistic(int id, vec3 albedo) {
+    float l = maxOf(albedo);
+    float lum = luminance(albedo);
+    if (id == MAT_SEA_LANTERN || id == MAT_GLOWSTONE || id == MAT_SHROOMLIGHT
+     || id == MAT_FROG_OCHRE || id == MAT_FROG_VERDANT || id == MAT_FROG_PEARL || id == MAT_REDSTONE_LAMP
+     || id == MAT_BEACON) {
+        float t = smoothstep(0.25, 0.95, lum);
+        return 0.45 + 0.55 * t;
+    }
+    if (id == MAT_END_ROD)          return 0.35 + 0.65 * smoothstep(0.6, 0.95, lum);
+    float core = 0.55 + 0.45 * smoothstep(0.75, 0.98, lum);
+    if (id == MAT_SOUL_FIRE)        return smoothstep(0.45, 0.8, albedo.b + albedo.g * 0.3 - albedo.r * 0.3) * core;
+    if (id == MAT_COPPER_FIRE)      return smoothstep(0.5, 0.85, albedo.g) * core;
+    if (id == MAT_TORCH || id == MAT_LANTERN || id == MAT_FIRE || id == MAT_CANDLE || id == MAT_JACK_O_LANTERN)
+        return smoothstep(0.5, 0.8, l) * smoothstep(0.05, 0.3, albedo.r - albedo.b + 0.15) * core;
+    return emitterMask(id, albedo);
+}
+#endif
+
 Material defaultMaterial(int id, vec3 albedo) {
     Material m = Material(0.12, 0.04, 0.0, 0.0, 0.3);
     if (id == MAT_LEAVES)                        { m.smoothness = 0.38; m.sss = 1.0;  m.porosity = 0.0; }
@@ -62,7 +87,11 @@ Material defaultMaterial(int id, vec3 albedo) {
     else if (id == MAT_ENTITY)                   { m.smoothness = 0.2; m.sss = 0.15; }
 
     if (isEmitter(id)) {
+#if BLOCKLIGHT_STYLE == 1
+        m.emission = emitterMaskRealistic(id, albedo);
+#else
         m.emission = emitterMask(id, albedo);
+#endif
         m.porosity = 0.0;
         if (id == MAT_AMETHYST) { m.smoothness = 0.8; m.f0 = 0.08; }
     }

@@ -19,6 +19,14 @@ option.BLOCKLIGHT_FALLOFF=Atténuation des lumières
 option.BLOCKLIGHT_FALLOFF.comment=Vitesse à laquelle la lumière diminue avec la distance. Plus haut = plus réaliste, coins plus sombres.
 option.EMISSION_STRENGTH=Intensité émissive
 option.EMISSION_STRENGTH.comment=Luminosité des surfaces qui brillent (lave, pierre lumineuse, flammes).
+option.BLOCKLIGHT_STYLE=Style des lumières
+option.BLOCKLIGHT_STYLE.comment=Classique : le rendu doux des versions précédentes. Réaliste : chaque lampe fait une flaque de lumière qui décroît vite, presque blanche près de la flamme et colorée plus loin ; les faces tournées à l'opposé sont plus sombres ; les blocs lumineux gardent leur texture.
+value.BLOCKLIGHT_STYLE.0=Classique
+value.BLOCKLIGHT_STYLE.1=Réaliste
+option.BLOCKLIGHT_BOUNCE=Lumière renvoyée des lampes
+option.BLOCKLIGHT_BOUNCE.comment=Style réaliste : lumière douce renvoyée autour d'une lampe par les murs et le sol. 0 = lumière directe seule, plus sombre entre les lampes.
+option.BLOCKLIGHT_SATURATION=Saturation des lampes
+option.BLOCKLIGHT_SATURATION.comment=Style réaliste : à quel point la lumière des lampes est colorée. 1 = la température de couleur pure (torches orange profond), plus bas = plus proche du blanc, comme l'œil la voit.
 option.MIN_LIGHT=Lumière minimale en grotte
 option.MIN_LIGHT.comment=Légère lumière ambiante pour que les grottes ne soient jamais totalement noires.
 option.VANILLA_AO=Occlusion des blocs
