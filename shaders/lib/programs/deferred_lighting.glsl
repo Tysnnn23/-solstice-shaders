@@ -50,6 +50,7 @@ void main() {
 #ifdef FSH
 #include "/lib/lighting/brdf.glsl"
 #include "/lib/lighting/lighting.glsl"
+#include "/lib/lighting/specular.glsl"
 #include "/lib/lighting/blocklight.glsl"
 #include "/lib/water/waves.glsl"
 #define WETNESS_SHORE_VOXELS
@@ -364,11 +365,12 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao, float
 #endif
 
     vec2 envBrdf = envBrdfApprox(NoV, roughness);
-    vec3 specAlbedo = f0 * envBrdf.x + envBrdf.y;
+    vec3 specAlbedo = (f0 * envBrdf.x + envBrdf.y) * specularTint(NoV, g.f0, g.albedo);
     vec3 color = metal ? vec3(0.0) : g.albedo * diffuse * (1.0 - specAlbedo);
 
-    // Specular highlight from the sun/moon.
-    color += direct * specularGGX(n, v, lightDir, roughness, f0);
+    // Specular highlight from the sun/moon (lib/lighting/specular.glsl).
+    color += direct * sunSpecular(n, v, lightDir, roughness, f0, g.f0, g.albedo,
+                                  maxOf(direct) > 0.0 ? specularAaAlpha2(colortex2, roughness) : 0.0);
 #ifdef SNOW_SPARKLE
     // Snow crystals: each tiny facet faces its own way; the few that mirror the sun
     // towards the eye flash, and others take over as the view moves.
@@ -383,13 +385,13 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao, float
     }
 #endif
 
-    // Sky reflection (no SSR yet), occluded by the skylight.
+    // Sky reflection (no SSR yet), occluded by the skylight and the AO (specular.glsl).
     vec3 r = reflect(-v, n);
     r.y = abs(r.y) * 0.5 + r.y * 0.5; // avoid sampling the dark ground for grazing reflections
     vec3 envSky = mix(sampleSkyView(r), skyIrradiance(r), sqrt(roughness));
     // Smooth surfaces get screen-space reflections in composite instead.
     float ssrShare = ssrCoverage(roughness, metal, g.id, wet.puddle);
-    color += envSky * specAlbedo * skylightFalloff(g.lightmap.y) * ao * (1.0 - ssrShare);
+    color += envSpecular(envSky, specAlbedo, g.lightmap.y, ao, n, g.flatNormal, v, roughness, ambient) * (1.0 - ssrShare);
     // Nearby block lights seen in glossy surfaces (keeps metals readable in caves).
     color += (blockLight + minimumLight() * ao) * specAlbedo;
 

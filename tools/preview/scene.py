@@ -79,6 +79,15 @@ BLOCKS = [
     ("fence", (14, 14, 14), _block_id("oak_fence"), "partial"),
     ("door_open", (14, 14, 14), _block_id("oak_door", open="true", half="lower"), "partial"),
     ("oak_fence", (14, 14, 14), 35, "fence"),
+    # Specular test blocks (gallery world). polished_andesite / gold_block: vanilla
+    # textures (no PBR data); lab_*: tiles with LabPBR specular data (see make_spec_atlas).
+    ("polished_andesite", (25, 25, 25), 31, "solid"),
+    ("gold_block", (26, 26, 26), 30, "solid"),
+    ("lab_iron", (240, 240, 240), 30, "solid"),
+    ("lab_gold", (241, 241, 241), 30, "solid"),
+    ("lab_copper", (242, 242, 242), 30, "solid"),
+    ("lab_marble", (243, 243, 243), 31, "solid"),
+    ("lab_chrome", (244, 244, 244), 30, "solid"),
 ]
 IDX = {b[0]: i for i, b in enumerate(BLOCKS)}
 LIGHT_EMIT = {"torch": 14, "lantern": 15, "soul_lantern": 10, "glowstone": 15, "sea_lantern": 15, "lava": 15,
@@ -143,7 +152,27 @@ def make_atlas():
     tile(22, (0.08, 0.05, 0.12), 0.2)            # obsidian
     tile(23, (0.70, 0.50, 0.90), 0.2, (rng.random((T, T)) > 0.5).astype(np.float32))
     tile(24, (0.45, 0.15, 0.85), 0.3, np.full((T, T), 0.8, np.float32))  # nether portal
+    tile(25, (0.56, 0.57, 0.58), 0.07)           # polished andesite
+    tile(26, (0.98, 0.84, 0.30), 0.08)           # gold block
+    # LabPBR tiles (far from the others in the atlas: no mip bleeding into them).
+    tile(240, (0.92, 0.92, 0.92), 0.03)          # lab iron (tint)
+    tile(241, (1.00, 0.97, 0.90), 0.03)          # lab gold (tint)
+    tile(242, (1.00, 0.95, 0.92), 0.03)          # lab copper (tint)
+    tile(243, (0.90, 0.89, 0.87), 0.05)          # lab marble (dielectric)
+    tile(244, (0.95, 0.95, 0.96), 0.02)          # lab chrome (tint)
     return atlas
+
+
+def make_spec_atlas():
+    """256x256 LabPBR specular atlas: zero (no PBR data) except the lab_* tiles.
+    r = smoothness, g = F0 (230-237 predefined metals), b = porosity/SSS, a = emission (255 = none)."""
+    T = 16
+    spec = np.zeros((256, 256, 4), np.uint8)
+    for i, (smooth, f0) in {240: (0.86, 230), 241: (0.88, 231), 242: (0.84, 234),
+                            243: (0.93, 10), 244: (0.95, 233)}.items():
+        x, y = (i % 16) * T, (i // 16) * T
+        spec[y:y + T, x:x + T] = (int(smooth * 255), f0, 0, 255)
+    return spec
 
 
 TINTS = {"grass_block": (0.48, 0.74, 0.32), "oak_leaves": (0.36, 0.62, 0.22), "short_grass": (0.48, 0.74, 0.32),
@@ -338,6 +367,44 @@ def leakhouse(lights=True):
         w.set(x0 + 1, 65, z0 + 1, "sea_lantern")
         w.set(x0 + 2, 64, z0 + 1, "lantern")
         w.set(x0 + 1, 64, z0 + 2, "torch")
+    return w
+
+
+def gallery(lights=False):
+    """Specular test house on flat ground: a closed room (interior x 0..8, z 0..8) with a
+    polished andesite floor, stone walls and a plank roof, a wide window in the west wall
+    and a small one in the south wall, metal blocks (vanilla iron and gold, LabPBR iron,
+    gold, copper, chrome) along the east wall, a lantern under the roof (lights=True). Outside, south
+    of the house, the same floor and blocks under the open sky (control)."""
+    w = World(sx=96, sy=40, sz=96, y0=44)
+    for x in range(w.origin[0], w.origin[0] + w.sx):
+        for z in range(w.origin[2], w.origin[2] + w.sz):
+            for y in range(44, 63):
+                w.set(x, y, z, "stone")
+            w.set(x, 63, z, "grass_block")
+    for x in range(-1, 10):
+        for z in range(-1, 10):
+            w.set(x, 64, z, "polished_andesite")
+            for y in range(65, 69):
+                edge = x in (-1, 9) or z in (-1, 9)
+                w.set(x, y, z, "stone" if edge else "air")
+            w.set(x, 69, z, "planks")
+    for z in range(2, 7):
+        for y in (66, 67):
+            w.set(-1, y, z, "glass")
+    for x in range(3, 6):
+        for y in (66, 67):
+            w.set(x, y, 9, "glass")
+    for z, name in zip(range(1, 8), ("iron_block", "gold_block", "lab_iron", "lab_gold", "lab_copper", "lab_chrome", "lab_marble")):
+        w.set(8, 65, z, name)
+    if lights:
+        w.set(4, 68, 4, "lantern")
+    # outdoor patio (control): open sky above
+    for x in range(0, 9):
+        for z in range(13, 20):
+            w.set(x, 64, z, "polished_andesite")
+    for x, name in zip(range(1, 8), ("iron_block", "gold_block", "lab_iron", "lab_gold", "lab_copper", "lab_chrome", "lab_marble")):
+        w.set(x, 65, 19, name)
     return w
 
 

@@ -410,7 +410,14 @@ void main() {
             # --pbr: brick relief on every block, to exercise normal mapping and POM.
             nrm = (S.make_pbr_normals() * 255).astype(np.uint8)
             self.default_normal = make_tex(256, 256, "RGBA8", filt=GL_NEAREST, data=nrm.tobytes())
-        self.default_spec = make_tex(1, 1, "RGBA8", data=bytes([0, 0, 0, 0]))
+        # LabPBR specular atlas: no data (zeros) except the lab_* test tiles.
+        spec = S.make_spec_atlas()
+        self.default_spec = glGenTextures(1)
+        glBindTexture(GL_TEXTURE_2D, self.default_spec)
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 256, 256, 0, GL_RGBA, GL_UNSIGNED_BYTE, spec.tobytes())
+        glGenerateMipmap(GL_TEXTURE_2D)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST)
         noise = (np.random.default_rng(1).random((256, 256, 4)) * 255).astype(np.uint8)
         self.noisetex = make_tex(256, 256, "RGBA8", data=noise.tobytes())
 
@@ -1079,9 +1086,25 @@ SCENES = {
     "lab_pen14": dict(world="lab", cam=(12.932, 75.0, -11.726), target=(12.932, 69.0, -11.926), time=10000),
     "lab_pen18": dict(world="lab", cam=(16.484, 75.0, -13.562), target=(16.484, 69.0, -13.762), time=10000),
     "lab_glass_tint": dict(world="lab", cam=(12.6, 67.2, 23.6), target=(15.5, 65, 21.5), time=1500),
+    # Specular (world "gallery"): a closed room with a polished floor, a west window and
+    # metal blocks (vanilla and LabPBR) against the east wall; the same outside (patio).
+    "gallery_in": dict(world="gallery", cam=(7.2, 66.6, 4.5), target=(0.0, 64.6, 4.0), time=4000),
+    "gallery_noon": dict(world="gallery", cam=(7.2, 66.6, 4.5), target=(0.0, 64.6, 4.0), time=6000),
+    "gallery_evening": dict(world="gallery", cam=(7.2, 66.6, 4.5), target=(0.0, 64.6, 4.0), time=11300),
+    "gallery_metals": dict(world="gallery", cam=(3.0, 66.4, 4.0), target=(8.0, 65.3, 4.0), time=4000),
+    "gallery_metals_eve": dict(world="gallery", cam=(3.0, 66.4, 4.0), target=(8.0, 65.3, 4.0), time=11300),
+    "gallery_night": dict(world="gallery_lit", cam=(7.2, 66.6, 4.5), target=(0.0, 64.6, 4.0), time=18000),
+    "gallery_out": dict(world="gallery", cam=(4.5, 66.8, 12.2), target=(4.5, 65.0, 19.5), time=4000),
+    "gallery_out_eve": dict(world="gallery", cam=(4.5, 66.8, 12.2), target=(4.5, 65.0, 19.5), time=11300),
+    "gallery_rain": dict(world="gallery", cam=(7.2, 66.6, 4.5), target=(0.0, 64.6, 4.0), time=6000, rain=1.0, wet=1.0),
+    # Low sun mirrored by the patio floor, then by the top of the LabPBR chrome block.
+    "gallery_glint": dict(world="gallery", cam=(9.6, 66.8, 14.7), target=(4.5, 65.0, 16.0), time=11300, lookGlint=True),
+    "gallery_glint_chrome": dict(world="gallery", cam=(11.7, 67.8, 18.2), target=(6.5, 66.0, 19.5), time=11300, lookGlint=True),
+    "gallery_glint_wet": dict(world="gallery", cam=(9.6, 66.8, 14.7), target=(4.5, 65.0, 16.0), time=11300, lookGlint=True,
+                              rain=0.0, wet=0.05, puddles=0.6),
 }
-WORLD_DIRS = {"leakhouse": "world0", "leakdark": "world0", "overworld": "world0", "sea": "world0", "lab": "world0", "nether": "world-1", "end": "world1"}
-WORLD_BUILDERS = {"leakhouse": S.leakhouse, "leakdark": lambda: S.leakhouse(False), "overworld": S.overworld, "sea": S.sea, "lab": S.lab, "nether": S.nether, "end": S.end}
+WORLD_DIRS = {"gallery": "world0", "gallery_lit": "world0", "leakhouse": "world0", "leakdark": "world0", "overworld": "world0", "sea": "world0", "lab": "world0", "nether": "world-1", "end": "world1"}
+WORLD_BUILDERS = {"gallery": S.gallery, "gallery_lit": lambda: S.gallery(True), "leakhouse": S.leakhouse, "leakdark": lambda: S.leakhouse(False), "overworld": S.overworld, "sea": S.sea, "lab": S.lab, "nether": S.nether, "end": S.end}
 
 
 def main():
