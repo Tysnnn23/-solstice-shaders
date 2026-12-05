@@ -2,6 +2,33 @@
 
 Format : une section par version, la plus récente en haut.
 
+## [1.11.0] — Soleil dans les pièces, lumière par les portes ajourées, eau sans stries blanches, reflets réalistes, monde de test
+Nouveautés et corrections (toutes dans le menu, l'ancien rendu reste disponible) :
+- **Eau : stries blanches corrigées** (nouvel **Aspect de l'eau de près : Réaliste**, Eau, par défaut) :
+  - Les traînées blanches et cyan sur l'eau proche face à un soleil bas venaient de la lueur des crêtes (trop forte sur des vaguelettes de quelques centimètres), d'un ciel reflété sans la teinte du crépuscule et d'un remplaçant des nuages hors écran 4 fois trop lumineux. La lueur suit maintenant l'épaisseur réelle de la crête, le ciel reflété garde la couleur du soir.
+  - **Reflets des rives** : en Élevé et Ultra, si on coupe les reflets RT, un rayon court dans la grille de voxels reflète encore la rive et les arbres (en sombre) là où le reflet d'écran rate, au lieu du ciel. Avec les reflets RT (réglage des profils), rien ne change.
+  - « Classique (1.10) » redonne le rendu de la 1.10.0 à l'identique.
+- **Lumière à travers les portes ajourées** (Lumières, Élevé et Ultra) : les portes et trappes fermées dont la texture a des trous laissent passer la lumière des blocs (portes en chêne, jungle, acacia, cerisier, bambou, cuivre, fer ; trappes en chêne, jungle, acacia, cerisier, bambou, palétuvier, carmin, biscornue, cuivre, fer). Une partie seulement passe : curseur **Perte dans les ouvertures** (5 niveaux par défaut). Les portes et trappes sans trous et les murs arrêtent toujours la lumière. En Performance et Moyen, la lumière vanilla passe déjà par toutes les portes.
+- **Soleil par les fenêtres** :
+  - **Rebond du soleil** (Moyen, Élevé ; Ultra le fait déjà en path tracing) : la tache de soleil au sol éclaire la pièce, avec sa couleur (plancher brun → murs chauds). Curseurs **Force** et **Qualité du rebond du soleil**.
+  - **Lumière du jour en intérieur** (tous les profils ; test de toit précis en Élevé et Ultra, ailleurs l'œil sert de repère quand il est dans une pièce) : sous un vrai toit, la lumière du ciel suit l'ouverture des fenêtres au lieu de la valeur vanilla, 4 à 8 fois trop forte à l'intérieur ; plus de voile bleu sur les murs à l'ombre.
+  - **Adaptation de l'œil en intérieur** : dans une pièce éclairée par le jour, l'œil s'adapte complètement (la pièce n'est plus sombre et grise à côté de la fenêtre) ; plus de teinte de vision nocturne sur les murs à l'ombre. Grottes, tunnels et nuit inchangés.
+  - **Rayons de soleil en intérieur** : un peu de poussière près de l'œil dans les pièces éclairées, les rayons des fenêtres deviennent visibles. Curseur **Poussière en intérieur**.
+  - **Lumière de la pièce** (tous les profils) : la lumière qui entre par les fenêtres fait le tour de la pièce et prend la couleur de ses murs et de son sol : chaude dans une pièce en planches, neutre dans une pièce blanche. Au banc, les pièces de Performance, Moyen et Élevé se rapprochent nettement du path tracing d'Ultra (sol brun au lieu de gris-vert ; écart de niveau ×1,5–1,9 → ×1,3). S'adapte en une seconde environ, comme les yeux.
+- **Reflets réalistes sur toutes les surfaces** :
+  - **Occlusion des reflets** (tous les profils) : sous un toit, un sol poli ou un bloc de métal ne reflète plus le ciel bleu de dehors, mais la pièce autour. Le ciel revient sous une fenêtre ou une porte ouverte.
+  - **Reflets des blocs brillants** : comme les reflets des rives, pour les blocs lisses et le verre quand les reflets RT sont coupés (Élevé et Ultra).
+  - **Métaux LabPBR** : les métaux prédéfinis du standard LabPBR (fer, or, cuivre...) ont leur vraie couleur de reflet, avec l'assombrissement des bords.
+  - **Reflet du disque solaire** : les surfaces très lisses (flaques, verre, LabPBR poli) montrent le soleil à sa vraie taille au lieu d'une tache floue.
+  - **Anticrénelage des reflets** (Moyen, Élevé, Ultra) : moins de pixels qui clignotent sur les reflets du soleil.
+- **Monde de test** (`dist/SolsticeTestWorld-datapack.zip`) : un pack de données construit 28 zones de test dans un monde plat (fuites de lumière, porte en chêne, salon ensoleillé, galerie des reflets, boîte de Cornell, tunnel de 22 lumières, vitraux, 6 lacs, mer, labo d'ombres, forêt, grotte). Un menu cliquable téléporte et règle l'heure et la météo. Voir le README.
+- **Corrections** :
+  - Performance et Moyen : une petite tache de soleil (fenêtre) pouvait disparaître dans l'ombre autour d'elle.
+  - Pas de fuite de soleil mesurée dans une maison fermée (pierre, Performance à Élevé) : les nouvelles pièces plus claires n'en créent pas.
+
+Limites connues : rien n'a encore été vu en jeu, seulement au banc de rendu. La lumière des portes ajourées a besoin de la grille de voxels (Élevé, Ultra). La lumière de la pièce suit ce qu'on regarde (lissée sur une seconde) ; au coucher du soleil en Performance, un mur face à la fenêtre peut sortir un peu trop orange.
+Banc de test : salle (`interior_*`, `cabin_morning`), galerie (`gallery_*`), portes (`leak_holedoor_*`, `leak_trapdoor_*`, `doors_sun*`), eau au soleil bas (`water_sun_*`, `sea_sun_down`), fuites de soleil (`sunleak_*`).
+
 ## [1.10.0] — Pluie réaliste, eau des biomes, ombres réalistes, lumière qui ne traverse plus les murs, nuages, nouveau flou de profondeur
 Nouveautés et corrections (toutes dans le menu, l'ancien rendu reste disponible) :
 - **Pluie** (nouvel **Aspect de la pluie**, Atmosphère) :

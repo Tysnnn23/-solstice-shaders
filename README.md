@@ -6,8 +6,9 @@ Inspiré de Photon, Complementary Unbound et Chocapic13, mais écrit de zéro (v
 ## Ce que fait le pack
 - **Ciel physique** : diffusion Rayleigh/Mie/ozone, couchers de soleil naturels, lune selon ses phases, étoiles, effet Purkinje la nuit.
 - **Ombres réalistes** : pénombre à la taille réelle du soleil (nette au pied, douce au loin), ombre des feuillages, ombres et rayons de lumière colorés à travers le verre, transmission dans les feuilles.
+- **Soleil dans les pièces** : la tache de soleil d'une fenêtre éclaire toute la pièce et prend la couleur des murs et du sol, l'œil s'adapte à l'intérieur, rayons visibles dans la poussière ; les reflets sous un toit montrent la pièce, pas le ciel.
 - **Volumétrique** : godrays à travers les feuilles, brume matinale, brouillard plus dense sous la pluie.
-- **Lumières réalistes** : couleur réelle de chaque source (torche, lanterne, feu des âmes...), lumières colorées qui se mélangent, scintillement des flammes, lumière tenue en main, adaptation de l'œil ; la lumière des blocs ne traverse pas les murs.
+- **Lumières réalistes** : couleur réelle de chaque source (torche, lanterne, feu des âmes...), lumières colorées qui se mélangent, scintillement des flammes, lumière tenue en main, adaptation de l'œil ; la lumière des blocs ne traverse pas les murs, mais passe par les trous des portes et trappes ajourées.
 - **Eau** : réfraction, absorption, caustiques, reflets (SSR), vue sous l'eau, couleur selon le biome, vagues naturelles, flaques et surfaces mouillées, ronds et gouttelettes qui rebondissent sous la pluie.
 - **Nuages** : cumulus volumétriques détaillés (bases grises, bords lumineux), cirrus, ombres des nuages, couche grise sous la pluie, éclairs, ciel différent chaque jour.
 - **Matières** : relief et brillance tirés des textures du jeu (aucun pack de ressources requis), ou packs LabPBR (normal maps, relief POM).
@@ -30,6 +31,7 @@ Inspiré de Photon, Complementary Unbound et Chocapic13, mais écrit de zéro (v
 | Lumières colorées | non | non | 64 blocs | 96 blocs |
 | Nuages | plats | volumétriques ¼ rés. | ½ rés. | ½ rés., plus de pas |
 | Occlusion ambiante | non | SSAO | GTAO | GTAO+ |
+| Soleil dans les pièces | lumière de la pièce | + rebond du soleil (8) | + rebond (12), toits en voxels | path tracing |
 | Reflets SSR | ciel seul | eau | eau + surfaces brillantes | toutes surfaces |
 | Bloom | léger | oui | oui | oui + reflets d'objectif |
 

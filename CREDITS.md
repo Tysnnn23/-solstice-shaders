@@ -102,4 +102,5 @@ Techniques publiques, réimplémentées pour Solstice :
 - **Disque du soleil dans les reflets** — lumière sphérique par point représentatif : B. Karis, *Real Shading in Unreal Engine 4* (SIGGRAPH 2013) ; E. Hammon, *PBR Diffuse Lighting for GGX+Smith Microsurfaces* (GDC 2017).
 - **Anticrénelage des reflets** — Y. Tokuyoshi, A. Kaplanyan, *Improved Geometric Specular Antialiasing* (I3D 2019).
 - **Métaux LabPBR** — F0 et teinte des bords (F82) : N. Hoffman, *Generalization of Adobe's Fresnel Model* (2019) ; A. Kutz et al., *Novel aspects of the Adobe Standard Material* (2021) ; valeurs F0 du standard LabPBR.
+- **Lumière de la pièce** — modèle de la sphère intégrante (méthode « split-flux » de l'éclairage naturel, R. G. Hopkinson et al., *Daylighting*, 1966) : lumière entrée par les ouvertures × ρ/(1−ρ) ; ciel moyen sur l'horizon par harmoniques sphériques (Ramamoorthi & Hanrahan ci-dessus). Estimation de la pièce à l'écran, écrite pour Solstice.
 - **Monde de test** — pack de données écrit pour Solstice (commandes vanilla de la 26.2) ; aucune carte ni structure reprise.
