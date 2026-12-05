@@ -17,6 +17,11 @@
 #define COLORED_LIGHTS
 #define COLORED_LIGHTS_RANGE 0 // [0 1]
 #define DIRECTIONAL_BLOCKLIGHT 0.5 // [0.0 0.25 0.5 0.75 1.0]
+// Walls stop the block light (needs COLORED_LIGHTS): vanilla light that leaves a room by
+// a door, a window or a slab gap and turns back no longer lights the outer walls.
+#define BLOCKLIGHT_OCCLUSION
+// Light levels lost when that light turns around a corner (more = darker outer walls).
+#define BLOCKLIGHT_TURN_LOSS 10 // [3 4 6 8 10 15]
 #define BLOCKLIGHT_FLICKER 0.06 // [0.0 0.03 0.06 0.1 0.15]
 #define HAND_LIGHT
 #define HAND_LIGHT_INTENSITY 1.0 // [0.5 0.75 1.0 1.5 2.0]
@@ -334,6 +339,8 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #ifdef AUTO_EXPOSURE
 #endif
 #ifdef DEBUG_VIEW
+#endif
+#ifdef BLOCKLIGHT_OCCLUSION
 #endif
 
 #endif

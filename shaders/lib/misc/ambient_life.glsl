@@ -23,9 +23,9 @@ uniform usampler3D voxelSampler;
 bool aboveGround(vec3 playerPos) {
     ivec3 v = ivec3(floor(playerToVoxel(playerPos)));
     if (!insideVoxelVolume(v) || v.y < 4) return false;
-    if ((texelFetch(voxelSampler, v, 0).r & VOXEL_SOLID_BIT) != 0u) return false;
+    if (voxelBlocksRays(texelFetch(voxelSampler, v, 0).r)) return false;
     for (int i = 1; i <= 3; ++i) {
-        if ((texelFetch(voxelSampler, v - ivec3(0, i, 0), 0).r & VOXEL_SOLID_BIT) != 0u) return true;
+        if (voxelBlocksRays(texelFetch(voxelSampler, v - ivec3(0, i, 0), 0).r)) return true;
     }
     return false;
 }

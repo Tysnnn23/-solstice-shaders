@@ -58,7 +58,7 @@ VoxelHit traceVoxels(vec3 origin, vec3 dir, int maxSteps, int leafMode, float no
         if (!insideVoxelVolume(cell)) { h.exited = true; return h; }
         uint v = texelFetch(voxelSampler, cell, 0).r;
         if (v == 0u) continue;
-        bool stop = (v & VOXEL_SOLID_BIT) != 0u;
+        bool stop = voxelBlocksRays(v);
         if (!stop && int(v & 255u) == MAT_LEAVES) {
             stop = leafMode == 2 || (leafMode == 1 && fract(noise + float(i) * 0.618034) < 0.5);
         }
@@ -153,6 +153,10 @@ vec3 voxelHitIrradiance(VoxelHit h, vec3 hitPlayer, float skyAccess) {
     // Block light in front of the face that was hit.
     vec4 f = sampleFlood(vec3(h.cell) + h.normal + 0.5);
     float level = maxOf(f.rgb);
+#ifdef USE_DIR_FLOOD
+    // Only the light that moves into that face (BLOCKLIGHT_OCCLUSION).
+    if (level > 0.03) level = occludedVoxelLight(level, h.cell + ivec3(h.normal), h.normal);
+#endif
     if (level > 0.03) irradiance += f.rgb / max(luminance(f.rgb), 1e-4) * blocklightFalloff(level) * BLOCKLIGHT_INTENSITY;
     irradiance += minimumLight();
     return irradiance;

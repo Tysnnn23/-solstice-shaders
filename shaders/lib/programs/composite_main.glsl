@@ -354,7 +354,7 @@ vec3 shadeWater(GBuffer g, ivec2 px, vec2 uv, float depth0, vec3 viewPos0, vec3 
             for (int i = 0; i < 9; ++i) {
                 if (i == 4) continue;
                 ivec3 q = c + ivec3(i % 3 - 1, 0, i / 3 - 1);
-                if ((texelFetch(voxelSampler, q, 0).r & VOXEL_SOLID_BIT) == 0u) continue;
+                if (!voxelBlocksRays(texelFetch(voxelSampler, q, 0).r)) continue;
                 vec2 d = max(max(vec2(q.xz) - vp.xz, vp.xz - vec2(q.xz) - 1.0), 0.0);
                 shoreDist = min(shoreDist, length(d));
             }

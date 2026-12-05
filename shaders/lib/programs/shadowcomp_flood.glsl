@@ -7,6 +7,20 @@
 // 30 blocks away (a sum of sources would). Ping-pong: even frames read floodA, write floodB.
 // The result is used for the *color* of block light; its intensity still comes from
 // the vanilla light level.
+//
+// BLOCKLIGHT_OCCLUSION adds a second, directional flood (dirFloodA/B, same ping-pong):
+// per voxel, the light level travelling in each of the 8 diagonal octants (4 bits each;
+// octant k moves towards -x if bit 0 of k is set, else +x, bit 1 = y, bit 2 = z). Light
+// keeps its octant at a cost of one level per block, so it spreads exactly like vanilla
+// light (Manhattan distance) as long as its path never turns back; switching octant
+// costs BLOCKLIGHT_TURN_LOSS more levels. A face only counts the octants moving into it
+// (lib/lighting/flood.glsl), so light that leaves a room by a door or a window and
+// wraps around to the outer side of the walls is held back, while convex rooms and
+// L-shaped corridors keep their vanilla light. Cells next to an emitter get its light
+// in every octant (the emitter's own faces stay lit).
+//
+// Each work group first copies the block of voxels it reads (its own 8x8x8 cells plus
+// one around) into shared memory: 2 image reads per voxel and volume instead of 6.
 #include "/lib/settings.glsl"
 #include "/lib/common/uniforms.glsl"
 #include "/lib/common/math.glsl"
@@ -28,17 +42,101 @@ layout(r32ui) uniform readonly uimage3D voxelMap;
 layout(rgba16f) uniform image3D floodA;
 layout(rgba16f) uniform image3D floodB;
 
+#ifdef BLOCKLIGHT_OCCLUSION
+#define DIR_FLOOD
+layout(r32ui) uniform uimage3D dirFloodA;
+layout(r32ui) uniform uimage3D dirFloodB;
+#endif
+
+// Shared copy of the previous frame around the work group (10x10x10 cells).
+#define TILE 10
+#define TILE_CELLS 1000
+shared uvec2 tileLight[TILE_CELLS];  // flood rgba as 4 halves
+#ifdef DIR_FLOOD
+shared uint tileDir[TILE_CELLS];     // directional flood (previous frame, shifted)
+shared uint tileEmission[TILE_CELLS];  // emission of the blocks this frame (not shifted)
+#endif
+
+int tileIndex(ivec3 t) { return t.x + TILE * (t.y + TILE * t.z); }
+
 // rgb = light, a = luminance of the part emitted by flames (drives the flicker).
 vec4 readPrevious(ivec3 v, bool even) {
     if (!insideVoxelVolume(v)) return vec4(0.0);
     return even ? imageLoad(floodA, v) : imageLoad(floodB, v);
 }
 
+vec4 tileFlood(ivec3 t) {
+    uvec2 p = tileLight[tileIndex(t)];
+    return vec4(unpackHalf2x16(p.x), unpackHalf2x16(p.y));
+}
+
+#ifdef DIR_FLOOD
+uint readPreviousDir(ivec3 v, bool even) {
+    if (!insideVoxelVolume(v)) return 0u;
+    return even ? imageLoad(dirFloodA, v).r : imageLoad(dirFloodB, v).r;
+}
+
+int octantLevel(uint p, int o) { return int((p >> uint(4 * o)) & 15u); }
+
+// New directional light of a free voxel from its 6 neighbours (tile coordinate t).
+uint propagateOctants(ivec3 t) {
+    const int turnLoss = BLOCKLIGHT_TURN_LOSS;
+    int level[8] = int[8](0, 0, 0, 0, 0, 0, 0, 0);
+    for (int a = 0; a < 3; ++a) {
+        for (int side = 0; side < 2; ++side) {
+            // Light stepping into this voxel along axis a: from the -a neighbour it moves
+            // towards +a (octant bit a clear), from the +a neighbour towards -a (bit set).
+            ivec3 e = ivec3(0); e[a] = side == 0 ? -1 : 1;
+            int u = tileIndex(t + e);
+            uint p = tileDir[u];
+            // Next to an emitter: its light, whatever the direction.
+            int near = int(tileEmission[u]) - 1;
+            int best = 0;
+            for (int o = 0; o < 8; ++o) {
+                if (((o >> a) & 1) != side) continue;
+                int l = octantLevel(p, o);
+                best = max(best, l);
+                level[o] = max(level[o], l - 1);
+            }
+            // Same step, turning to another octant.
+            int turned = best - 1 - turnLoss;
+            for (int o = 0; o < 8; ++o) {
+                if (((o >> a) & 1) != side) continue;
+                level[o] = max(level[o], turned);
+            }
+            // Beside an emitter: its light in every octant.
+            for (int o = 0; o < 8; ++o) level[o] = max(level[o], near);
+        }
+    }
+    uint packedLevels = 0u;
+    for (int o = 0; o < 8; ++o) packedLevels |= uint(clamp(level[o], 0, 15)) << uint(4 * o);
+    return packedLevels;
+}
+#endif
+
 void main() {
-    ivec3 v = ivec3(gl_GlobalInvocationID);
-    if (!insideVoxelVolume(v)) return;
     bool even = (frameCounter & 1) == 0;
     ivec3 shift = ivec3(floor(cameraPosition) - floor(previousCameraPosition));
+
+    // --- shared copy of the previous frame (the volume is a whole number of groups,
+    // so every invocation reaches the barrier) ---
+    ivec3 tileOrigin = ivec3(gl_WorkGroupID) * 8 - 1;
+    for (int i = int(gl_LocalInvocationIndex); i < TILE_CELLS; i += 512) {
+        ivec3 t = ivec3(i % TILE, (i / TILE) % TILE, i / (TILE * TILE));
+        vec4 l = readPrevious(tileOrigin + t + shift, even);
+        tileLight[i] = uvec2(packHalf2x16(l.rg), packHalf2x16(l.ba));
+#ifdef DIR_FLOOD
+        tileDir[i] = readPreviousDir(tileOrigin + t + shift, even);
+        ivec3 q = tileOrigin + t;
+        tileEmission[i] = insideVoxelVolume(q) ? (imageLoad(voxelMap, q).r >> 8u) & 15u : 0u;
+#endif
+    }
+    memoryBarrierShared();
+    barrier();
+
+    ivec3 v = ivec3(gl_GlobalInvocationID);
+    if (!insideVoxelVolume(v)) return;
+    ivec3 t = ivec3(gl_LocalInvocationID) + 1;
 
     uint voxel = imageLoad(voxelMap, v).r;
     int id = int(voxel & 255u);
@@ -48,11 +146,10 @@ void main() {
     // rgb = hue * light level / 15 (brightest channel = level), a = same for flames only.
     vec4 light = vec4(0.0);
     if (!solid) {
-        ivec3 p = v + shift;
         vec4 n[6] = vec4[6](
-            readPrevious(p + ivec3(1, 0, 0), even), readPrevious(p - ivec3(1, 0, 0), even),
-            readPrevious(p + ivec3(0, 1, 0), even), readPrevious(p - ivec3(0, 1, 0), even),
-            readPrevious(p + ivec3(0, 0, 1), even), readPrevious(p - ivec3(0, 0, 1), even));
+            tileFlood(t + ivec3(1, 0, 0)), tileFlood(t - ivec3(1, 0, 0)),
+            tileFlood(t + ivec3(0, 1, 0)), tileFlood(t - ivec3(0, 1, 0)),
+            tileFlood(t + ivec3(0, 0, 1)), tileFlood(t - ivec3(0, 0, 1)));
         float top = 0.0;
         for (int i = 0; i < 6; ++i) top = max(top, maxOf(n[i].rgb));
         if (top > 1.0 / 15.0) {
@@ -87,6 +184,18 @@ void main() {
 
     if (even) imageStore(floodB, v, light);
     else      imageStore(floodA, v, light);
+
+#ifdef DIR_FLOOD
+    // Opaque blocks hold no light; emitters shine in every octant.
+    uint dir = solid ? 0u : propagateOctants(t);
+    if (emission > 0) {
+        for (int o = 0; o < 8; ++o) {
+            if (emission > octantLevel(dir, o)) dir = (dir & ~(15u << uint(4 * o))) | (uint(emission) << uint(4 * o));
+        }
+    }
+    if (even) imageStore(dirFloodB, v, uvec4(dir));
+    else      imageStore(dirFloodA, v, uvec4(dir));
+#endif
 }
 #else
 const ivec3 workGroups = ivec3(1, 1, 1);

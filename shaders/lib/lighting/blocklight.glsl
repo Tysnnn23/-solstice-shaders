@@ -1,5 +1,9 @@
 // Block light shared by deferred and forward shading.
-//  - Intensity: vanilla light level (it already handles occlusion and distance).
+//  - Intensity: vanilla light level. It handles distance and solid walls, but vanilla
+//    light also goes through doors, glass, fences and slab or stair gaps and then wraps
+//    around corners, so a lamp inside a house lights the outer side of its walls. With
+//    BLOCKLIGHT_OCCLUSION the level is limited by the directional flood
+//    (occludedBlockLight in flood.glsl), which holds that light back.
 //  - Color: floodfill volume when COLORED_LIGHTS is on (see shadowcomp_flood.glsl;
 //    rgb = hue * light level / 15, a = the same for flames only),
 //    otherwise one blackbody color.
@@ -13,6 +17,10 @@
 #include "/lib/lighting/emitters.glsl"
 
 #include "/lib/lighting/flood.glsl"
+
+// DIRECTIONAL_BLOCKLIGHT: light on a face = mix(1, dot(normal, light dir) * scale + bias).
+#define DIRBL_WRAP_SCALE 0.5
+#define DIRBL_WRAP_BIAS 1.0
 
 struct BlockLight {
     vec3 color;   // tint with luminance ~1
@@ -41,16 +49,26 @@ BlockLight blockLightAt(vec3 playerPos, vec3 flatNormal, vec3 normal) {
             b.flame = mix(1.0, saturate(f.a / top), edge);
             // Constant-folded away when the option is 0 (float macros cannot go in #if).
             if (DIRECTIONAL_BLOCKLIGHT > 0.0) {
-            vec3 grad = vec3(
-                luminance(sampleFlood(vp + vec3(1, 0, 0)).rgb) - luminance(sampleFlood(vp - vec3(1, 0, 0)).rgb),
-                luminance(sampleFlood(vp + vec3(0, 1, 0)).rgb) - luminance(sampleFlood(vp - vec3(0, 1, 0)).rgb),
-                luminance(sampleFlood(vp + vec3(0, 0, 1)).rgb) - luminance(sampleFlood(vp - vec3(0, 0, 1)).rgb));
+            // Gradient of the light level. Opaque blocks hold no light (0), and one sits
+            // right behind every face: a plain central difference would always point
+            // out of the face. One-sided differences where a neighbour is dark.
+            vec3 grad;
+            for (int a = 0; a < 3; ++a) {
+                vec3 e = vec3(0.0);
+                e[a] = 1.0;
+                float lp = luminance(sampleFlood(vp + e).rgb);
+                float ln = luminance(sampleFlood(vp - e).rgb);
+                bool hp = lp > 1e-4, hn = ln > 1e-4;
+                grad[a] = (hp && hn) ? lp - ln : (hp ? 2.0 * (lp - lum) : (hn ? 2.0 * (lum - ln) : 0.0));
+            }
             float g = length(grad);
             if (g > 1e-9) {
                 vec3 l = grad / g;
                 // Strong gradients = a nearby dominant source; flat fields stay omni.
-                float w = float(DIRECTIONAL_BLOCKLIGHT) * saturate(g / lum * 1.5) * edge;
-                b.dir = mix(1.0, saturate(dot(normal, l) * 0.6 + 0.6), w);
+                // One light level per block (2/15 over the two-block difference) counts
+                // as fully directional.
+                float w = float(DIRECTIONAL_BLOCKLIGHT) * saturate(g * top / lum * 7.5) * edge;
+                b.dir = mix(1.0, saturate(dot(normal, l) * DIRBL_WRAP_SCALE + DIRBL_WRAP_BIAS), w);
             }
             }
         }
@@ -61,6 +79,9 @@ BlockLight blockLightAt(vec3 playerPos, vec3 flatNormal, vec3 normal) {
 
 // Irradiance (divided by pi, like every other light) from the vanilla block lightmap.
 vec3 blockLighting(float lmBlock, vec3 playerPos, vec3 flatNormal, vec3 normal) {
+#ifdef USE_DIR_FLOOD
+    lmBlock = occludedBlockLight(lmBlock, playerPos, flatNormal);
+#endif
     float intensity = blocklightFalloff(lmBlock) * BLOCKLIGHT_INTENSITY;
     if (intensity <= 0.0) return vec3(0.0);
     BlockLight b = blockLightAt(playerPos, flatNormal, normal);

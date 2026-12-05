@@ -1,7 +1,8 @@
 // Voxel volume around the player used by the colored-light floodfill.
 // The shadow pass writes one uint per block into `voxelMap` (cleared every frame):
 //   bits 0-7  material id (block.properties), bits 8-11 vanilla light emission (0-15),
-//   bit 12    opaque full block (stops light),
+//   bit 12    opaque full block (stops light; partial blocks such as slabs, stairs and
+//             open doors are stored without it, see voxelBlocksRays),
 //   bits 13-30 average albedo of the block, sRGB 6:6:6 (read by the path tracer).
 // Leaves are stored without the solid bit when PATH_TRACING or RT_REFLECTIONS is on:
 // the floodfill ignores them, the ray tracers treat them as a (partial) occluder.
@@ -26,6 +27,14 @@ const float voxelDistance = 64.0;
 #endif
 
 #define VOXEL_SOLID_BIT 4096u
+// Partial blocks (MAT_PARTIAL in lib/common/materials.glsl: slabs, stairs, open doors...)
+// are stored without the solid bit: light goes through them, rays and the ground tests
+// do not.
+#define VOXEL_PARTIAL_ID 35u
+
+bool voxelBlocksRays(uint v) {
+    return (v & VOXEL_SOLID_BIT) != 0u || (v & 255u) == VOXEL_PARTIAL_ID;
+}
 
 // Player-space position -> voxel coordinate (continuous, voxel centers at .5).
 vec3 playerToVoxel(vec3 playerPos) {
