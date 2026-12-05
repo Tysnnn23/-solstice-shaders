@@ -24,6 +24,12 @@ uniform sampler2D colortex4;
 #endif
 #include "/lib/clouds/clouds.glsl"
 #include "/lib/lighting/flood.glsl"
+#if defined INDOOR_SHAFTS && defined WORLD_OVERWORLD
+// Dust in the air of a room by day (lib/lighting/indoor.glsl): denser than the haze
+// outside, near the eye only, so the landscape seen through a window keeps its own air.
+#define USE_INDOOR_DUST
+#include "/lib/lighting/indoor.glsl"
+#endif
 
 #if defined USE_FLOOD && defined FOG_BLOCKLIGHT
 #define FOG_FLOOD
@@ -36,6 +42,10 @@ flat out vec3 lightDir;
 flat out vec3 lightColor;
 flat out vec3 ambientRadiance;
 flat out float mist;
+#ifdef USE_INDOOR_DUST
+flat out float dustSigma;
+flat out vec3 dustAmbient;
+#endif
 
 void main() {
     gl_Position = ftransform();
@@ -51,6 +61,12 @@ void main() {
     // Isotropic in-scatter of skylight: average sky radiance over the sphere.
     ambientRadiance = 0.5 * (skyIrradiance(vec3(0.0, 1.0, 0.0)) + skyIrradiance(vec3(0.0, -1.0, 0.0)));
     float eyeSky = eyeSkyLight();
+#ifdef USE_INDOOR_DUST
+    // About 0.6% of the light scattered per block (dusty indoor air), and the dust lit by
+    // the sky light that really reaches the room, which is little.
+    dustSigma = 0.006 * INDOOR_DUST * indoorDaylight();
+    dustAmbient = ambientRadiance * pow(eyeSky, 2.6) * indoorSkyFalloff(eyeSky);
+#endif
     ambientRadiance *= eyeSky * eyeSky;
 }
 #endif
@@ -62,6 +78,10 @@ flat in vec3 lightDir;
 flat in vec3 lightColor;
 flat in vec3 ambientRadiance;
 flat in float mist;
+#ifdef USE_INDOOR_DUST
+flat in float dustSigma;
+flat in vec3 dustAmbient;
+#endif
 
 /* RENDERTARGETS: 5 */
 layout(location = 0) out vec4 outVolumetric;
@@ -213,6 +233,15 @@ void main() {
   #else
         float sigma = mediumDensity(medium, p.y + cameraPosition.y);
   #endif
+        vec3 ambientHere = ambientRadiance;
+  #ifdef USE_INDOOR_DUST
+        // Within the room: fades out between 6 and 16 blocks from the eye.
+        float dust = dustSigma * (1.0 - smoothstep(6.0, 16.0, t));
+        if (dust > 0.0) {
+            ambientHere = (ambientRadiance * sigma + dustAmbient * dust) / (sigma + dust);
+            sigma += dust;
+        }
+  #endif
         if (sigma < 1e-7) continue;
 
         vec3 sc = mix(shadowStart, shadowEnd, t / maxDist);
@@ -228,7 +257,7 @@ void main() {
   #endif
 
         float stepT = exp(-sigma * dt);
-        vec3 radiance = (sunScatter * visible + ambientRadiance + fogBlockLight(p)) * albedo;
+        vec3 radiance = (sunScatter * visible + ambientHere + fogBlockLight(p)) * albedo;
   #ifdef WORLD_END
         radiance += flashScatter * albedo;
   #endif

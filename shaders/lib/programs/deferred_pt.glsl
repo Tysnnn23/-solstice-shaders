@@ -14,6 +14,11 @@
 // The result is averaged over time (bilinear reprojection, up to PT_HISTORY frames) and
 // filtered in deferred lighting (lib/lighting/path_traced.glsl).
 //
+// Without path tracing, SUN_BOUNCE uses the same pass, buffers, history and filter for
+// the sunlight bounced by sunlit surfaces under cover (reflective shadow map,
+// lib/lighting/sun_bounce.glsl): colortex10 then holds that bounce light only, added to
+// the sky ambient by deferred lighting instead of replacing it.
+//
 // Outputs (bottom-left quarter, persistent):
 //   colortex10 rgb = indirect irradiance (divided by pi, like skyIrradiance), a = frames accumulated
 //   colortex11 r = linear depth, gb = flat normal (octahedral), a = weight of the path-traced
@@ -58,13 +63,24 @@ flat in vec3 lightColor;
 #include "/lib/lighting/emitters.glsl"
 #include "/lib/lighting/voxel_rt.glsl"
 
+// What this pass computes: path-traced light, else the sun bounce (same choice as
+// lib/lighting/path_traced.glsl), else nothing.
+#if defined USE_VOXEL_RT && defined PATH_TRACING
+#define GI_PATH_TRACED
+#elif defined SUN_BOUNCE && defined USE_SHADOWS && defined WORLD_OVERWORLD
+#define GI_SUN_BOUNCE
+#include "/lib/common/encoding.glsl"
+#include "/lib/clouds/clouds.glsl"
+#include "/lib/lighting/sun_bounce.glsl"
+#endif
+
 uniform sampler2D colortex1;
 uniform sampler2D colortex2;
 uniform sampler2D colortex10;
 uniform sampler2D colortex11;
 uniform sampler2D depthtex0;
 
-#if defined RT_BLOCKLIGHT && defined USE_FLOOD
+#if defined RT_BLOCKLIGHT && defined USE_FLOOD && defined GI_PATH_TRACED
 #define USE_RT_BLOCKLIGHT
 uniform sampler2D colortex12;
 uniform usampler3D lightBinSampler;
@@ -78,8 +94,11 @@ layout(location = 0) out vec4 outGi;
 layout(location = 1) out vec4 outData;
 #endif
 
-#if defined USE_VOXEL_RT && defined PATH_TRACING
+#if defined GI_PATH_TRACED || defined GI_SUN_BOUNCE
 const float PT_HISTORY = 24.0;
+#endif
+
+#ifdef GI_PATH_TRACED
 
 // Cosine-weighted direction around n.
 vec3 cosineHemisphere(vec3 n, vec2 xi) {
@@ -156,7 +175,7 @@ vec3 traceRadiance(vec3 originPlayer, vec3 dir, float skyAccess, float leafNoise
 }
 #endif
 
-#if defined USE_RT_BLOCKLIGHT && defined USE_VOXEL_RT && defined PATH_TRACING
+#ifdef USE_RT_BLOCKLIGHT
 // Ray-traced block light: is the light of the nearby blocks blocked on its way here?
 // Up to 8 lights are drawn among those listed in the 27 bins around the point
 // (lib/lighting/voxel.glsl), one is kept with a probability proportional to the light
@@ -238,7 +257,7 @@ void main() {
     float depth = texelFetch(depthtex0, px, 0).r;
     if (depth >= 1.0 || isHand(depth)) return;
 
-#if defined USE_VOXEL_RT && defined PATH_TRACING
+#if defined GI_PATH_TRACED || defined GI_SUN_BOUNCE
     GBuffer g = decodeGBuffer(texelFetch(colortex1, px, 0), texelFetch(colortex2, px, 0));
     if (g.id == 0 || g.id == MAT_HAND) return;
     vec2 uv = (vec2(px) + 0.5) / viewSize;
@@ -248,6 +267,7 @@ void main() {
     outData.r = dist;
     outData.gb = encodeNormal(g.flatNormal);
 
+#ifdef GI_PATH_TRACED
     // Fade out towards the border of the voxel volume.
     vec3 vp = playerToVoxel(playerPos);
     vec3 edgeDist = min(vp, vec3(VOXEL_SIZE) - vp);
@@ -258,6 +278,12 @@ void main() {
     // Sky the surface can see at all (0 deep underground): rays that leave the volume
     // horizontally in a cave must not bring the daylight sky back.
     float skyAccess = smoothstep(0.0, 0.55, g.lightmap.y);
+#else
+    // Sun bounce: as far as the shadow map reaches (faded over its last eighth).
+    float weight = 1.0 - smoothstep(0.75, 0.875, dist / shadowDistance);
+    if (weight <= 0.0) return;
+    outData.a = weight;
+#endif
 
     // --- history: bilinear reprojection, each tap checked on its own ---
     vec4 hist = vec4(0.0);  // rgb = irradiance, a = frames it holds
@@ -353,6 +379,15 @@ void main() {
     float count = haveHist ? min(hist.a + 1.0, PT_HISTORY) : 1.0;
 
     vec3 radiance = vec3(0.0);
+#ifdef GI_SUN_BOUNCE
+    if (maxOf(lightColor) > 1e-5) {
+        float dither = ignTemporal(gl_FragCoord.xy, frameCounter);
+        float dither2 = fract(ign(gl_FragCoord.xy + vec2(47.0, 13.0)) + r1(frameCounter & 1023));
+        radiance = sunBounce(playerPos, g.flatNormal, lightDir, dither, dither2) * lightColor;
+        // The clouds shade the whole neighbourhood alike.
+        radiance *= cloudShadow(playerPos + cameraPosition, lightDir);
+    }
+#else
     // Pitch-dark places (no sky, no block light around): nothing to gather, skip the rays.
     float localLight = skyAccess + maxOf(sampleFlood(vp + g.flatNormal * 2.0).rgb) * 4.0 + g.lightmap.x;
     if (localLight > 0.01) {
@@ -375,6 +410,7 @@ void main() {
         }
         radiance /= float(rays);
     }
+#endif
 
 #ifdef USE_RT_BLOCKLIGHT
     vec2 blockVis = vec2(0.0);
@@ -392,11 +428,14 @@ void main() {
     // --- temporal accumulation ---
     vec3 gi = radiance;
     if (haveHist) {
+#ifdef GI_PATH_TRACED
         // Clamp lone very bright samples (sky through a small gap) against the history.
+        // (The sun bounce is bounded by construction, see SUN_BOUNCE_SOFT.)
         float histLum = luminance(hist.rgb);
         float lum = luminance(radiance);
         float cap = histLum * 6.0 + 0.05;
         if (count > 4.0 && lum > cap) radiance *= cap / lum;
+#endif
         gi = mix(hist.rgb, radiance, 1.0 / count);
 #ifdef USE_RT_BLOCKLIGHT
         blockVis = mix(blockHist, blockVis, 1.0 / count);

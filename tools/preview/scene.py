@@ -79,6 +79,10 @@ BLOCKS = [
     ("fence", (14, 14, 14), _block_id("oak_fence"), "partial"),
     ("door_open", (14, 14, 14), _block_id("oak_door", open="true", half="lower"), "partial"),
     ("oak_fence", (14, 14, 14), 35, "fence"),
+    # Plain glass as the game draws it: cutout layer (gbuffers_terrain, shadow), clear
+    # pane (alpha 0) inside an opaque frame, faces between two glass blocks culled.
+    ("glass_cutout", (25, 25, 25), 22, "cutout_glass"),
+    ("white_concrete", (26, 26, 26), 1, "solid"),
 ]
 IDX = {b[0]: i for i, b in enumerate(BLOCKS)}
 LIGHT_EMIT = {"torch": 14, "lantern": 15, "soul_lantern": 10, "glowstone": 15, "sea_lantern": 15, "lava": 15,
@@ -143,6 +147,12 @@ def make_atlas():
     tile(22, (0.08, 0.05, 0.12), 0.2)            # obsidian
     tile(23, (0.70, 0.50, 0.90), 0.2, (rng.random((T, T)) > 0.5).astype(np.float32))
     tile(24, (0.45, 0.15, 0.85), 0.3, np.full((T, T), 0.8, np.float32))  # nether portal
+    # Vanilla-like plain glass: opaque light frame, clear inside, two short white streaks.
+    gc = np.zeros((T, T), np.float32); gc[0, :] = gc[-1, :] = gc[:, 0] = gc[:, -1] = 1.0
+    for k in range(3):
+        gc[3 + k, 4 - k] = gc[9 + k, 12 - k] = 1.0
+    tile(25, (0.80, 0.88, 0.90), 0.03, gc)       # glass (cutout)
+    tile(26, (0.81, 0.82, 0.80), 0.03)           # white concrete
     return atlas
 
 
@@ -338,6 +348,43 @@ def leakhouse(lights=True):
         w.set(x0 + 1, 65, z0 + 1, "sea_lantern")
         w.set(x0 + 2, 64, z0 + 1, "lantern")
         w.set(x0 + 1, 64, z0 + 2, "torch")
+    return w
+
+
+def room():
+    """Interior lighting bench: closed houses on flat ground, sunlight through windows.
+    House A (x 0..10, z 0..8): white walls, plank floor and ceiling, interior 9 x 7 x 4.
+      East wall (x = 10): two 2x2 plain glass windows (morning sun). West wall (x = 0):
+      one 2x2 window (evening sun). South wall (z = 8): a closed door. No block light.
+    House B (z -20..-12): the same with plank walls and a stone floor (a darker room),
+      north of A so neither shades the other's windows."""
+    w = World(sx=96, sy=40, sz=64, y0=48)
+    w.origin = np.array([-32, 48, -28])
+    for x in range(w.origin[0], w.origin[0] + w.sx):
+        for z in range(w.origin[2], w.origin[2] + w.sz):
+            for y in range(48, 62):
+                w.set(x, y, z, "stone")
+            w.set(x, 62, z, "dirt")
+            w.set(x, 63, z, "grass_block")
+    for z0, wall, floor in ((0, "white_concrete", "planks"), (-20, "planks", "stone")):
+        x0 = 0
+        for x in range(x0, x0 + 11):
+            for z in range(z0, z0 + 9):
+                w.set(x, 63, z, floor if 0 < x - x0 < 10 and 0 < z - z0 < 8 else wall)
+                for y in range(64, 69):
+                    edge = x in (x0, x0 + 10) or z in (z0, z0 + 8)
+                    if y == 68:
+                        w.set(x, y, z, "planks")
+                    elif edge:
+                        w.set(x, y, z, wall)
+                    else:
+                        w.set(x, y, z, "air")
+        for y in (65, 66):
+            for z in (2, 3, 5, 6):
+                w.set(x0 + 10, y, z0 + z, "glass_cutout")
+            for z in (3, 4):
+                w.set(x0, y, z0 + z, "glass_cutout")
+        w.set(x0 + 5, 64, z0 + 8, "door"); w.set(x0 + 5, 65, z0 + 8, "door")
     return w
 
 
@@ -617,8 +664,8 @@ def build_mesh(w):
                 nkind = BLOCKS[nb][3]
                 if nkind in ("solid", "solid_emitter"):
                     continue
-                if nb == bid and kind in ("translucent", "cutout"):
-                    if kind == "translucent":
+                if nb == bid and kind in ("translucent", "cutout", "cutout_glass"):
+                    if kind in ("translucent", "cutout_glass"):
                         continue
             if name == "water" and n[1] == 1:
                 drop = 0.11

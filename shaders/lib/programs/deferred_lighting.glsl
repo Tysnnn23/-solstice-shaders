@@ -57,6 +57,10 @@ void main() {
 #include "/lib/lighting/ssr.glsl"
 #include "/lib/clouds/clouds.glsl"
 #include "/lib/lighting/path_traced.glsl"
+#if defined INDOOR_SKY && defined USE_FLOOD && defined WORLD_OVERWORLD && !defined USE_PATH_TRACING
+#define USE_INDOOR_SKY
+#include "/lib/lighting/indoor.glsl"
+#endif
 #if defined SHADOWS && !defined WORLD_NETHER
 #define USE_SHADOWS
 #include "/lib/lighting/shadow_space.glsl"
@@ -316,10 +320,20 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao, float
     }
     // Ambient sky light, occluded by the skylight lightmap and AO.
     vec3 ambient = skyIrradiance(n) * skylightFalloff(g.lightmap.y) * aoColor;
+    float canopyShade = 1.0;
 #if defined CANOPY_SHADE && AO_MODE > 0
     // Foliage and roofs overhead hide most of the sky (see canopyCover in deferred_ao).
-    ambient *= 1.0 - 0.6 * canopy;
+    canopyShade = 1.0 - 0.6 * canopy;
 #endif
+    // Sky light that really reaches a point under a roof (lib/lighting/indoor.glsl).
+    float indoorSky = 1.0;
+#ifdef USE_INDOOR_SKY
+    if (g.lightmap.y < 13.5 / 15.0 && !lodSurface) {
+        indoorSky = mix(1.0, indoorSkyFalloff(g.lightmap.y), roofCover(playerPos, g.flatNormal));
+    }
+#endif
+    // Under a roof the canopy estimate and the indoor falloff see the same occluder.
+    ambient *= min(canopyShade, indoorSky);
     // Block light: vanilla intensity, floodfill color and direction, flame flicker,
     // plus the light held in hand.
     vec3 blockLight = blockLighting(g.lightmap.x, playerPos, g.flatNormal, n);
@@ -338,6 +352,14 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao, float
   #endif
         float fineAo = mix(1.0, g.ao, vanillaAoWeight * 0.5) * pow(ssao, AO_STRENGTH * 0.5);
         ambient = mix(ambient, pt.rgb * multiBounceAo(fineAo, g.albedo), pt.a);
+    }
+#elif defined USE_SUN_BOUNCE
+    // Sunlight sent back by sunlit surfaces under cover (window patches, cave mouths),
+    // added to the sky light. A broad light: only the small contact shadows of the AO.
+    if (g.id != MAT_HAND && !lodSurface) {
+        vec4 bounce = samplePathTraced(gl_FragCoord.xy, -playerToView(playerPos).z, g.flatNormal);
+        float fineAo = mix(1.0, g.ao, vanillaAoWeight * 0.5) * pow(ssao, AO_STRENGTH * 0.5);
+        ambient += bounce.rgb * bounce.a * multiBounceAo(fineAo, g.albedo);
     }
 #endif
     diffuse += ambient;
@@ -389,7 +411,7 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao, float
     vec3 envSky = mix(sampleSkyView(r), skyIrradiance(r), sqrt(roughness));
     // Smooth surfaces get screen-space reflections in composite instead.
     float ssrShare = ssrCoverage(roughness, metal, g.id, wet.puddle);
-    color += envSky * specAlbedo * skylightFalloff(g.lightmap.y) * ao * (1.0 - ssrShare);
+    color += envSky * specAlbedo * skylightFalloff(g.lightmap.y) * indoorSky * ao * (1.0 - ssrShare);
     // Nearby block lights seen in glossy surfaces (keeps metals readable in caves).
     color += (blockLight + minimumLight() * ao) * specAlbedo;
 

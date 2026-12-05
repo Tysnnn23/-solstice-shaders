@@ -42,6 +42,18 @@
 // Ray-traced shadows of the block light (needs PATH_TRACING): every surface casts a ray
 // towards the torches and lamps around it.
 //#define RT_BLOCKLIGHT
+// Sunlight bounced by sunlit surfaces under cover (a patch of sun through a window, the
+// floor of a cave mouth) lights the room around them: reflective shadow map, without
+// path tracing (which already bounces the sun). Needs SHADOWS.
+#define SUN_BOUNCE
+#define SUN_BOUNCE_STRENGTH 1.0 // [0.5 0.75 1.0 1.25 1.5 2.0 3.0]
+// Points of the shadow map gathered per (half-resolution) pixel and frame.
+#define SUN_BOUNCE_SAMPLES 12 // [6 8 12 16 24]
+// Daylight indoors (lib/lighting/indoor.glsl): under a roof the sky light fades the way
+// it does through real windows, much faster than the vanilla light, so the patch of sun
+// and its bounce carry the room. Needs COLORED_LIGHTS (roof test in the voxel volume);
+// path tracing finds it by itself.
+#define INDOOR_SKY
 
 // ---------------------------------------------------------------- Shadows & occlusion
 #define SHADOWS
@@ -67,6 +79,9 @@ const float shadowDistance = 160.0; // [64.0 96.0 128.0 160.0 192.0 224.0 256.0]
 #define SCREEN_GODRAYS
 #define GODRAY_STRENGTH 1.5 // [0.5 0.75 1.0 1.5 2.0 3.0 4.0]
 #define UNDERWATER_RAYS
+// Dust in the air of a room by day: the sunbeams of the windows show. Needs VOLUMETRIC_LIGHT.
+#define INDOOR_SHAFTS
+#define INDOOR_DUST 1.0 // [0.5 1.0 1.5 2.0 3.0]
 
 // ---------------------------------------------------------------- Water & reflections
 #define WATER_WAVES
@@ -223,6 +238,9 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #define TAA_SHARPNESS 0.4 // [0.0 0.2 0.4 0.6 0.8 1.0]
 #define AUTO_EXPOSURE
 #define EXPOSURE_SPEED 1.0 // [0.5 1.0 2.0 4.0]
+// In a room by day the eye adapts fully to the room (the patch of sun and the windows stay
+// bright). Outdoors, at night and in caves the adaptation stays partial.
+#define INDOOR_ADAPTATION
 #define TONEMAP 0 // [0 1]
 #define AGX_LOOK 1 // [0 1 2]
 #define EXPOSURE_BIAS 0.0 // [-2.0 -1.5 -1.0 -0.5 0.0 0.5 1.0 1.5 2.0]
@@ -385,6 +403,14 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #ifdef ALTOCUMULUS
 #endif
 #ifdef COOL_MOONLIGHT
+#endif
+#ifdef SUN_BOUNCE
+#endif
+#ifdef INDOOR_SKY
+#endif
+#ifdef INDOOR_SHAFTS
+#endif
+#ifdef INDOOR_ADAPTATION
 #endif
 
 #endif
