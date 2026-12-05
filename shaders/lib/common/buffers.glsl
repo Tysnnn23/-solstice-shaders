@@ -45,8 +45,11 @@
  colortex11 RGBA16F         half   yes         Path tracing / sun bounce data: r = linear depth, gb = flat normal
                                                (octahedral), a = weight of the result (0 outside the voxel
                                                volume, or beyond the shadow map for the sun bounce).
- colortex12 RG16F           half   yes         Ray-traced block light (RT_BLOCKLIGHT): r = visible share accumulated,
+ colortex12 RGBA16F         half   yes         Ray-traced block light (RT_BLOCKLIGHT): r = visible share accumulated,
                                                g = share of frames with a light in reach.
+                                               Light variant (BLOCKLIGHT_SHADOWS, without path tracing): rgb = light
+                                               let through (tinted by glass) x share of frames with a light in reach,
+                                               a = that share (lib/lighting/block_shadows.glsl).
 
  Shadow buffers (shadow pass, shadowMapResolution, see lib/programs/shadow.glsl):
  shadowcolor0 RGBA8  (default) rgb = transmittance of the closest translucent caster,
@@ -73,7 +76,7 @@ const int colortex8Format = R11F_G11F_B10F;
 const int colortex9Format = RGBA16F;
 const int colortex10Format = RGBA16F;
 const int colortex11Format = RGBA16F;
-const int colortex12Format = RG16F;
+const int colortex12Format = RGBA16F;
 
 const bool colortex0Clear = false;
 const bool colortex1Clear = true;

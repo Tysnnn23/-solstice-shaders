@@ -48,6 +48,13 @@
 // Ray-traced shadows of the block light (needs PATH_TRACING): every surface casts a ray
 // towards the torches and lamps around it.
 //#define RT_BLOCKLIGHT
+// Shadows of the torches, lanterns and lamps without path tracing (needs COLORED_LIGHTS):
+// one ray per (half-resolution) pixel and frame towards one of the lights around, soft
+// shadows averaged over frames. RT_BLOCKLIGHT replaces it while PATH_TRACING is on.
+#define BLOCKLIGHT_SHADOWS
+// Share of the block light a shadow takes away (the rest stands for the light bounced
+// by the room).
+#define BLOCKLIGHT_SHADOW_STRENGTH 0.7 // [0.5 0.6 0.7 0.8 0.9 1.0]
 // Sunlight bounced by sunlit surfaces under cover (a patch of sun through a window, the
 // floor of a cave mouth) lights the room around them: reflective shadow map, without
 // path tracing (which already bounces the sun). Needs SHADOWS.
@@ -119,6 +126,12 @@ const float shadowDistance = 160.0; // [64.0 96.0 128.0 160.0 192.0 224.0 256.0]
 #define WATER_MIST_DENSITY 1.0 // [0.5 1.0 1.5 2.0 3.0]
 #define WATER_CAUSTICS
 #define CAUSTICS_STRENGTH 1.0 // [0.5 0.75 1.0 1.5 2.0]
+// Sunlight mirrored by the water ripples on the walls, the underside of bridges and piers
+// and the hulls of boats next to it, strongest with a low sun (needs COLORED_LIGHTS: the
+// water is found in its voxel volume). Strength 1.0 = the Fresnel reflectance of water;
+// the default is a little above it, the ambient light of shaded undersides being generous.
+#define WATER_REFLECTED_CAUSTICS
+#define REFLECTED_CAUSTICS_STRENGTH 1.5 // [0.5 0.75 1.0 1.5 2.0 3.0]
 #define CLOUD_REFLECTIONS
 // Where screen-space reflections miss, the water traces a short ray through the block
 // volume of the colored lights: the shore and the trees are mirrored instead of the
@@ -464,6 +477,10 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #ifdef INDOOR_SHAFTS
 #endif
 #ifdef INDOOR_ADAPTATION
+#endif
+#ifdef BLOCKLIGHT_SHADOWS
+#endif
+#ifdef WATER_REFLECTED_CAUSTICS
 #endif
 
 #endif

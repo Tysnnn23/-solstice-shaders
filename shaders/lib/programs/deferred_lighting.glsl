@@ -109,6 +109,8 @@ flat in float roomness;
 #include "/lib/lighting/shadow_space.glsl"
 #include "/lib/lighting/shadows.glsl"
 #endif
+// Sunlight mirrored by the water nearby (WATER_REFLECTED_CAUSTICS): defines USE_REFLECTED_CAUSTICS.
+#include "/lib/water/reflected_caustics.glsl"
 
 uniform sampler2D colortex1;
 uniform sampler2D colortex2;
@@ -361,6 +363,13 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao, float
 #endif
         diffuse += transmitted * g.sss * SSS_STRENGTH * 0.22 * mix(1.0, phase, 0.6) * linearStep(0.0, 0.25, g.lightmap.y);
     }
+#ifdef USE_REFLECTED_CAUSTICS
+    // Sunlight mirrored by the water nearby, rippling (lib/water/reflected_caustics.glsl).
+    if (!lodSurface && g.id != MAT_HAND) {
+        float pixelSize = length(playerPos) * 2.0 / (viewSize.y * gbufferProjection[1][1]);
+        diffuse += waterReflectedLight(playerPos, g.flatNormal, n, g.lightmap.y, lightDir, lightColor, pixelSize);
+    }
+#endif
     // Inside a room (lib/lighting/indoor.glsl): under a roof (voxel volume), else covered
     // and near the eye while the eye itself is in a room (not a dense forest).
     float indoor = 0.0;
@@ -407,6 +416,12 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao, float
     // Block light: vanilla intensity, floodfill color and direction, flame flicker,
     // plus the light held in hand.
     vec3 blockLight = blockLighting(g.lightmap.x, playerPos, g.flatNormal, n);
+#ifdef BLOCK_SHADOWS_FILTER
+    // Shadows of the block light, light variant (BLOCKLIGHT_SHADOWS, lib/lighting/block_shadows.glsl).
+    if (g.id != MAT_HAND && !lodSurface && maxOf(blockLight) > 1e-5) {
+        blockLight *= sampleBlockShadowLite(gl_FragCoord.xy, -playerToView(playerPos).z, g.flatNormal, playerPos);
+    }
+#endif
 #ifdef USE_PATH_TRACING
     // Path-traced sky light and bounce light: the rays already found the large-scale
     // occlusion, AO only adds the small contact shadows.

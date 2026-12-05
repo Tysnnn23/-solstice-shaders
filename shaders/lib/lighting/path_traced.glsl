@@ -125,4 +125,10 @@ vec4 samplePathTracedBlock(vec2 fragCoord, float dist, vec3 flatNormal, bool wan
 #endif
 #endif
 
+// Light variant of the block light shadows (BLOCKLIGHT_SHADOWS): read from the same pass.
+#if defined BLOCK_SHADOWS_LITE && defined USE_FLOOD
+#define BLOCK_SHADOWS_FILTER
+#include "/lib/lighting/block_shadows.glsl"
+#endif
+
 #endif

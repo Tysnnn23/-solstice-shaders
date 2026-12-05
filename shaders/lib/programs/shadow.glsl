@@ -60,13 +60,13 @@ flat out float dragonAlpha;  // 1 = not a dying dragon
 #endif
 #ifdef VOXELIZE
 layout(r32ui) uniform writeonly uimage3D voxelMap;
-#ifdef VOXEL_COLORS
+#if defined VOXEL_COLORS || defined BLOCK_SHADOWS_LITE
 uniform sampler2D gtexture;
 #endif
 #ifdef RT_REFLECTIONS
 layout(r32ui) uniform writeonly uimage3D voxelTex;
 #endif
-#ifdef RT_BLOCKLIGHT
+#ifdef LIGHT_BINS
 layout(r32ui) uniform uimage3D lightBins;
 layout(r32ui) uniform uimage3D lightFlags;
 
@@ -102,13 +102,28 @@ void voxelize(vec3 playerPos, int id) {
 #endif
     bool partial = fullCube && (id == MAT_PARTIAL || openings);
     bool solid = fullCube && !(id >= MAT_GRASS && id <= MAT_TINTED_GLASS) && id != MAT_PARTIAL && !openings;
-#ifdef RT_BLOCKLIGHT
+#ifdef LIGHT_BINS
     if (emission > 0) registerLight(v, emission);
 #endif
-#ifdef WET_SHORE
-    // Water blocks are marked (not solid, no light): the sand next to them gets wet.
+#if defined WET_SHORE || defined WATER_REFLECTED_CAUSTICS
+    // Water blocks are marked (not solid, no light): the sand next to them gets wet, the
+    // sun mirrored by the water ripples on the walls around (WATER_REFLECTED_CAUSTICS).
     if (id == MAT_WATER && emission == 0) {
         imageStore(voxelMap, v, uvec4(encodeVoxel(MAT_WATER, 0, false)));
+        return;
+    }
+#endif
+#ifdef BLOCK_SHADOWS_LITE
+    // Glass and ice (not solid): the light they let through, as the shadow pass computes it
+    // for the sun (fragment stage below), stored as sqrt in the color bits. The shadow
+    // rays of the block light take its tint (lib/lighting/block_shadows.glsl).
+    if (voxelIsGlass(id) && emission == 0) {
+        vec4 avg = textureLod(gtexture, mc_midTexCoord, 4.0);
+        vec3 c = srgbToLinear(avg.rgb * gl_Color.rgb);
+        vec3 hue = c / max(maxOf(c), 1e-3);
+        vec3 transmit = mix(vec3(1.0), hue, saturate(avg.a * 1.6)) * (1.0 - 0.35 * avg.a);
+        if (id == MAT_TINTED_GLASS) transmit = vec3(0.04);
+        imageStore(voxelMap, v, uvec4(encodeVoxel(id, 0, false, sqrt(transmit))));
         return;
     }
 #endif

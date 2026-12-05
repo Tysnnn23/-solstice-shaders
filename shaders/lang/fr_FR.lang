@@ -193,6 +193,10 @@ option.GLASS_REFRACTION.comment=Ce qu'on voit à travers la glace est déformé 
 option.WATER_CAUSTICS=Caustiques
 option.WATER_CAUSTICS.comment=Motifs de lumière mouvants au fond, concentrés par les vagues.
 option.CAUSTICS_STRENGTH=Force des caustiques
+option.WATER_REFLECTED_CAUSTICS=Reflets dansants
+option.WATER_REFLECTED_CAUSTICS.comment=La lumière du soleil renvoyée par les vaguelettes de l'eau ondule sur les murs, sous les ponts et les pontons et sur la coque des bateaux, comme au bord d'une piscine. Plus forte avec un soleil bas, faible sous la pluie. Seulement près d'une vraie étendue d'eau, au soleil. Nécessite les lumières colorées.
+option.REFLECTED_CAUSTICS_STRENGTH=Force des reflets dansants
+option.REFLECTED_CAUSTICS_STRENGTH.comment=Intensité de la lumière du soleil renvoyée par l'eau. 1.0 = physique (l'eau renvoie 2 % de la lumière venue d'en haut, jusqu'à 40 % en lumière rasante).
 option.SSR_MODE=Réflexions en espace écran
 option.SSR_MODE.comment=Reflets du décor (pas seulement du ciel). Désactivé = ciel seul.
 value.SSR_MODE.0=Désactivé (ciel seul)
@@ -364,6 +368,10 @@ option.PT_MOTION_FILTER=Stabilité en mouvement
 option.PT_MOTION_FILTER.comment=Path tracing : les zones qui viennent d'apparaître (caméra qui bouge, bord de l'écran, objet qui s'écarte) reprennent la lumière des surfaces voisines et reçoivent plus de rayons et un filtre plus large, au lieu de grésiller quelques images.
 option.RT_BLOCKLIGHT=Lumière des blocs en ray tracing
 option.RT_BLOCKLIGHT.comment=Torches, lanternes et lampes projettent de vraies ombres : chaque surface lance des rayons vers les lumières proches et s'assombrit quand un bloc est sur le chemin. Nécessite le path tracing.
+option.BLOCKLIGHT_SHADOWS=Ombres des lampes
+option.BLOCKLIGHT_SHADOWS.comment=Torches, lanternes et lampes projettent des ombres douces (piliers, meubles, murs devant elles), nettes au pied d'un objet et plus floues plus loin ; le verre coloré les teinte. Un rayon par pixel vers une des lumières proches, moyenné sur quelques images : bien plus léger que la lumière des blocs en ray tracing, qui la remplace quand le path tracing est actif. Nécessite les lumières colorées.
+option.BLOCKLIGHT_SHADOW_STRENGTH=Noirceur des ombres des lampes
+option.BLOCKLIGHT_SHADOW_STRENGTH.comment=Part de la lumière qu'une ombre de lampe retire. Le reste tient lieu de la lumière renvoyée par la pièce. Vaut aussi pour les endroits éclairés seulement par-delà un coin.
 option.RT_REFLECTIONS=Reflets en ray tracing
 option.RT_REFLECTIONS.comment=L'eau et les blocs brillants reflètent aussi ce qui est hors de l'écran ou caché (derrière vous, sous la caméra), avec les vraies textures des blocs, éclairés par le soleil, le ciel et les lumières. Nécessite les lumières colorées.
 option.RT_STEPS=Portée des reflets

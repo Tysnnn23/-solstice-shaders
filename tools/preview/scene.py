@@ -545,6 +545,91 @@ def lab():
     return w
 
 
+def lamps():
+    """Block light shadow bench (BLOCKLIGHT_SHADOWS): rooms dug in solid stone (no sky light).
+    Room A: interior x -7..7, z -7..7, y 64..67, white concrete floor (y 63), stone walls.
+      A torch on the floor at (-4, 64, -4) with a full-height stone pillar at (-1, *, -1) and
+      a short one (1 block) at (-4, 64, -1); a glowstone in the ceiling at (5, 68, -5) with
+      a 3-high pillar at (4, *, -3); a 2-high row of red stained glass at z = 3, x -6..-2;
+      a lantern at (6, 64, 6) by the doorway.
+      East wall: a doorway at (8, 64..65, 5) to an L corridor (z = 5, x 9..13, then x = 13,
+      z 4..-3) that only gets the light coming around the corner."""
+    w = World(sx=64, sy=32, sz=64, y0=48)
+    w.origin = np.array([-32, 48, -32])
+    w.has_sky = False
+    w.b[:, :, :] = IDX["stone"]
+    for x in range(-7, 8):
+        for z in range(-7, 8):
+            w.set(x, 63, z, "white_concrete")
+            for y in range(64, 68):
+                w.set(x, y, z, "air")
+    for y in range(64, 68):
+        w.set(-1, y, -1, "stone")
+    w.set(-4, 64, -1, "stone")
+    for y in range(64, 67):
+        w.set(4, y, -3, "stone")
+    for x in range(-6, -1):
+        for y in (64, 65):
+            w.set(x, y, 3, "red_stained_glass")
+    w.set(-4, 64, -4, "torch")
+    w.set(5, 68, -5, "glowstone")
+    w.set(6, 64, 6, "lantern")
+    for y in (64, 65):
+        w.set(8, y, 5, "air")
+        for x in range(9, 14):
+            w.set(x, y, 5, "air")
+        for z in range(-3, 5):
+            w.set(13, y, z, "air")
+    for x in range(9, 14):
+        w.set(x, 63, 5, "white_concrete")
+    for z in range(-3, 5):
+        w.set(13, 63, z, "white_concrete")
+    return w
+
+
+def poolside():
+    """Reflected caustics bench (WATER_REFLECTED_CAUSTICS): flat ground (grass top y 62).
+    Pool A x -6..6, z -6..6 (water y 60..62, surface 62.89, sand bottom), for the evening
+    sun (west, a little south):
+      a white concrete wall along its east edge (x = 7, faces west, y 62..67), a plank
+      bridge across it from north to south (x = 0, y 64: underside 1.1 above the water), a
+      low plank pier (y 63, x -6..-3, z 4..5), an overhang from the east wall (planks y 66,
+      x 4..6, z -6..-3) and a plank box floating at (-3..-1, 63, -4) (a hull).
+    Pool B x 24..34, z -6..6, for the morning sun: a white wall along its west edge (x = 23).
+    Dry control: the same wall as pool A at x = 7, z 14..22, over grass, no water."""
+    w = World(sx=96, sy=40, sz=96, y0=44)
+    for x in range(w.origin[0], w.origin[0] + w.sx):
+        for z in range(w.origin[2], w.origin[2] + w.sz):
+            for y in range(44, 61):
+                w.set(x, y, z, "stone")
+            w.set(x, 61, z, "dirt")
+            w.set(x, 62, z, "grass_block")
+    for x0, x1 in ((-6, 7), (24, 35)):
+        for x in range(x0, x1):
+            for z in range(-6, 7):
+                w.set(x, 58, z, "sand")
+                w.set(x, 59, z, "sand")
+                for y in (60, 61, 62):
+                    w.set(x, y, z, "water")
+    for y in range(62, 68):
+        for z in range(-7, 8):
+            w.set(7, y, z, "white_concrete")
+            w.set(23, y, z, "white_concrete")
+        for z in range(14, 23):
+            w.set(7, y, z, "white_concrete")
+    for z in range(-6, 7):
+        w.set(0, 64, z, "planks")
+    for x in range(-6, -2):
+        for z in (4, 5):
+            w.set(x, 63, z, "planks")
+    for x in range(4, 7):
+        for z in range(-6, -2):
+            w.set(x, 66, z, "planks")
+    for x in range(-3, 0):
+        w.set(x, 63, -4, "planks")
+    return w
+
+
 def sea():
     """Open ocean with a sandy bottom and one small island (sun glint and reflection tests)."""
     w = World(sx=192, sy=40, sz=192, y0=44)

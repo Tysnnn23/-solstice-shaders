@@ -1131,9 +1131,26 @@ SCENES = {
     "gallery_glint_chrome": dict(world="gallery", cam=(11.7, 67.8, 18.2), target=(6.5, 66.0, 19.5), time=11300, lookGlint=True),
     "gallery_glint_wet": dict(world="gallery", cam=(9.6, 66.8, 14.7), target=(4.5, 65.0, 16.0), time=11300, lookGlint=True,
                               rain=0.0, wet=0.05, puddles=0.6),
+    # Shadows of the block light (BLOCKLIGHT_SHADOWS / RT_BLOCKLIGHT): a torch behind
+    # pillars, a glowstone in the ceiling, red stained glass, an L corridor lit around a corner.
+    "lamps_room":  dict(world="lamps", cam=(6.5, 66.8, 6.5), target=(-3.0, 64.2, -3.0), time=18000),
+    "lamps_glass": dict(world="lamps", cam=(-4.0, 66.6, 6.8), target=(-4.0, 63.8, 0.5), time=18000),
+    "lamps_glow":  dict(world="lamps", cam=(-5.5, 66.5, 4.5), target=(4.5, 64.0, -3.5), time=18000),
+    "lamps_corridor": dict(world="lamps", cam=(13.5, 65.6, -2.6), target=(11.0, 64.4, 5.0), time=18000),
+    "lamps_room_mv": dict(world="lamps", cam=(6.0, 66.8, 6.9), target=(-3.0, 64.2, -3.0), time=18000,
+                          moveFrom=((6.5, 66.8, 6.5), (-3.0, 64.2, -3.0), 23)),
+    # Sunlight mirrored by the water (WATER_REFLECTED_CAUSTICS): pool with walls, a bridge, a
+    # pier, an overhang and a floating box; a dry wall as control.
+    "pool_evening": dict(world="poolside", cam=(-5.5, 64.8, -5.0), target=(7.0, 64.2, 1.0), time=11300),
+    "pool_morning": dict(world="poolside", cam=(34.5, 64.8, 6.0), target=(23.0, 64.2, 0.0), time=700),
+    "pool_noon":   dict(world="poolside", cam=(-5.5, 64.8, -5.0), target=(7.0, 64.2, 1.0), time=6000),
+    "pool_bridge": dict(world="poolside", cam=(-4.0, 63.4, -5.5), target=(1.0, 64.0, 1.5), time=11300),
+    "pool_night":  dict(world="poolside", cam=(-5.5, 64.8, -5.0), target=(7.0, 64.2, 1.0), time=18000),
+    "pool_rain":   dict(world="poolside", cam=(-5.5, 64.8, -5.0), target=(7.0, 64.2, 1.0), time=11300, rain=1.0),
+    "pool_dry":    dict(world="poolside", cam=(-3.0, 64.8, 13.0), target=(7.0, 64.2, 18.0), time=11300),
 }
-WORLD_DIRS = {"room": "world0", "gallery": "world0", "gallery_lit": "world0", "leakhouse": "world0", "leakdark": "world0", "overworld": "world0", "sea": "world0", "lab": "world0", "nether": "world-1", "end": "world1"}
-WORLD_BUILDERS = {"room": S.room, "gallery": S.gallery, "gallery_lit": lambda: S.gallery(True), "leakhouse": S.leakhouse, "leakdark": lambda: S.leakhouse(False), "overworld": S.overworld, "sea": S.sea, "lab": S.lab, "nether": S.nether, "end": S.end}
+WORLD_DIRS = {"lamps": "world0", "poolside": "world0", "room": "world0", "gallery": "world0", "gallery_lit": "world0", "leakhouse": "world0", "leakdark": "world0", "overworld": "world0", "sea": "world0", "lab": "world0", "nether": "world-1", "end": "world1"}
+WORLD_BUILDERS = {"lamps": S.lamps, "poolside": S.poolside, "room": S.room, "gallery": S.gallery, "gallery_lit": lambda: S.gallery(True), "leakhouse": S.leakhouse, "leakdark": lambda: S.leakhouse(False), "overworld": S.overworld, "sea": S.sea, "lab": S.lab, "nether": S.nether, "end": S.end}
 
 
 def main():
