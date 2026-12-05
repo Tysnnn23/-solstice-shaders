@@ -35,11 +35,20 @@ Inspiré de Photon, Complementary Unbound et Chocapic13, mais écrit de zéro (v
 
 Les profils ne visent pas une carte graphique précise : Performance pour les machines modestes, Moyen et Haute pour les cartes de milieu de gamme, Ultra (path tracing) pour le haut de gamme. Aucun chiffre de FPS n'est annoncé tant qu'il n'a pas été mesuré en jeu. Chaque effet reste réglable à la main dans les écrans du menu.
 
+## Monde de test
+`dist/SolsticeTestWorld-datapack.zip` construit un terrain d'essai pour le shader (Minecraft 26.2) :
+1. Crée un monde **Plat** (préréglage « Classique »), **commandes activées**, mode Créatif.
+2. Avant de le créer : **Packs de données** → glisse le zip dans la fenêtre → passe-le à droite (« Sélectionnés »).
+3. En jeu : `/function solstice:construire` (environ 20 s), puis `/function solstice:menu`.
+
+Le menu donne des boutons cliquables pour aller à chaque zone, changer l'heure (de l'aube à minuit, ou la figer) et la météo (pluie, orage). Zones : maison à lampes (fuite de lumière), maison ouverte, boîte de Cornell et pièce éclairée par un trou (path tracing), tunnel de 22 lumières colorées, cubes de verre, salle des vitraux (godrays colorés), murs de verre, matériaux, 6 lacs de biomes différents, mer avec ponton, laboratoire d'ombres, forêt, grotte souterraine avec puits de lumière.
+
 ## Développement
 - `python3 tools/validate.py` : compile chaque programme pour chaque profil (glslang), vérifie le menu, les traductions et les buffers. `--gl` compile aussi avec le pilote OpenGL.
 - `python3 tools/gen_programs.py` : régénère les fichiers fins `world*/` à partir de `shaders/lib/programs/`.
 - `python3 tools/gen_noise.py` : régénère la texture de bruit 3D des nuages.
 - `python3 tools/package.py` : construit `dist/Solstice-<version>.zip` (version lue dans `CHANGELOG.md`).
+- `python3 tools/testworld/gen_testworld.py` : régénère le pack de données du monde de test.
 - `tools/preview/` : banc de rendu hors jeu (scènes de test simplifiées, aucune valeur de FPS représentative).
 
 Les règles du projet sont dans `CLAUDE.md`, les skills dans `.claude/skills/`.
