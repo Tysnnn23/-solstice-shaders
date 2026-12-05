@@ -2,7 +2,7 @@
 
 Format : une section par version, la plus récente en haut.
 
-## [1.10.0] — Pluie réaliste, eau des biomes, ombres réalistes, lumière qui ne traverse plus les murs, nouveau flou de profondeur
+## [1.10.0] — Pluie réaliste, eau des biomes, ombres réalistes, lumière qui ne traverse plus les murs, nuages, nouveau flou de profondeur
 Nouveautés et corrections (toutes dans le menu, l'ancien rendu reste disponible) :
 - **Pluie** (nouvel **Aspect de la pluie**, Atmosphère) :
   - Les gouttes ne sont plus des fils blancs : 1,6 à 4 mm, longueur donnée par leur vitesse de chute, éclairées par le ciel, le sol et les lampes autour. Elles sont un peu plus sombres qu'un ciel clair et grises sur fond sombre ; blanches seulement pendant un éclair. Curseur **Opacité des gouttes**.
@@ -24,6 +24,13 @@ Nouveautés et corrections (toutes dans le menu, l'ancien rendu reste disponible
   - **Ombre des feuillages** (Moyen, Élevé, Ultra) : ombre douce et large sous les arbres, les toits et les avancées.
   - **Rayons de lumière colorés par le verre** : la lumière volumétrique, les rayons sous l'eau et les godrays d'écran lisent la carte d'ombres colorée. Un vitrail colore le rayon, le verre teinté le bloque. La fine ligne éclairée le long des ombres de verre a disparu.
 - **Profondeur de champ** réécrite (toujours désactivée par défaut) : flou réaliste qui suit le FOV, sans grain ni halo ; la main, le paysage vu à travers une vitre ou de l'eau restent nets. Mise au point Iris, **autofocus de zone** ou **manuelle**.
+- **Ciel et nuages** :
+  - **Style des nuages « détaillé »** (par défaut) : cumulus plus denses, sommets éclairés et bases grises, bords lumineux et lueur près du soleil, lumière du ciel par-dessus et du sol par-dessous. La marche ralentit à la surface du nuage : plus de stries. Sous la pluie, le plafond garde des zones épaisses et minces et pend en rouleaux.
+  - **Saturation du ciel** (réglable, 1,3 par défaut) : bleu du jour plus profond, sans changer la lumière reçue par le terrain.
+  - **Halo lumineux du soleil** : un halo large et doux autour du disque.
+  - **Clair de lune froid** : la lumière de la lune est légèrement bleutée (plus de nuit brunâtre sous une lune basse) ; les nuages de nuit gardent des sommets argentés.
+  - **Altocumulus** : couche de petits nuages, expérimentale et désactivée par défaut.
+  - Correction : les étoiles ne s'affichent plus en plein jour.
 - **Nuit** : les lucioles (les « lumières jaunes ») deviennent une option à part, **désactivée** dans tous les profils. Étoiles plus blanches, planètes plus neutres avec un halo plus petit.
 
 Performances, sans changement d'image (au plus 1/255 d'écart mesuré) : bloom (final −64 %, composite8 −74 %), ombres (filtre écourté dans l'ombre profonde), propagation de la lumière, suréchantillonnage des nuages et de la lumière volumétrique, reflets, path tracing d'Ultra. Au banc (rendu logiciel, indicatif) : −13 % en Élevé et Ultra, −26 % en Performance, à rendu égal.
