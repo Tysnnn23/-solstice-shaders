@@ -28,11 +28,11 @@ vec3 minimumLight() {
 // `night` (lib/atmosphere/atmosphere.glsl, 0 by day). NIGHT_STYLE 1: under the open night
 // sky the sky itself is the ambient light. The cave floor light, as strong as a third of
 // the full moon, filled the moon shadows and made every night a dim overcast day: it
-// fades where the sky is open (a share stays, so moonless nights remain readable).
+// fades where the sky is open (a share stays, so moonless nights are not pure black).
 vec3 minimumLightSky(float sky, float night) {
 #if NIGHT_STYLE == 1
     if (night > 0.0) {
-        float open = night * 0.6 * skylightFalloff(sky);
+        float open = night * 0.85 * skylightFalloff(sky);
         return vec3(0.55, 0.65, 1.0) * (0.0012 * MIN_LIGHT) * (1.0 - open) + vec3(0.25, 0.3, 0.25) * nightVision * 0.25;
     }
 #endif

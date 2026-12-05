@@ -202,8 +202,9 @@ void main() {
                    * (1.0 - smoothstep(0.0012, 0.004, avgLum));
     if (nightOut > 0.0) {
         target *= mix(1.0, 1.3 * NIGHT_BRIGHTNESS, nightOut);
-        // Overcast and rainy nights are the darkest: the eye gets less far.
-        maxExposure = mix(maxExposure, 200.0 * NIGHT_BRIGHTNESS * (1.0 - 0.5 * rainStrength), nightOut);
+        // The eye never fully adapts: a moonless night stays dark (the full moon does not
+        // reach this ceiling). Overcast and rainy nights are the darkest.
+        maxExposure = mix(maxExposure, 140.0 * NIGHT_BRIGHTNESS * (1.0 - 0.3 * rainStrength), nightOut);
     }
 #endif
     target = clamp(target, 0.08, maxExposure);
