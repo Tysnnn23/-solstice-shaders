@@ -116,7 +116,20 @@ const float shadowDistance = 160.0; // [64.0 96.0 128.0 160.0 192.0 224.0 256.0]
 #define LENS_WATER
 // Depth of field: out-of-focus blur around the point looked at.
 //#define DOF
-#define DOF_STRENGTH 1.0 // [0.5 0.75 1.0 1.5 2.0 3.0]
+// Lens aperture (blocks): size of the blur. 0.10 matches the old default at FOV 70.
+#define DOF_APERTURE 0.10 // [0.03 0.05 0.07 0.10 0.15 0.20 0.30]
+// Largest blur radius, as a fraction of the screen height.
+#define DOF_MAX_BLUR 0.016 // [0.008 0.012 0.016 0.024 0.032]
+// Focus: 0 = Iris (centre of the screen), 1 = area autofocus, 2 = manual distance.
+#define DOF_FOCUS_MODE 1 // [0 1 2]
+// Manual focus distance (blocks), DOF_FOCUS_MODE 2.
+#define DOF_FOCUS_DIST 8 // [1 2 3 4 6 8 12 16 24 32 48 64 128 256]
+// Autofocus reaction time (seconds), DOF_FOCUS_MODE 1.
+#define DOF_FOCUS_SPEED 0.35 // [0.1 0.2 0.35 0.5 1.0]
+// Half-life (seconds) of the Iris centre depth smoothing, DOF_FOCUS_MODE 0.
+const float centerDepthHalflife = 1.5; // [0.5 1.0 1.5 2.0 3.0 5.0]
+// Largest number of taps per (half-resolution) pixel of the blur.
+#define DOF_SAMPLES 32 // [16 24 32 48 64]
 // Motion blur along the camera movement.
 //#define MOTION_BLUR
 #define MOTION_BLUR_STRENGTH 1.0 // [0.5 0.75 1.0 1.5 2.0]

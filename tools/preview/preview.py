@@ -590,7 +590,8 @@ void main() {
             lightningBoltPosition=tuple(sc["bolt"]) + (1,) if "bolt" in sc else (0, 0, 0, 0), endFlashIntensity=sc.get("endFlash", 0.0),
             endFlashPosition=v3 @ (np.array(sc.get("flashDir", (0.0, 1.0, 0.0))) / np.linalg.norm(sc.get("flashDir", (0.0, 1.0, 0.0)))) * 100,
             temperature=0.8, rainfall=0.4, humiditySmooth=0.4, coldSmooth=sc.get("cold", 0.0), biome_precipitation=1,
-            centerDepthSmooth=0.5 + 0.5 * ((far + 0.05) / (far - 0.05) - 2 * far * 0.05 / ((far - 0.05) * sc.get("focus", 30.0))),
+            centerDepthSmooth=(self.center_depth if sc.get("autofocus") and getattr(self, "center_depth", None) is not None else
+                               0.5 + 0.5 * ((far + 0.05) / (far - 0.05) - 2 * far * 0.05 / ((far - 0.05) * sc.get("focus", 30.0)))),
             dhProjection=self.dh_proj, dhProjectionInverse=np.linalg.inv(self.dh_proj), dhPreviousProjection=self.dh_proj,
             dhNearPlane=dh_near, dhFarPlane=dh_far, dhRenderDistance=2048,
             vxProj=self.dh_proj, vxProjInv=np.linalg.inv(self.dh_proj), vxProjPrev=self.dh_proj,
@@ -664,7 +665,11 @@ void main() {
                     self.extra_tex[tname] = make_tex(img.shape[1], img.shape[0], "RGBA8", filt=GL_NEAREST, data=img.tobytes())
                 self.atlas = self.extra_tex[tname]
             vbo = self.upload(e["verts"])
-            self.gbuffer_pass(e["prog"], vbo, len(e["verts"]), depth_write=e.get("depth", True))
+            proj = None
+            if e.get("hand"):
+                # Iris/vanilla: the hand depth range is squeezed by MC_HAND_DEPTH (0.125).
+                proj = np.diag([1.0, 1.0, 0.125, 1.0]) @ self.proj
+            self.gbuffer_pass(e["prog"], vbo, len(e["verts"]), depth_write=e.get("depth", True), proj=proj)
             glDeleteBuffers(1, [vbo])
             self.uvals, self.atlas = saved, saved_atlas
 
@@ -800,10 +805,12 @@ void main() {
             self.copy_depth(self.dh_depth1, self.dh_depth0, (self.W, self.H))
             self.gbuffer_pass("voxy_translucent", self.vbo_lod_w, self.lod_water, depth=self.dh_depth0, proj=self.dh_proj)
         self.draw_extras(sc, "opaque")
+        # Iris: depthtex2 is copied before the solid hand is drawn, depthtex1 after it.
+        self.copy_depth(self.depth, self.depth2, (self.W, self.H))
+        self.draw_extras(sc, "hand")
+        self.copy_depth(self.depth, self.depth1, (self.W, self.H))
         for n in self.passes("deferred"):
             self.fullscreen_pass(n)
-        self.copy_depth(self.depth, self.depth1, (self.W, self.H))
-        self.copy_depth(self.depth, self.depth2, (self.W, self.H))
         # translucents, sorted back to front by quad
         if len(self.trans):
             q = self.trans.reshape(-1, 4, S.STRIDE)
@@ -822,6 +829,8 @@ void main() {
         for n in self.passes("composite"):
             self.fullscreen_pass(n)
         self.fullscreen_pass("final")
+        if sc.get("autofocus"):
+            self.sample_center_depth()
         # end of frame: copy flipped persistent buffers back to main
         for i in range(16):
             if self.read[i] == 1:
@@ -829,8 +838,21 @@ void main() {
                     glCopyImageSubData(self.tex[i][1], GL_TEXTURE_2D, 0, 0, 0, 0, self.tex[i][0], GL_TEXTURE_2D, 0, 0, 0, 0, self.W, self.H, 1)
                 self.read[i] = 0
 
+    def sample_center_depth(self):
+        """Iris autofocus (scenes with autofocus=True): the centre of depthtex2 (opaque
+        depth before the hand), smoothed over frames like centerDepthSmooth."""
+        glBindFramebuffer(GL_FRAMEBUFFER, self.fbo)
+        for i in range(8):
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0 + i, GL_TEXTURE_2D, 0, 0)
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, self.depth2, 0)
+        c = float(np.frombuffer(glReadPixels(self.W // 2, self.H // 2, 1, 1, GL_DEPTH_COMPONENT, GL_FLOAT), np.float32)[0])
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, 0, 0)
+        prev = getattr(self, "center_depth", None)
+        self.center_depth = c if prev is None else prev + (c - prev) * 0.5
+
     def reset_history(self):
         """Clear persistent buffers so each scene starts like a fresh world load."""
+        self.center_depth = None
         for i in range(16):
             if not self.clears.get(i, True):
                 for t in self.tex[i]:
@@ -925,6 +947,22 @@ SCENES = {
     "glass_house": dict(world="overworld", cam=(6, 66.5, 29), target=(14, 65.5, 25.2), time=4000),
     "glass_evening": dict(world="overworld", cam=(20.5, 66.0, 29), target=(15, 65.5, 25.2), time=11500),
     "dof_near":    dict(world="overworld", cam=(6, 66.5, 29), target=(14, 65.5, 25.2), time=4000, focus=4.0),
+    # Depth of field (--set DOF). "dofprops" places entity boxes relative to the camera
+    # (distance ahead, right, up, half width, half height) and the first-person arm.
+    # autofocus: centerDepthSmooth follows the centre of depthtex2 like Iris (DOF_FOCUS_MODE=0).
+    "dof_portrait": dict(world="overworld", cam=(2, 71, 40), target=(-30, 67, -10), time=4000,
+                         extras="dofprops", boxes=[(2.5, 0.0, 0.0, 0.35, 0.6)], autofocus=True),
+    "dof_far":     dict(world="overworld", cam=(2, 71, 40), target=(-30, 67, -10), time=4000,
+                        extras="dofprops", boxes=[(1.3, -0.55, 0.0, 0.12, 1.5), (1.8, 0.7, -0.55, 0.2, 0.2)], autofocus=True),
+    "dof_hand":    dict(world="overworld", cam=(6, 66.5, 29), target=(14, 65.5, 25.2), time=4000,
+                        extras="dofprops", hand=True, autofocus=True),
+    "dof_bokeh":   dict(world="overworld", cam=(24.5, 60.4, -1.5), target=(33, 59.5, -9), time=18000,
+                        extras="dofprops", boxes=[(1.6, 0.0, 0.0, 0.15, 0.4)], autofocus=True),
+    "dof_bokeh_mv": dict(world="overworld", cam=(24.5, 60.4, -1.5), target=(33, 59.5, -9), time=18000,
+                         extras="dofprops", boxes=[(1.6, 0.0, 0.0, 0.15, 0.4)], autofocus=True, camVel=(0.12, 0.0, 0.0)),
+    "dof_window":  dict(world="overworld", cam=(15.5, 67.0, 23.5), target=(-20, 66.4, 23.5), time=4000, autofocus=True),
+    "dof_lake":    dict(world="overworld", cam=(7, 67.5, 31), target=(-2, 58, 21), time=4000, autofocus=True),
+    "dof_near_mv": dict(world="overworld", cam=(6, 66.5, 29), target=(14, 65.5, 25.2), time=4000, focus=4.0, camVel=(0.12, 0.0, 0.0)),
     # Path tracing right after a camera move: 23 frames from the first pose, one from the second.
     "pt_move_cave": dict(world="overworld", cam=(26.2, 60.6, -2.2), target=(32, 59.3, -9), time=6000,
                          moveFrom=((25, 60.6, -3), (32, 59.5, -8), 23)),

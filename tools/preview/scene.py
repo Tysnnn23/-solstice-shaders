@@ -617,7 +617,34 @@ def rain(sc):
     return [e for e in (sheets, splashes) if e["prog"] not in sc.get("skip", ())]
 
 
-EXTRAS = {"dragon_death": dragon_death, "rain": rain}
+def dofprops(sc):
+    """DOF tests: entity boxes placed relative to the camera (near subject, foreground
+    post) and a first-person hand (drawn with the hand depth range)."""
+    cam = np.array(sc["cam"], float)
+    fwd = np.array(sc["target"], float) - cam; fwd /= np.linalg.norm(fwd)
+    right = np.cross(fwd, (0, 1, 0)); right /= np.linalg.norm(right)
+    up = np.cross(right, fwd)
+    out = []
+    for (d, rx, uy, hx, hy) in sc.get("boxes", ()):
+        c = cam + fwd * d + right * rx + up * uy
+        lo = c - np.array([hx, hy, hx]); hi = c + np.array([hx, hy, hx])
+        out.append(dict(prog="gbuffers_entities", verts=np.array(_box(lo, hi, (1, 1, 1, 1), lm=(0, 240), uv_scale=4.0), np.float32),
+                        stage="opaque", uniforms=dict(entityId=-1), texture="checker"))
+    if sc.get("hand"):
+        # An arm: a row of small boxes from the bottom right corner towards the centre.
+        # Drawn in the "hand" stage: after depthtex2 is copied, before depthtex1 (Iris).
+        v = []
+        a0 = cam + fwd * 0.35 + right * 0.40 - up * 0.42
+        a1 = cam + fwd * 0.70 + right * 0.26 - up * 0.22
+        n = 12
+        for i in range(n):
+            p = a0 + (a1 - a0) * (i / (n - 1))
+            v += _box(p - 0.06, p + 0.06, (0.85, 0.65, 0.5, 1), lm=(0, 240), uv_scale=8.0)
+        out.append(dict(prog="gbuffers_hand", verts=np.array(v, np.float32), stage="hand", hand=True, texture="skin"))
+    return out
+
+
+EXTRAS = {"dragon_death": dragon_death, "rain": rain, "dofprops": dofprops}
 def snow_texture():
     rng = np.random.default_rng(9)
     t = np.zeros((256, 64, 4), np.uint8)
@@ -626,7 +653,24 @@ def snow_texture():
     return t
 
 
-TEXTURES = {"rain": rain_texture, "splash": splash_texture, "snow": snow_texture}
+def checker_texture():
+    """16x16 opaque checker with fine detail (in-focus sharpness check)."""
+    rng = np.random.default_rng(5)
+    t = np.zeros((16, 16, 4), np.uint8)
+    for y in range(16):
+        for x in range(16):
+            v = 200 if ((x // 4 + y // 4) % 2) else 60
+            v = int(np.clip(v + rng.integers(-25, 25), 0, 255))
+            t[y, x] = (v, int(v * 0.8), int(v * 0.6), 255)
+    return t
+
+
+def skin_texture():
+    t = np.zeros((4, 4, 4), np.uint8); t[...] = (220, 170, 130, 255)
+    return t
+
+
+TEXTURES = {"rain": rain_texture, "splash": splash_texture, "snow": snow_texture, "checker": checker_texture, "skin": skin_texture}
 
 
 # ----------------------------------------------------------------------------- far terrain

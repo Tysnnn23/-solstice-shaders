@@ -1,4 +1,4 @@
-// Motion blur (`composite5`, after the TAA, MOTION_BLUR only): each pixel is averaged along the path
+// Motion blur (`composite7`, after the TAA, MOTION_BLUR only): each pixel is averaged along the path
 // it followed on screen since the last frame, as a camera shutter would. The path comes
 // from the camera movement (depth reprojected with last frame's matrices); the hand is
 // left sharp. The blur length is scaled to a fixed shutter time, so it does not depend
