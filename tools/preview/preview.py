@@ -913,6 +913,21 @@ SCENES = {
     "leak_opendoor_night": dict(world="leakhouse", cam=(187.5, 66.2, -4.5), target=(192.8, 65.0, 0.8), time=18000),
     "leak_opendoor_day": dict(world="leakhouse", cam=(187.5, 66.2, -4.5), target=(192.8, 65.0, 0.8), time=6000),
     "leak_opendoor_in": dict(world="leakhouse", cam=(196.5, 65.6, 4.5), target=(193.0, 64.8, 1.0), time=18000),
+    # Closed door / trapdoor with openings (DOOR_LIGHT): house 7 (oak door, windows in
+    # its upper half), house 8 (acacia trapdoor in the floor over a dark cellar), and in
+    # the open beside them a door and a roof of trapdoors in the sun.
+    "leak_holedoor_night": dict(world="leakhouse", cam=(219.5, 66.2, -4.5), target=(224.8, 65.0, 0.8), time=18000),
+    "leak_holedoor_front": dict(world="leakhouse", cam=(227.5, 66.4, -6.5), target=(227.5, 64.4, 0.0), time=18000),
+    # Same framing in front of the closed door without openings and of the open door.
+    "leak_door_front": dict(world="leakhouse", cam=(99.5, 66.4, -6.5), target=(99.5, 64.4, 0.0), time=18000),
+    "leak_opendoor_front": dict(world="leakhouse", cam=(195.5, 66.4, -6.5), target=(195.5, 64.4, 0.0), time=18000),
+    "leak_holedoor_in": dict(world="leakhouse", cam=(227.5, 65.8, 5.4), target=(227.5, 64.9, 0.2), time=18000),
+    "leak_holedoor_in_close": dict(world="leakhouse", cam=(227.9, 65.4, 3.0), target=(227.4, 64.9, 0.2), time=18000),
+    "leak_holedoor_night_dark": dict(world="leakdark", cam=(227.5, 66.4, -6.5), target=(227.5, 64.4, 0.0), time=18000),
+    "leak_trapdoor_cellar": dict(world="leakhouse", cam=(257.3, 61.7, 5.5), target=(259.5, 60.9, 3.2), time=18000),
+    "leak_trapdoor_in": dict(world="leakhouse", cam=(261.4, 66.0, 5.5), target=(259.5, 63.8, 3.5), time=18000),
+    "doors_sun": dict(world="leakhouse", cam=(289.5, 68.5, -20.5), target=(289.5, 63.8, -12.5), time=6000),
+    "doors_sun_close": dict(world="leakhouse", cam=(292.5, 66.3, -16.0), target=(292.5, 64.0, -12.6), time=6000),
     "noon":        dict(world="overworld", cam=(-8, 72, 40), target=(10, 64, 10), time=6000),
     "morning_forest": dict(world="overworld", cam=(-6, 76, -44), target=(-30, 70, -16), time=700),
     "forest_close": dict(world="overworld", cam=(-22, 70, -12), target=(-30, 68, -24), time=1000),

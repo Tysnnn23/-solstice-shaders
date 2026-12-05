@@ -2,7 +2,8 @@
 // The shadow pass writes one uint per block into `voxelMap` (cleared every frame):
 //   bits 0-7  material id (block.properties), bits 8-11 vanilla light emission (0-15),
 //   bit 12    opaque full block (stops light; partial blocks such as slabs, stairs and
-//             open doors are stored without it, see voxelBlocksRays),
+//             open doors are stored without it, see voxelBlocksRays, and so are closed
+//             doors and trapdoors with openings when DOOR_LIGHT is on),
 //   bits 13-30 average albedo of the block, sRGB 6:6:6 (read by the path tracer).
 // Leaves are stored without the solid bit when PATH_TRACING or RT_REFLECTIONS is on:
 // the floodfill ignores them, the ray tracers treat them as a (partial) occluder.
@@ -31,9 +32,21 @@ const float voxelDistance = 64.0;
 // are stored without the solid bit: light goes through them, rays and the ground tests
 // do not.
 #define VOXEL_PARTIAL_ID 35u
+// Closed doors and trapdoors with see-through openings (MAT_OPENINGS, MAT_METAL_OPENINGS):
+// with DOOR_LIGHT they are stored without the solid bit as well. The floodfill lets light
+// through them at a cost of DOOR_LIGHT_LOSS more levels (shadowcomp_flood.glsl); the ray
+// tracers stop on them, except the light rays, which go through a part of the time
+// (traceVoxels in voxel_rt.glsl).
+#define VOXEL_OPENINGS_ID 38u
+#define VOXEL_METAL_OPENINGS_ID 39u
+
+bool voxelHasOpenings(uint v) {
+    uint id = v & 255u;
+    return (v & VOXEL_SOLID_BIT) == 0u && (id == VOXEL_OPENINGS_ID || id == VOXEL_METAL_OPENINGS_ID);
+}
 
 bool voxelBlocksRays(uint v) {
-    return (v & VOXEL_SOLID_BIT) != 0u || (v & 255u) == VOXEL_PARTIAL_ID;
+    return (v & VOXEL_SOLID_BIT) != 0u || (v & 255u) == VOXEL_PARTIAL_ID || voxelHasOpenings(v);
 }
 
 // Player-space position -> voxel coordinate (continuous, voxel centers at .5).

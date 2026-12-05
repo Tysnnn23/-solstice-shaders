@@ -108,6 +108,15 @@ float occludedBlockLight(float lmBlock, vec3 playerPos, vec3 flatNormal) {
     if (edge <= 0.0) return lmBlock;
     int axis = an.x > 0.5 ? 0 : (an.y > 0.5 ? 1 : 2);
     int bit = flatNormal[axis] > 0.0 ? 1 : 0;
+#ifdef DOOR_LIGHT
+    // A face of a closed door or trapdoor with openings that lies inside its own block
+    // (3/16 from the boundary; faces on a block boundary end up half a block from it):
+    // that block holds the light of both sides of the door, the side this face looks at
+    // is one block further.
+    if (abs(fract(vp[axis]) - 0.5) > 0.1 && voxelHasOpenings(texelFetch(voxelSampler, ivec3(floor(vp)), 0).r)) {
+        vp += flatNormal;
+    }
+#endif
     float level = faceLevel(vp, axis, bit);
     return min(lmBlock, mix(1.0, occlusionLimit(level), edge));
 }

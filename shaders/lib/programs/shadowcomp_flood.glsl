@@ -19,6 +19,12 @@
 // L-shaped corridors keep their vanilla light. Cells next to an emitter get its light
 // in every octant (the emitter's own faces stay lit).
 //
+// DOOR_LIGHT: closed doors and trapdoors with see-through openings are not walls (see
+// lib/lighting/voxel.glsl), but light leaving one loses DOOR_LIGHT_LOSS more levels, in
+// both volumes: a rough stand-in for the small open share of the block. The door block
+// itself keeps the light of the side it comes from, so the faces around it (door frame,
+// threshold, edges of a trapdoor hole) keep the light they had with a closed door.
+//
 // Each work group first copies the block of voxels it reads (its own 8x8x8 cells plus
 // one around) into shared memory: 2 image reads per voxel and volume instead of 6.
 #include "/lib/settings.glsl"
@@ -54,7 +60,12 @@ layout(r32ui) uniform uimage3D dirFloodB;
 shared uvec2 tileLight[TILE_CELLS];  // flood rgba as 4 halves
 #ifdef DIR_FLOOD
 shared uint tileDir[TILE_CELLS];     // directional flood (previous frame, shifted)
-shared uint tileEmission[TILE_CELLS];  // emission of the blocks this frame (not shifted)
+#endif
+#if defined DIR_FLOOD || defined DOOR_LIGHT
+#define TILE_BLOCKS
+// Blocks this frame (not shifted): bits 0-3 emission, bit 4 door with openings.
+shared uint tileBlock[TILE_CELLS];
+#define TILE_DOOR 16u
 #endif
 
 int tileIndex(ivec3 t) { return t.x + TILE * (t.y + TILE * t.z); }
@@ -68,6 +79,15 @@ vec4 readPrevious(ivec3 v, bool even) {
 vec4 tileFlood(ivec3 t) {
     uvec2 p = tileLight[tileIndex(t)];
     return vec4(unpackHalf2x16(p.x), unpackHalf2x16(p.y));
+}
+
+// Extra levels lost by the light coming from the block at tile index u.
+int leavingLoss(int u) {
+#ifdef DOOR_LIGHT
+    return (tileBlock[u] & TILE_DOOR) != 0u ? DOOR_LIGHT_LOSS : 0;
+#else
+    return 0;
+#endif
 }
 
 #ifdef DIR_FLOOD
@@ -87,7 +107,7 @@ uint propagateOctants(ivec3 t) {
     for (int a = 0; a < 3; ++a) {
         ivec3 e = ivec3(0); e[a] = 1;
         int up = tileIndex(t + e), down = tileIndex(t - e);
-        around |= tileDir[up] | tileDir[down] | tileEmission[up] | tileEmission[down];
+        around |= tileDir[up] | tileDir[down] | ((tileBlock[up] | tileBlock[down]) & 15u);
     }
     if (around == 0u) return 0u;
     int level[8] = int[8](0, 0, 0, 0, 0, 0, 0, 0);
@@ -99,16 +119,18 @@ uint propagateOctants(ivec3 t) {
             int u = tileIndex(t + e);
             uint p = tileDir[u];
             // Next to an emitter: its light, whatever the direction.
-            int near = int(tileEmission[u]) - 1;
+            int near = int(tileBlock[u] & 15u) - 1;
+            // Out of a door with openings: more levels lost.
+            int loss = 1 + leavingLoss(u);
             int best = 0;
             for (int o = 0; o < 8; ++o) {
                 if (((o >> a) & 1) != side) continue;
                 int l = octantLevel(p, o);
                 best = max(best, l);
-                level[o] = max(level[o], l - 1);
+                level[o] = max(level[o], l - loss);
             }
             // Same step, turning to another octant.
-            int turned = best - 1 - turnLoss;
+            int turned = best - loss - turnLoss;
             for (int o = 0; o < 8; ++o) {
                 if (((o >> a) & 1) != side) continue;
                 level[o] = max(level[o], turned);
@@ -136,8 +158,14 @@ void main() {
         tileLight[i] = uvec2(packHalf2x16(l.rg), packHalf2x16(l.ba));
 #ifdef DIR_FLOOD
         tileDir[i] = readPreviousDir(tileOrigin + t + shift, even);
+#endif
+#ifdef TILE_BLOCKS
         ivec3 q = tileOrigin + t;
-        tileEmission[i] = insideVoxelVolume(q) ? (imageLoad(voxelMap, q).r >> 8u) & 15u : 0u;
+        uint block = insideVoxelVolume(q) ? imageLoad(voxelMap, q).r : 0u;
+        tileBlock[i] = (block >> 8u) & 15u;
+  #ifdef DOOR_LIGHT
+        if (voxelHasOpenings(block)) tileBlock[i] |= TILE_DOOR;
+  #endif
 #endif
     }
     memoryBarrierShared();
@@ -155,10 +183,20 @@ void main() {
     // rgb = hue * light level / 15 (brightest channel = level), a = same for flames only.
     vec4 light = vec4(0.0);
     if (!solid) {
-        vec4 n[6] = vec4[6](
-            tileFlood(t + ivec3(1, 0, 0)), tileFlood(t - ivec3(1, 0, 0)),
-            tileFlood(t + ivec3(0, 1, 0)), tileFlood(t - ivec3(0, 1, 0)),
-            tileFlood(t + ivec3(0, 0, 1)), tileFlood(t - ivec3(0, 0, 1)));
+        const ivec3 nb[6] = ivec3[6](ivec3(1, 0, 0), ivec3(-1, 0, 0), ivec3(0, 1, 0),
+                                     ivec3(0, -1, 0), ivec3(0, 0, 1), ivec3(0, 0, -1));
+        vec4 n[6];
+        for (int i = 0; i < 6; ++i) {
+            n[i] = tileFlood(t + nb[i]);
+#ifdef DOOR_LIGHT
+            // Out of a door with openings: DOOR_LIGHT_LOSS levels lost, hue kept.
+            int loss = leavingLoss(tileIndex(t + nb[i]));
+            if (loss > 0) {
+                float l = maxOf(n[i].rgb);
+                n[i] *= max(l - float(loss) / 15.0, 0.0) / max(l, 1e-4);
+            }
+#endif
+        }
         float top = 0.0;
         for (int i = 0; i < 6; ++i) top = max(top, maxOf(n[i].rgb));
         if (top > 1.0 / 15.0) {
