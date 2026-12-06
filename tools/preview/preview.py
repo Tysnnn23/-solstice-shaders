@@ -1279,6 +1279,11 @@ SCENES = {
     "lights_close": dict(world="lights", cam=(-15.6, 65.3, -12.4), target=(-15.5, 64.4, -16.0), time=18000),
     "lights_house": dict(world="lights", cam=(23.5, 65.6, 0.5), target=(29.5, 65.0, -0.5), time=18000),
     "lights_day":  dict(world="lights", cam=(-3.5, 68.0, 5.5), target=(-3.5, 63.5, -9.0), time=6000),
+    # Natural cave (world "cavern", CAVE_STYLE / BLOCKLIGHT_STYLE): unlit, lit by three
+    # torches, a lit furnace seen up close (with one torch further away).
+    "cavern_dark": dict(world="cavern", cam=(-9.0, 50.6, 1.0), target=(6.0, 49.5, -3.0), time=6000),
+    "cavern_torches": dict(world="cavern_torches", cam=(-9.0, 50.6, 1.0), target=(6.0, 49.5, -3.0), time=6000),
+    "cavern_furnace": dict(world="cavern_furnace", cam=(-3.2, 49.9, -1.4), target=(-2.5, 49.3, -4.5), time=6000),
     "lamps_room":  dict(world="lamplab", cam=(6.5, 66.8, 6.5), target=(-3.0, 64.2, -3.0), time=18000),
     "lamps_glass": dict(world="lamplab", cam=(-4.0, 66.6, 6.8), target=(-4.0, 63.8, 0.5), time=18000),
     "lamps_glow":  dict(world="lamplab", cam=(-5.5, 66.5, 4.5), target=(4.5, 64.0, -3.5), time=18000),
@@ -1314,8 +1319,8 @@ SCENES = {
     "stream":      dict(world="cascade", cam=(7.5, 63.6, 5.5), target=(0.0, 61.8, -1.5), time=4000),
     "waves_dusk":  dict(world="lakedusk", cam=(-28.0, 64.7, 0.0), target=(-19.3, 59.7, 0.0), time=13000, far=256.0),
 }
-WORLD_DIRS = {"lights": "world0", "beamroom": "world0", "beamroom_planks": "world0", "lamps": "world0", "room": "world0", "gallery": "world0", "gallery_lit": "world0", "leakhouse": "world0", "leakdark": "world0", "overworld": "world0", "sea": "world0", "lab": "world0", "nether": "world-1", "nethercave": "world-1", "end": "world1", "lamplab": "world0", "poolside": "world0", "reef": "world0", "lakedusk": "world0", "cornell": "world0", "cornell_lit": "world0", "cascade": "world0"}
-WORLD_BUILDERS = {"lights": S.lights, "beamroom": S.beamroom, "beamroom_planks": lambda: S.beamroom("planks"), "lamps": S.lamps, "room": S.room, "gallery": S.gallery, "gallery_lit": lambda: S.gallery(True), "leakhouse": S.leakhouse, "leakdark": lambda: S.leakhouse(False), "overworld": S.overworld, "sea": S.sea, "lab": S.lab, "nether": S.nether, "nethercave": S.nethercave, "end": S.end, "lamplab": S.lamplab, "poolside": S.poolside, "reef": S.reef, "lakedusk": S.lakedusk, "cornell": S.cornell, "cornell_lit": lambda: S.cornell(True), "cascade": S.cascade}
+WORLD_DIRS = {"lights": "world0", "beamroom": "world0", "beamroom_planks": "world0", "lamps": "world0", "room": "world0", "gallery": "world0", "gallery_lit": "world0", "leakhouse": "world0", "leakdark": "world0", "overworld": "world0", "sea": "world0", "lab": "world0", "nether": "world-1", "nethercave": "world-1", "end": "world1", "lamplab": "world0", "poolside": "world0", "reef": "world0", "lakedusk": "world0", "cornell": "world0", "cornell_lit": "world0", "cascade": "world0", "cavern": "world0", "cavern_torches": "world0", "cavern_furnace": "world0"}
+WORLD_BUILDERS = {"lights": S.lights, "beamroom": S.beamroom, "beamroom_planks": lambda: S.beamroom("planks"), "lamps": S.lamps, "room": S.room, "gallery": S.gallery, "gallery_lit": lambda: S.gallery(True), "leakhouse": S.leakhouse, "leakdark": lambda: S.leakhouse(False), "overworld": S.overworld, "sea": S.sea, "lab": S.lab, "nether": S.nether, "nethercave": S.nethercave, "end": S.end, "lamplab": S.lamplab, "poolside": S.poolside, "reef": S.reef, "lakedusk": S.lakedusk, "cornell": S.cornell, "cornell_lit": lambda: S.cornell(True), "cascade": S.cascade, "cavern": S.cavern, "cavern_torches": lambda: S.cavern(3), "cavern_furnace": lambda: S.cavern(1, True)}
 
 
 def main():

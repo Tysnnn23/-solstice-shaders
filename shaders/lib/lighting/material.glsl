@@ -45,8 +45,8 @@ float emitterMask(int id, vec3 albedo) {
     return smoothstep(0.55, 0.85, l) * smoothstep(0.05, 0.3, albedo.r - albedo.b + 0.15);
 }
 
-#if BLOCKLIGHT_STYLE == 1
-// Realistic style: emission of a texel of a light source (albedo in sRGB). Lamp blocks
+#if BLOCKLIGHT_STYLE >= 1
+// Realistic and soft styles: emission of a texel of a light source (albedo in sRGB). Lamp blocks
 // glow on their whole face but their darker texels (frames, joints, the crust between
 // the glowstone crystals) much less than the bright ones, so the texture still reads;
 // flames glow on their bright texels only (not the stick, not the lantern frame), the
@@ -87,7 +87,7 @@ Material defaultMaterial(int id, vec3 albedo) {
     else if (id == MAT_ENTITY)                   { m.smoothness = 0.2; m.sss = 0.15; }
 
     if (isEmitter(id)) {
-#if BLOCKLIGHT_STYLE == 1
+#if BLOCKLIGHT_STYLE >= 1
         m.emission = emitterMaskRealistic(id, albedo);
 #else
         m.emission = emitterMask(id, albedo);
