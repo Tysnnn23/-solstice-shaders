@@ -200,7 +200,7 @@ flat out float rsmCover;  // 1 = under cover, 0 = open sky (sends no bounce ligh
 void main() {
     texcoord = (gl_TextureMatrix[0] * gl_MultiTexCoord0).xy;
     tint = gl_Color.rgb;
-    materialId = int(mc_Entity.x + 0.5);
+    materialId = waterBlockId(int(mc_Entity.x + 0.5));
 #ifdef SHADOW_RSM
     rsmNormal = mat3(shadowModelViewInverse) * normalize(gl_NormalMatrix * gl_Normal);
   #ifdef PROG_SHADOW_ENTITY

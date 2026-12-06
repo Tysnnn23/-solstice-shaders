@@ -951,6 +951,164 @@ def reef():
     return w
 
 
+def settle_fluid(w, sources):
+    """Water spread in the manner of the game (FlowingFluid, without the preference for
+    holes): sources hold amount 8; a cell under water falls (amount 8, full height); a
+    cell beside water that may spread sideways (a source, or one standing on a solid
+    block) gets that amount minus 1 (a falling neighbour counts as 8). Fixed point.
+    Sets w.fluid (amount per cell, 0 = no water), w.fluid_falling and marks the cells as
+    water."""
+    solid = np.zeros(w.b.shape, bool)
+    for i, b in enumerate(BLOCKS):
+        if b[3] in ("solid", "solid_emitter"):
+            solid |= w.b == i
+    amt = np.zeros(w.b.shape, np.int8)
+    src = np.zeros(w.b.shape, bool)
+    for (x, y, z) in sources:
+        i, j, k = x - w.origin[0], y - w.origin[1], z - w.origin[2]
+        src[i, j, k] = True
+    amt[src] = 8
+    sx, sy, sz = w.b.shape
+    for _ in range(200):
+        water = amt > 0
+        above = np.zeros_like(water); above[:, :-1, :] = water[:, 1:, :]
+        below_solid = np.zeros_like(water); below_solid[:, 1:, :] = solid[:, :-1, :]
+        falling = water & above & ~src
+        # Amount a cell hands to its sides (0 when it may not spread sideways).
+        give = np.where(falling, 8, amt).astype(np.int16) - 1
+        give = np.where(water & (src | below_solid), give, 0)
+        new = np.zeros_like(give)
+        for ax in (0, 2):
+            for s in (1, -1):
+                g = np.roll(give, s, axis=ax)
+                if ax == 0:
+                    g[0 if s == 1 else -1, :, :] = 0
+                else:
+                    g[:, :, 0 if s == 1 else -1] = 0
+                new = np.maximum(new, g)
+        new = np.where(above, 8, new)
+        new = np.where(src, 8, new)
+        new = np.where(solid, 0, np.maximum(new, 0)).astype(np.int8)
+        if np.array_equal(new, amt):
+            break
+        amt = new
+    w.fluid = amt
+    water = amt > 0
+    above = np.zeros_like(water); above[:, :-1, :] = water[:, 1:, :]
+    w.fluid_falling = water & above & ~src
+    w.b[(amt > 0) & (w.b == 0)] = IDX["water"]
+    return w
+
+
+def fluid_quads(w, i, j, k):
+    """Quads of the water block at (i, j, k) as the game's fluid renderer draws them: top
+    face at the four corner heights (LiquidBlockRenderer.calculateAverageHeight), side
+    faces where the neighbour is air, from the bottom of the block up to those corners.
+    Returns [(normal, [4 corner offsets])], each quad with its geometric face normal."""
+    sx, sy, sz = w.b.shape
+
+    def cell(a, b, c):
+        return (a, b, c) if (0 <= a < sx and 0 <= b < sy and 0 <= c < sz) else None
+
+    def is_water(a, b, c):
+        p = cell(a, b, c)
+        return p is not None and w.fluid[p] > 0
+
+    def is_solid(a, b, c):
+        p = cell(a, b, c)
+        return p is not None and BLOCKS[w.b[p]][3] in ("solid", "solid_emitter")
+
+    def height(a, b, c):
+        if is_water(a, b, c):
+            return 1.0 if is_water(a, b + 1, c) else w.fluid[a, b, c] / 9.0
+        return -1.0 if is_solid(a, b, c) else 0.0
+
+    own = height(i, j, k)
+
+    def corner(dx, dz):
+        if own >= 1.0:
+            return 1.0
+        h1, h2 = height(i + dx, j, k), height(i, j, k + dz)
+        if h1 >= 1.0 or h2 >= 1.0:
+            return 1.0
+        s = [0.0, 0.0]
+
+        def add(h):
+            if h >= 0.8:
+                s[0] += h * 10.0; s[1] += 10.0
+            elif h >= 0.0:
+                s[0] += h; s[1] += 1.0
+        if h1 > 0.0 or h2 > 0.0:
+            h3 = height(i + dx, j, k + dz)
+            if h3 >= 1.0:
+                return 1.0
+            add(h3)
+        add(own); add(h1); add(h2)
+        return s[0] / s[1]
+
+    c = {(0, 0): corner(-1, -1), (1, 0): corner(1, -1), (0, 1): corner(-1, 1), (1, 1): corner(1, 1)}
+    quads = []
+    if not is_water(i, j + 1, k):
+        pts = [(0, c[0, 0], 0), (0, c[0, 1], 1), (1, c[1, 1], 1), (1, c[1, 0], 0)]
+        d1 = np.subtract(pts[2], pts[0]); d2 = np.subtract(pts[3], pts[1])
+        n = np.cross(d1, d2); n = n / np.linalg.norm(n)
+        quads.append((tuple(n), pts))
+    for (dx, dz, n, pts) in [
+            (1, 0, (1, 0, 0), [(1, 0, 0), (1, c[1, 0], 0), (1, c[1, 1], 1), (1, 0, 1)]),
+            (-1, 0, (-1, 0, 0), [(0, 0, 0), (0, 0, 1), (0, c[0, 1], 1), (0, c[0, 0], 0)]),
+            (0, 1, (0, 0, 1), [(0, 0, 1), (1, 0, 1), (1, c[1, 1], 1), (0, c[0, 1], 1)]),
+            (0, -1, (0, 0, -1), [(0, 0, 0), (0, c[0, 0], 0), (1, c[1, 0], 0), (1, 0, 0)])]:
+        if not is_water(i + dx, j, k + dz) and not is_solid(i + dx, j, k + dz):
+            quads.append((n, pts))
+    if not is_water(i, j - 1, k) and not is_solid(i, j - 1, k):
+        quads.append(((0, -1, 0), [(0, 0, 0), (1, 0, 0), (1, 0, 1), (0, 0, 1)]))
+    return quads
+
+
+def cascade():
+    """Flowing water bench (falls, falls_close, stream): a spring in a notch of a stone
+    cliff drops a one-block column of falling water onto a flight of stone steps going
+    down towards +z; on each step the water spreads (amount 7, 6...), runs over the edge,
+    falls one block and spreads again, then pours into a pool. The water is laid out and
+    meshed as the game does it (settle_fluid, fluid_quads): sloped tops of different
+    slopes from block to block, side faces where it hangs over a step."""
+    w = World(sx=64, sy=48, sz=64, y0=40)
+    w.sky_loss = 1
+    xs = np.arange(w.sx) + w.origin[0]
+    zs = np.arange(w.sz) + w.origin[2]
+    for i, x in enumerate(xs):
+        for k, z in enumerate(zs):
+            if z <= -5:
+                top = 74 if abs(x) < 9 else 76  # cliff
+            elif z <= -3:
+                top = 63
+            elif z <= -1:
+                top = 62
+            elif z <= 1:
+                top = 61
+            elif z <= 3:
+                top = 60
+            else:
+                top = 57 if (abs(x) <= 9 and z <= 16) else 60  # pool basin
+            for y in range(w.origin[1], top + 1):
+                w.set(int(x), y, int(z), "stone")
+    # Grass on the banks around the pool, a few trees for the reflections.
+    for i, x in enumerate(xs):
+        for k, z in enumerate(zs):
+            if z > 3 and not (abs(x) <= 9 and z <= 16):
+                w.set(int(x), 60, int(z), "grass_block")
+    # The notch in the cliff face that holds the spring.
+    w.set(0, 70, -5, "air")
+    sources = [(0, 70, -5)]
+    # Pool: source blocks up to y 60 (surface 60.89).
+    for x in range(-9, 10):
+        for z in range(4, 17):
+            for y in range(58, 61):
+                sources.append((x, y, z))
+    settle_fluid(w, sources)
+    return w
+
+
 def nether():
     w = World(sy=64, y0=20)
     w.has_sky = False
@@ -1162,6 +1320,30 @@ def build_mesh(w):
             tint = w.water_tint
         emit = LIGHT_EMIT.get(name, 0)  # at_midBlock.w
         out = trans_v if kind == "translucent" else opaque_v
+        if name == "water" and getattr(w, "fluid", None) is not None:
+            # Flowing water bench: the block as the game's fluid renderer draws it. Iris
+            # hands the fluid over as its legacy block state: falling water is level 8.
+            tile = tiles[0]
+            if w.fluid_falling[i, j, k]:
+                ent = _block_id("water", level="8") or ent
+            for (n, pts) in fluid_quads(w, i, j, k):
+                ni, nj, nk = i + round(n[0]), j + (1 if n[1] > 0.5 else (-1 if n[1] < -0.5 else 0)), k + round(n[2])
+                bl, sl = light_at(ni, nj, nk)
+                if n[1] > 0.5:
+                    sl = max(sl, light_at(i, j, k)[1])
+                lm = (bl * 16, sl * 16)
+                if abs(n[1]) > 0.5:
+                    cuv = [(p[0] * 16, p[2] * 16) for p in pts]
+                    tan = (1, 0, 0)
+                else:
+                    cuv = [((p[2] if n[0] != 0 else p[0]) * 16, (1 - p[1]) * 16) for p in pts]
+                    tan = (0, 0, 1) if n[0] != 0 else (1, 0, 0)
+                uv = uvs_for(tile, cuv)
+                for p, t in zip(pts, uv):
+                    out.extend([wx + p[0], wy + p[1], wz + p[2], t[0], t[1], lm[0], lm[1], *tint, 1.0,
+                                *n, ent, 0, 0, 0, *tan, 1, (tile % 16 + 0.5) / 16, (tile // 16 + 0.5) / 16,
+                                (0.5 - p[0]) * 64, (0.5 - p[1]) * 64, (0.5 - p[2]) * 64, emit])
+            continue
         if kind == "partial":
             bl, sl = light_at(i, j, k)
             lm = (bl * 16, sl * 16)

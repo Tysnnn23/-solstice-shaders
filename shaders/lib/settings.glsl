@@ -184,6 +184,13 @@ const float shadowDistance = 160.0; // [64.0 96.0 128.0 160.0 192.0 224.0 256.0]
 // 0 = classic (1.12): all of the scattering, a brighter, milkier body.
 #define WATER_BODY_SCATTER 1 // [0 1]
 #define WATER_SHORE_FOAM
+// Flowing and falling water. 1 = liquid: smooth moving surface with soft streaks along the
+// current and foam where it churns, falling sheets of translucent aerated water streaming
+// down, no hard planes between blocks of different slopes. 0 = classic (1.14: thin white
+// stripes, each block lit by the slope of its face).
+#define WATER_FLOW_STYLE 1 // [0 1]
+// WATER_FLOW_STYLE 1: amount of white water (foam on the rapids, aeration of the falls).
+#define WATER_FLOW_FOAM 1.0 // [0.0 0.5 0.75 1.0 1.5 2.0]
 // Mist lying on the water at dawn.
 #define WATER_MIST
 #define WATER_MIST_DENSITY 1.0 // [0.5 1.0 1.5 2.0 3.0]

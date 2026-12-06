@@ -45,7 +45,7 @@ void voxy_emitFragment(VoxyFragmentParameters parameters) {
     lm.y = 1.0; // no sky light there: see skyLightmap() in lib/common/uniforms.glsl
   #endif
     // The id of block.properties, as mc_Entity.x in the game's terrain.
-    int id = int(parameters.customId);
+    int id = waterBlockId(int(parameters.customId));
 
   #ifdef VOXY_TRANSLUCENT
     if (id < MAT_WATER || id > MAT_TINTED_GLASS) {

@@ -352,6 +352,12 @@ option.WATER_STORM_WAVES=Storm waves
 option.WATER_STORM_WAVES.comment=Waves grow with the rain, and even more in thunderstorms. No cost.
 option.WATER_SHORE_FOAM=Shore foam
 option.WATER_SHORE_FOAM.comment=A thin lace of foam laps against the shores and the walls. Cheap.
+option.WATER_FLOW_STYLE=Flowing water
+option.WATER_FLOW_STYLE.comment=Liquid: rivers and waterfalls move as water, with soft streaks along the current, foam where it churns and translucent white falls, without hard planes between blocks. Classic: the thin white stripes of earlier versions. Cheap (a few noise lookups on flowing water only).
+value.WATER_FLOW_STYLE.0=Classic
+value.WATER_FLOW_STYLE.1=Liquid
+option.WATER_FLOW_FOAM=Flowing water foam
+option.WATER_FLOW_FOAM.comment=Amount of white water on rapids and waterfalls (Liquid flowing water); 0 = clear water. No cost.
 option.WET_SHORE=Wet sand on shores
 option.WET_SHORE.comment=Sand next to water is darker and shinier, in a band that follows the waves. Needs colored lights; cheap.
 option.WATER_MIST=Mist on the water

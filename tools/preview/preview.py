@@ -1305,10 +1305,17 @@ SCENES = {
     # Gentle swell on a large lake at dusk, 1.8 blocks above the water, looking down about
     # 30 degrees east (away from the afterglow) towards a wooded shore 30 blocks away with two
     # boats (reference framing).
+    # Flowing water (WATER_FLOW_STYLE, world "cascade"): a one-block column falling from a
+    # notch in a cliff onto stone steps, spreading and spilling from step to step into a
+    # pool, meshed as the game does it. Seen from the front and above (as in a player's
+    # screenshot), close to the foot of the column, and along the steps from the side.
+    "falls":       dict(world="cascade", cam=(-7.5, 68.5, 7.5), target=(0.5, 64.0, -2.5), time=4000),
+    "falls_close": dict(world="cascade", cam=(-2.6, 65.6, 1.2), target=(0.4, 64.2, -3.2), time=4000),
+    "stream":      dict(world="cascade", cam=(7.5, 63.6, 5.5), target=(0.0, 61.8, -1.5), time=4000),
     "waves_dusk":  dict(world="lakedusk", cam=(-28.0, 64.7, 0.0), target=(-19.3, 59.7, 0.0), time=13000, far=256.0),
 }
-WORLD_DIRS = {"lights": "world0", "beamroom": "world0", "beamroom_planks": "world0", "lamps": "world0", "room": "world0", "gallery": "world0", "gallery_lit": "world0", "leakhouse": "world0", "leakdark": "world0", "overworld": "world0", "sea": "world0", "lab": "world0", "nether": "world-1", "nethercave": "world-1", "end": "world1", "lamplab": "world0", "poolside": "world0", "reef": "world0", "lakedusk": "world0", "cornell": "world0", "cornell_lit": "world0"}
-WORLD_BUILDERS = {"lights": S.lights, "beamroom": S.beamroom, "beamroom_planks": lambda: S.beamroom("planks"), "lamps": S.lamps, "room": S.room, "gallery": S.gallery, "gallery_lit": lambda: S.gallery(True), "leakhouse": S.leakhouse, "leakdark": lambda: S.leakhouse(False), "overworld": S.overworld, "sea": S.sea, "lab": S.lab, "nether": S.nether, "nethercave": S.nethercave, "end": S.end, "lamplab": S.lamplab, "poolside": S.poolside, "reef": S.reef, "lakedusk": S.lakedusk, "cornell": S.cornell, "cornell_lit": lambda: S.cornell(True)}
+WORLD_DIRS = {"lights": "world0", "beamroom": "world0", "beamroom_planks": "world0", "lamps": "world0", "room": "world0", "gallery": "world0", "gallery_lit": "world0", "leakhouse": "world0", "leakdark": "world0", "overworld": "world0", "sea": "world0", "lab": "world0", "nether": "world-1", "nethercave": "world-1", "end": "world1", "lamplab": "world0", "poolside": "world0", "reef": "world0", "lakedusk": "world0", "cornell": "world0", "cornell_lit": "world0", "cascade": "world0"}
+WORLD_BUILDERS = {"lights": S.lights, "beamroom": S.beamroom, "beamroom_planks": lambda: S.beamroom("planks"), "lamps": S.lamps, "room": S.room, "gallery": S.gallery, "gallery_lit": lambda: S.gallery(True), "leakhouse": S.leakhouse, "leakdark": lambda: S.leakhouse(False), "overworld": S.overworld, "sea": S.sea, "lab": S.lab, "nether": S.nether, "nethercave": S.nethercave, "end": S.end, "lamplab": S.lamplab, "poolside": S.poolside, "reef": S.reef, "lakedusk": S.lakedusk, "cornell": S.cornell, "cornell_lit": lambda: S.cornell(True), "cascade": S.cascade}
 
 
 def main():

@@ -20,6 +20,9 @@
 #define MAT_PLANT_SOLID    17  // cactus, mushroom blocks: weak SSS, no waving
 
 // Translucents
+// Falling water (block.properties gives it its own id with WATER_FLOW_STYLE 1, see
+// waterBlockId). Never stored: every program reads it back as MAT_WATER.
+#define MAT_WATER_FALLING  19
 #define MAT_WATER          20
 #define MAT_ICE            21
 #define MAT_GLASS          22
@@ -101,6 +104,8 @@ bool isLampEmitter(int id) {
         || id == MAT_COPPER_BULB || id == MAT_BEACON;
 }
 bool isTranslucentMat(int id) { return id >= MAT_WATER && id <= MAT_TINTED_GLASS; }
+// Id of block.properties as the programs use it: falling water is water.
+int waterBlockId(int id) { return id == MAT_WATER_FALLING ? MAT_WATER : id; }
 bool isMetalMat(int id)  { return id == MAT_METAL || id == MAT_METAL_OPENINGS; }
 
 #endif

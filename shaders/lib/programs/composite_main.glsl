@@ -441,9 +441,21 @@ vec3 shadeWater(GBuffer g, ivec2 px, vec2 uv, float depth0, vec3 viewPos0, vec3 
     // The same holds for flowing sheets on slopes (flow factor in the emission slot).
     float flow = g.emission;
     float foam = g.ao;
+#if WATER_FLOW_STYLE == 1
+    // Falling sheet (upright face of flowing water).
+    bool sheet = flow > 0.0 && abs(g.flatNormal.y) < 0.5;
+    // Flowing tops: only the steep runs (SSS slot, lib/water/flow.glsl) are a thin layer
+    // over the step below; on gentle slopes the bed is right under the surface (the depth
+    // buffer knows it).
+    float maxThickness = abs(g.flatNormal.y) > 0.5 ? mix(64.0, 1.2, g.sss) : 1.2;
+    // Their normal is upright plus ripples (lib/water/flow.glsl): refract by the ripples only.
+    vec3 baseN = flow > 0.0 && !sheet ? vec3(0.0, sign(g.flatNormal.y), 0.0) : g.flatNormal;
+#else
     float maxThickness = abs(g.flatNormal.y) > 0.5 ? mix(64.0, 1.2, flow) : 1.2;
+    vec3 baseN = g.flatNormal;
+#endif
     waterDepth = min(waterDepth, maxThickness);
-    vec3 tiltView = mat3(gbufferModelView) * (n - g.flatNormal);
+    vec3 tiltView = mat3(gbufferModelView) * (n - baseN);
     vec2 offsetView = tiltView.xy * min(waterDepth, 6.0) * 0.3 * WATER_REFRACTION;
 #if WATER_WAVE_STYLE == 2
     // The swell's slopes are about three times those of the classic ripples, its short
@@ -495,12 +507,23 @@ vec3 shadeWater(GBuffer g, ivec2 px, vec2 uv, float depth0, vec3 viewPos0, vec3 
     vec3 refl;
     if (!fromBelow) {
         // Flowing water is churned: it never turns into a mirror at grazing angles.
+#if WATER_FLOW_STYLE == 1
+        // Moving water keeps most of its reflection, softened; a falling sheet less.
+        // (SSS slot of a sheet: 1 = falling water, 0 = a glassy lip over an edge.)
+        F = fresnelSchlick(NoV, vec3(0.02)) * mix(1.0, sheet ? mix(0.8, 0.5, g.sss) : 0.85, flow);
+#else
         F = fresnelSchlick(NoV, vec3(0.02)) * mix(1.0, 0.35, flow);
+#endif
         vec3 r = reflect(-v, n);
         // Waves too small for the pixel (filtered out of the normal, kept as roughness):
         // spread the reflected ray over part of their lobe, TAA averages the samples. The
         // far water then mirrors the clouds softly instead of as a flat sheet of glass.
+#if WATER_FLOW_STYLE == 1
+        // Flowing water: its roughness is that of its own ripples (set in gbuffers_water).
+        float waveRough = sqrt(max(sqr(roughnessFromSmoothness(g.smoothness)) - 0.0025, 0.0)) * (sheet ? 0.0 : 1.0);
+#else
         float waveRough = sqrt(max(sqr(roughnessFromSmoothness(g.smoothness)) - 0.0025, 0.0)) * (1.0 - flow);
+#endif
         if (waveRough > 0.005) {
             vec2 xi = vec2(dither, ign(gl_FragCoord.xy + 29.0 + float(frameCounter & 63) * 5.3));
             vec2 j = vec2(cos(xi.x * TAU), sin(xi.x * TAU)) * sqrt(xi.y) * waveRough * 0.6;
@@ -515,14 +538,23 @@ vec3 shadeWater(GBuffer g, ivec2 px, vec2 uv, float depth0, vec3 viewPos0, vec3 
         }
         r.y = abs(r.y);  // steep waves must not reflect the water itself
         refl = reflectedSkyWater(r);
-        if (flow > 0.0) refl = mix(refl, skyIrradiance(r), flow * 0.85);
+#if WATER_FLOW_STYLE == 1
+        // A falling sheet is rough: it mirrors the light of the sky, not its details.
+        // A flowing top keeps a blurred mirror (rough rays above, averaged by the TAA).
+        float flowDiffuse = sheet ? mix(0.5, 0.85, g.sss) : 0.2 * flow;
+        float flowSsr = sheet ? 0.0 : 1.0 - 0.3 * flow;
+#else
+        float flowDiffuse = 0.85 * flow;
+        float flowSsr = flow < 0.9 ? 1.0 - flow : 0.0;
+#endif
+        if (flow > 0.0) refl = mix(refl, skyIrradiance(r), flowDiffuse);
         refl *= skylightFalloff(g.lightmap.y);
         float ssrA = 0.0;
 #if SSR_MODE >= 1
-        if (flow < 0.9) {
+        if (flowSsr > 0.0) {
             vec3 hit;
             vec4 ssr = traceScreenSpace(viewPos0, mat3(gbufferModelView) * r, dither, depthtex1, colortex0, hit);
-            ssrA = ssr.a * (1.0 - flow);
+            ssrA = ssr.a * flowSsr;
             if (ssr.a > 0.0) refl = mix(refl, fogReflection(ssr.rgb, hit, playerPos0, r), ssrA);
         }
 #endif
@@ -532,10 +564,10 @@ vec3 shadeWater(GBuffer g, ivec2 px, vec2 uv, float depth0, vec3 viewPos0, vec3 
         // (above its top edge, behind the camera): the water mirrors them darkly instead
         // of the bright sky behind them.
         // Looking straight down, water reflects 2 % of the light: not worth a ray.
-        if (ssrA < 0.99 && flow < 0.9 && F.g > 0.03) {
+        if (ssrA < 0.99 && flowSsr > 0.0 && F.g > 0.03) {
             float seg;
             vec4 rt = rtReflection(playerPos0 + g.flatNormal * 0.02, r, dist0, smoothstep(0.0, 0.55, g.lightmap.y), 0.0, seg);
-            if (rt.a > 0.0) refl = mix(refl, applyAtmosphericFog(rt.rgb, r * seg, false, 0.0), rt.a * (1.0 - ssrA) * (1.0 - flow));
+            if (rt.a > 0.0) refl = mix(refl, applyAtmosphericFog(rt.rgb, r * seg, false, 0.0), rt.a * (1.0 - ssrA) * flowSsr);
         }
 #endif
     } else {

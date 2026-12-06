@@ -36,6 +36,9 @@ flat out vec3 lightColor;
 uniform sampler2D gtexture;
 flat out float rainSheet;
 #endif
+#if defined PROG_TRANSLUCENT && WATER_FLOW_STYLE == 1
+flat out float fallingWater;  // 1 = falling water (block.properties, MAT_WATER_FALLING)
+#endif
 
 void main() {
 #ifdef PROG_SKY
@@ -54,6 +57,10 @@ void main() {
 
 #ifdef PROG_TRANSLUCENT
     materialId = int(mc_Entity.x + 0.5);
+  #if WATER_FLOW_STYLE == 1
+    fallingWater = materialId == MAT_WATER_FALLING ? 1.0 : 0.0;
+  #endif
+    materialId = waterBlockId(materialId);
     if (materialId < MAT_WATER || materialId > MAT_TINTED_GLASS) {
         materialId = (materialId == MAT_NETHER_PORTAL_LIGHT) ? MAT_NETHER_PORTAL : MAT_GLASS;
     }
@@ -151,6 +158,9 @@ void main() {
 #include "/lib/lighting/lighting.glsl"
 #include "/lib/lighting/blocklight.glsl"
 #include "/lib/water/waves.glsl"
+#if defined PROG_TRANSLUCENT && WATER_FLOW_STYLE == 1
+#include "/lib/water/flow.glsl"
+#endif
 #if defined PROG_WEATHER || defined PROG_LIGHTNING
 #include "/lib/atmosphere/lightning.glsl"
 #endif
@@ -189,6 +199,9 @@ in vec3 playerPos;
 flat in int materialId;
 flat in vec3 lightDir;
 flat in vec3 lightColor;
+#if defined PROG_TRANSLUCENT && WATER_FLOW_STYLE == 1
+flat in float fallingWater;
+#endif
 
 #if defined PROG_TRANSLUCENT || defined PROG_ENTITY_FORWARD
 /* RENDERTARGETS: 6,1,2 */
@@ -563,9 +576,23 @@ void main() {
     float waterAlpha = 0.045;
     float foam = 0.0;   // white water (0..1), flowing faces only
     float flow = 0.0;   // 0 = still surface, 1 = falling sheet
+  #if WATER_FLOW_STYLE == 1
+    float steep = 0.0;  // steepness of the flow (thin water layer)
+  #endif
     if (id == MAT_WATER) {
         // Water is fully shaded in composite (refraction, absorption, reflections).
         alpha = 0.0;
+  #if WATER_FLOW_STYLE == 1
+        // Flowing water as a liquid moving over the block geometry (lib/water/flow.glsl).
+        FlowSurface fs = flowSurface(playerPos + mod(cameraPosition, 256.0), n, normalize(playerPos), length(playerPos),
+                                     2.0 / (gbufferProjection[1][1] * viewHeight), fallingWater);
+        flow = fs.flow;
+        steep = fs.steep;
+        if (flow > 0.0) {
+            n = fs.normal;
+            foam = fs.foam;
+        }
+  #else
         flow = 1.0 - smoothstep(0.93, 0.998, abs(n.y));
         if (flow > 0.0) {
             // Flowing water: sloped surfaces and the sides of falling sheets. Streaks
@@ -584,6 +611,7 @@ void main() {
             foam = smoothstep(0.5, 0.85, s0) * flow * (side ? 0.5 : 0.3);
             n = normalize(n + acrossDir * ((s1 - s0) / e) * 0.5 * flow);
         }
+  #endif
         if (abs(flatN.y) > 0.5) {
             float exposed = linearStep(0.87, 0.97, lmcoord.y);
             // Size of this pixel on the water: grows with distance and at grazing angles.
@@ -634,6 +662,11 @@ void main() {
             // the clouds are mirrored as long wobbling shapes rather than broken up.
             wn.xz *= mix(0.45, 1.0, smoothstep(0.03, 0.35, abs(playerPos.y) / dist));
   #endif
+  #if WATER_FLOW_STYLE == 1
+            // The current carries its own ripples: keep a little of the lake waves on it,
+            // so that it still joins the still water around it.
+            if (flow > 0.0) wn.xz *= 1.0 - 0.7 * flow;
+  #endif
             n = normalize(n + vec3(wn.x, 0.0, wn.z) * sign(flatN.y));
     #if defined RAIN_SPLASHES && RAIN_STYLE == 0
             // Rain drops slapping the water (RAIN_STYLE 1: craters and ring waves in
@@ -652,7 +685,11 @@ void main() {
     #endif
         }
         // Churning water is rough: a wide, soft reflection instead of a mirror.
+  #if WATER_FLOW_STYLE == 1
+        if (flow > 0.0) waterAlpha = mix(waterAlpha, fs.rough, flow);
+  #else
         waterAlpha = mix(waterAlpha, 0.3, flow);
+  #endif
     } else {
         vec3 diffuse = lightColor * saturate(dot(n, lightDir)) + ambientAndBlock(n, lmcoord);
         forward = c * diffuse;
@@ -691,7 +728,13 @@ void main() {
         pack2x8(id == MAT_WATER ? foam : albedo.a, encodeNormalByte(flatN))
     );
     // Water stores its flow factor in the emission slot.
+  #if WATER_FLOW_STYLE == 1
+    // ... and the steepness of the flow in the SSS slot (thin water layer, composite).
+    float steepSlot = id == MAT_WATER ? pack2x4(vec2(steep, 0.0)) : 0.0;
+    outGbufferB = vec4(encodeNormal(n), pack2x8(smoothness, 0.04), pack2x8(flow, steepSlot));
+  #else
     outGbufferB = vec4(encodeNormal(n), pack2x8(smoothness, 0.04), pack2x8(flow, 0.0));
+  #endif
   #else
     discard;
   #endif

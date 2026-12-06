@@ -351,6 +351,12 @@ option.WATER_STORM_WAVES=Vagues de tempête
 option.WATER_STORM_WAVES.comment=Les vagues grossissent avec la pluie, et plus encore pendant les orages. Sans coût.
 option.WATER_SHORE_FOAM=Écume du rivage
 option.WATER_SHORE_FOAM.comment=Une fine dentelle d'écume vient lécher les rives et les murs. Peu coûteux.
+option.WATER_FLOW_STYLE=Eau qui coule
+option.WATER_FLOW_STYLE.comment=Liquide : rivières et cascades bougent comme de l'eau, avec des traînées douces dans le sens du courant, de l'écume là où elle bouillonne et des chutes blanches translucides, sans facettes entre les blocs. Classique : les fines rayures blanches des versions précédentes. Peu coûteux (quelques bruits sur l'eau qui coule seulement).
+value.WATER_FLOW_STYLE.0=Classique
+value.WATER_FLOW_STYLE.1=Liquide
+option.WATER_FLOW_FOAM=Écume des courants
+option.WATER_FLOW_FOAM.comment=Quantité d'eau blanche sur les rapides et les cascades (eau qui coule Liquide) ; 0 = eau claire. Sans coût.
 option.WET_SHORE=Sable mouillé
 option.WET_SHORE.comment=Le sable au bord de l'eau est plus sombre et plus brillant, sur une bande qui suit les vagues. Nécessite les lumières colorées ; peu coûteux.
 option.WATER_MIST=Brume sur l'eau
