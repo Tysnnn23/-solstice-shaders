@@ -38,6 +38,101 @@ vec3 netherLavaGlow(float worldY) {
     float warmth = mix(0.3, 1.0, saturate(netherFogTint().r * 1.4 - 0.2));
     return lava * (NETHER_LAVA_GLOW * 0.022 * warmth) * exp(-max(worldY - NETHER_LAVA_LEVEL, 0.0) / 12.0);
 }
+
+  #if NETHER_STYLE == 1
+// ---------------------------------------------------------------- Deep Nether
+// NETHER_STYLE 1. The cavern is filled with a haze that is thin around the eye and piles
+// up with distance in large drifting banks, so near rocks stay crisp and far pillars
+// fade in layers. The lava ocean is the main light: a hot mist glows over it, and its
+// light, dimmed by the haze it crosses, reaches the walls and the ceilings from below.
+
+// Molten lava seen as a light source (luminance 1): deep orange.
+vec3 netherLavaColor() {
+    return blackbody(1700.0) * vec3(1.0, 0.72, 0.5);
+}
+
+// How much the lava light shows in the biome: full in the red biomes (wastes, crimson
+// forest), dimmer where the haze is cold (soul sand valley, warped forest) or grey
+// (basalt deltas), so their own colour keeps the upper hand.
+float netherWarmth() {
+    vec3 c = netherFogTint();
+    return mix(0.45, 1.0, saturate((c.r - max(c.g, c.b)) * 1.5 + 0.3));
+}
+
+// Scattering colour of the haze: halfway to the biome tint, and dark (ash and soot
+// absorb about half of the light they meet), so the far haze reads deep red, not as a
+// bright wall, and the lit rocks keep their contrast against it.
+vec3 netherHazeAlbedo() {
+    return mix(vec3(1.0), netherFogTint(), 0.5) * 0.55;
+}
+
+// Mean extinction of the haze banks per block (before NETHER_FOG_DENSITY).
+const float NETHER_HAZE_SIGMA = 0.011;
+
+// Clearer air around the eye: the haze thins to 40 % within a couple of blocks and is
+// whole from 18 blocks on (a linear ramp), so the rocks nearby keep their colours and the
+// layers of haze pile up only with distance. t: distance along the view ray.
+float netherNearClear(float t) {
+    return 0.4 + 0.6 * saturate((t - 2.0) / 16.0);
+}
+// Integral of netherNearClear from 0 to t (analytic fog).
+float netherNearClearIntegral(float t) {
+    if (t <= 2.0) return 0.4 * t;
+    if (t <= 18.0) return 0.8 + 0.4 * (t - 2.0) + 0.6 * sqr(t - 2.0) / 32.0;
+    return 12.0 + (t - 18.0);
+}
+// Hot mist over the lava ocean: a thin dense sheet and a taller, thinner glow.
+const float NETHER_MIST_LOW = 0.016;
+const float NETHER_MIST_LOW_H = 3.5;
+const float NETHER_MIST_HIGH = 0.006;
+const float NETHER_MIST_HIGH_H = 16.0;
+
+// Extinction per block at a world position.
+float netherHazeDensity(vec3 worldPos) {
+    float h = max(worldPos.y - NETHER_LAVA_LEVEL, 0.0);
+    float mist = NETHER_MIST_LOW * exp(-h / NETHER_MIST_LOW_H) + NETHER_MIST_HIGH * exp(-h / NETHER_MIST_HIGH_H);
+    // Banks of haze some forty blocks across, drifting slowly: the depth layers.
+    vec3 q = worldPos * vec3(0.018, 0.03, 0.018) + vec3(frameTimeCounter * 0.006, -frameTimeCounter * 0.004, frameTimeCounter * 0.004);
+    float banks = 0.3 + 1.4 * smoothstep(0.2, 0.8, valueNoise3(q));
+    float d = NETHER_HAZE_SIGMA * NETHER_HAZE_DEPTH * banks + mist;
+    #ifdef NETHER_SMOKE
+    // Wisps of smoke rising in the hot air.
+    vec3 p = worldPos * vec3(0.05, 0.07, 0.05) + vec3(frameTimeCounter * 0.015, -frameTimeCounter * 0.05, 0.0);
+    float n = valueNoise3(p) * 0.65 + valueNoise3(p * 2.7 + 5.1) * 0.35;
+    d *= 0.45 + 1.1 * smoothstep(0.3, 0.75, n);
+    #endif
+    return d * NETHER_FOG_DENSITY;
+}
+
+// Light of the lava ocean in the haze at height worldY (radiance, isotropic): strong in
+// the mist right over the lava, a faint glow high up. Same option as the classic glow.
+vec3 netherLavaLight(float worldY) {
+    float h = max(worldY - NETHER_LAVA_LEVEL, 0.0);
+    return netherLavaColor() * (NETHER_LAVA_GLOW * netherWarmth() * (0.06 * exp(-h / 6.0) + 0.008 * exp(-h / 30.0)));
+}
+
+// Light scattered by the haze at height worldY, block lights aside. ambient: the
+// dimension ambient (sky constants).
+vec3 netherHazeRadiance(vec3 ambient, float worldY) {
+    return (ambient * 0.6 + netherLavaLight(worldY)) * netherHazeAlbedo();
+}
+
+// The haze seen to the end of the view (sky background and border fog): mostly the
+// haze within a few dozen blocks along the ray, so its height follows the direction.
+// Looking down: the glowing mist of the lava ocean; looking up: the dim upper haze.
+vec3 netherHazeFar(vec3 ambient, vec3 dir) {
+    return netherHazeRadiance(ambient, cameraPosition.y + dir.y * 48.0);
+}
+
+// Irradiance (divided by pi) the lava ocean sends to a surface of normal n at height
+// worldY: a glowing plane below, seen through the haze. E/pi = L (1 - n.y) / 2 for a
+// uniform lower hemisphere: ceilings get it all, walls half, floors none.
+vec3 netherLavaBounce(vec3 n, float worldY) {
+    float h = max(worldY - NETHER_LAVA_LEVEL, 0.0);
+    float below = saturate(0.5 - 0.5 * n.y);
+    return netherLavaColor() * (NETHER_LAVA_LIGHT * netherWarmth() * below * (0.03 * exp(-h / 8.0) + 0.025 * exp(-h / 80.0)));
+}
+  #endif
 #endif
 
 // ------------------------------------------------------------------ End

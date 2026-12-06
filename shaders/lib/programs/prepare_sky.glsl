@@ -87,7 +87,11 @@ vec3 dimensionAmbient() {
   #endif
 }
 vec3 dimensionSky(vec3 dir) {
-  #ifdef WORLD_NETHER
+  #if defined WORLD_NETHER && NETHER_STYLE == 1
+    // Deep Nether: the haze beyond the view distance, glowing over the lava below the
+    // horizon, dim towards the ceiling (lib/atmosphere/dimension_fog.glsl).
+    return netherHazeFar(dimensionAmbient(), dir);
+  #elif defined WORLD_NETHER
     return dimensionAmbient() * (0.6 + 0.4 * saturate(-dir.y * 0.5 + 0.5));
   #else
     float h = dir.y * 0.5 + 0.5;
@@ -110,7 +114,12 @@ void main() {
     if (px.x == SKYC_SUN || px.x == SKYC_LIGHT) result = endLight;
   #endif
     if (px.x == SKYC_SH0) result = amb;
+  #if defined WORLD_NETHER && NETHER_STYLE == 1
+    // Deep Nether: more light from below (the glowing haze over the lava) than above.
+    if (px.x == SKYC_SH2) result = amb * -0.15;
+  #else
     if (px.x == SKYC_SH2) result = amb * 0.25;
+  #endif
     if (px.x == SKYC_FOG || px.x == SKYC_ZENITH) result = amb;
     outData = vec4(result, 1.0);
 }

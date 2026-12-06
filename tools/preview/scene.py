@@ -4,6 +4,7 @@ Builds a small Minecraft-like world (terrain, lake, oak forest, a closed stone r
 lit by torches/lanterns), computes vanilla-style sky/block light with a flood fill,
 and produces an interleaved vertex array laid out like Iris terrain vertices.
 """
+import math
 from pathlib import Path
 
 import numpy as np
@@ -974,6 +975,75 @@ def nether():
                 for y in range(w.origin[1], 32):
                     w.set(x, y, z, "lava" if y >= 28 else "netherrack")
     w.set(-6, 40, -4, "glowstone")
+    return w
+
+
+def nethercave():
+    """A wide Nether cavern for the NETHER_STYLE bench: a lava ocean (surface y = 31)
+    with netherrack banks, pillars from floor to ceiling at several distances (depth
+    layering of the haze), a ceiling around y = 92 with glowstone clusters, a lava fall
+    down a cliff, a raised lava pool, a shroomlight and soul fire on a ledge."""
+    w = World(sx=160, sy=84, sz=160, y0=16)
+    w.has_sky = False
+    rng = np.random.default_rng(11)
+    ox, oy, oz = w.origin
+    xs = np.arange(w.sx) + ox
+    zs = np.arange(w.sz) + oz
+    X, Z = np.meshgrid(xs, zs, indexing="ij")
+    # Banks rise towards -x/-z (where the cameras stand), the ocean opens towards +x/+z.
+    bank = 8.0 * np.clip((-(X + Z) * 0.5 + 10.0) / 30.0, 0.0, 1.0)
+    floor = (29 + bank + 5.0 * np.sin(X * 0.11) * np.cos(Z * 0.09)
+             + 2.0 * np.sin(X * 0.31 + Z * 0.23) + 1.5 * rng.random(X.shape)).astype(int)
+    ceil = (92 - 6.0 * np.sin(X * 0.07 + 1.0) * np.cos(Z * 0.06) - 3.0 * rng.random(X.shape)).astype(int)
+    NR, LV = IDX["netherrack"], IDX["lava"]
+    b = w.b
+    for i in range(w.sx):
+        for k in range(w.sz):
+            f = floor[i, k] - oy
+            b[i, :max(f, 0), k] = NR
+            if floor[i, k] < 31:
+                b[i, max(f, 0):31 - oy, k] = LV
+            b[i, max(ceil[i, k] - oy, 0):, k] = NR
+    # Stalactites.
+    for _ in range(140):
+        x, z = int(rng.integers(ox, ox + w.sx)), int(rng.integers(oz, oz + w.sz))
+        c = int(ceil[x - ox, z - oz])
+        for y in range(c - int(rng.integers(2, 10)), c):
+            w.set(x, y, z, "netherrack")
+    # Pillars from the floor to the ceiling: near, middle and far.
+    for (px, pz, r) in [(8, -6, 3.5), (26, 30, 5.0), (52, 4, 6.0), (-6, 52, 4.5), (60, 56, 7.0), (36, -40, 5.0)]:
+        for x in range(int(px - r - 3), int(px + r + 4)):
+            for z in range(int(pz - r - 3), int(pz + r + 4)):
+                for y in range(oy, oy + w.sy):
+                    # Wider at the foot and at the top, a waist in the middle.
+                    t = (y - 30) / 60.0
+                    rr = r * (1.0 + 0.6 * (abs(t - 0.5) * 2.0) ** 2) + 0.8 * math.sin(y * 0.4 + px)
+                    if (x - px) ** 2 + (z - pz) ** 2 < rr * rr:
+                        w.set(x, y, z, "netherrack")
+    # Glowstone clusters hanging from the ceiling.
+    for (gx, gz) in [(10, 20), (40, 18), (-10, 30), (30, 60), (-30, -10)]:
+        c = int(ceil[gx - ox, gz - oz])
+        for _ in range(26):
+            dx, dz = int(rng.integers(-2, 3)), int(rng.integers(-2, 3))
+            dy = int(rng.integers(1, 5))
+            w.set(gx + dx, c - dy, gz + dz, "glowstone_tex")
+    # A lava fall down the cliff of the far pillar, and a raised lava pool on a bank.
+    for y in range(31, 78):
+        for x in range(45, 47):
+            w.set(x, y, 9, "lava")
+    for x in range(-24, -15):
+        for z in range(4, 12):
+            if (x + 20) ** 2 + (z - 8) ** 2 < 14:
+                f = int(floor[x - ox, z - oz])
+                for y in range(f - 2, f):
+                    w.set(x, y, z, "lava")
+    # Shroomlight and soul fire on the bank near the cameras, on the first air block.
+    def ground(x, z):
+        col = b[x - ox, :, z - oz]
+        return int(np.argmax(col == 0)) + oy
+    w.set(-17, ground(-17, -12), -12, "shroomlight")
+    w.set(-12, ground(-12, -17), -17, "soul_lantern")
+    w.set(-11, ground(-11, -19), -19, "soul_torch")
     return w
 
 

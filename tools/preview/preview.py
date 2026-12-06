@@ -1050,6 +1050,19 @@ SCENES = {
     "in_snow":     dict(world="overworld", cam=(-8, 74, 40), target=(30, 74, -20), time=6000, fogColor=(0.62, 0.73, 0.89), eyeInWater=3),
     "nether_glow": dict(world="nether", cam=(-14, 42, 4), target=(-6, 40, -4), time=6000, fogColor=(0.33, 0.04, 0.03)),
     "nether_lava": dict(world="nether", cam=(-12, 36, 30), target=(5, 30, 15), time=6000, fogColor=(0.33, 0.04, 0.03)),
+    # Wide Nether cavern (scene.nethercave, NETHER_STYLE bench), vanilla biome fog colours:
+    # nether wastes 0x330808, crimson forest 0x330303, warped forest 0x1A051A, soul sand
+    # valley 0x1B4745, basalt deltas 0x685F70. Vista over the lava ocean to pillars at
+    # several distances; the ceiling above the ocean; the lava surface up close; block
+    # lights (shroomlight, soul fire, glowstone, raised lava pool) on the bank.
+    "nc_vista":    dict(world="nethercave", cam=(-30, 52, -30), target=(30, 42, 30), time=6000, fogColor=(0.2, 0.031, 0.031)),
+    "nc_crimson":  dict(world="nethercave", cam=(-30, 52, -30), target=(30, 42, 30), time=6000, fogColor=(0.2, 0.012, 0.012)),
+    "nc_warped":   dict(world="nethercave", cam=(-30, 52, -30), target=(30, 42, 30), time=6000, fogColor=(0.102, 0.02, 0.102)),
+    "nc_soul":     dict(world="nethercave", cam=(-30, 52, -30), target=(30, 42, 30), time=6000, fogColor=(0.106, 0.278, 0.271)),
+    "nc_basalt":   dict(world="nethercave", cam=(-30, 52, -30), target=(30, 42, 30), time=6000, fogColor=(0.408, 0.373, 0.439)),
+    "nc_ceiling":  dict(world="nethercave", cam=(8, 38, 18), target=(34, 70, 40), time=6000, fogColor=(0.2, 0.031, 0.031)),
+    "nc_lava":     dict(world="nethercave", cam=(-2, 36, -6), target=(-10, 30, 6), time=6000, fogColor=(0.2, 0.031, 0.031)),
+    "nc_lights":   dict(world="nethercave", cam=(-8, 38, -7), target=(-15, 33, -16), time=6000, fogColor=(0.2, 0.031, 0.031)),
     "end_flash":   dict(world="end", cam=(-30, 70, -30), target=(0, 80, 0), time=6000, fogColor=(0.06, 0.04, 0.08),
                         endFlash=1.0, flashDir=(0.45, 0.55, 0.6)),
     "dragon_death": dict(world="end", cam=(-22, 70, -22), target=(0, 77, 0), time=6000, fogColor=(0.06, 0.04, 0.08),
@@ -1288,8 +1301,8 @@ SCENES = {
     # boats (reference framing).
     "waves_dusk":  dict(world="lakedusk", cam=(-28.0, 64.7, 0.0), target=(-19.3, 59.7, 0.0), time=13000, far=256.0),
 }
-WORLD_DIRS = {"lights": "world0", "beamroom": "world0", "beamroom_planks": "world0", "lamps": "world0", "room": "world0", "gallery": "world0", "gallery_lit": "world0", "leakhouse": "world0", "leakdark": "world0", "overworld": "world0", "sea": "world0", "lab": "world0", "nether": "world-1", "end": "world1", "lamplab": "world0", "poolside": "world0", "reef": "world0", "lakedusk": "world0", "cornell": "world0", "cornell_lit": "world0"}
-WORLD_BUILDERS = {"lights": S.lights, "beamroom": S.beamroom, "beamroom_planks": lambda: S.beamroom("planks"), "lamps": S.lamps, "room": S.room, "gallery": S.gallery, "gallery_lit": lambda: S.gallery(True), "leakhouse": S.leakhouse, "leakdark": lambda: S.leakhouse(False), "overworld": S.overworld, "sea": S.sea, "lab": S.lab, "nether": S.nether, "end": S.end, "lamplab": S.lamplab, "poolside": S.poolside, "reef": S.reef, "lakedusk": S.lakedusk, "cornell": S.cornell, "cornell_lit": lambda: S.cornell(True)}
+WORLD_DIRS = {"lights": "world0", "beamroom": "world0", "beamroom_planks": "world0", "lamps": "world0", "room": "world0", "gallery": "world0", "gallery_lit": "world0", "leakhouse": "world0", "leakdark": "world0", "overworld": "world0", "sea": "world0", "lab": "world0", "nether": "world-1", "nethercave": "world-1", "end": "world1", "lamplab": "world0", "poolside": "world0", "reef": "world0", "lakedusk": "world0", "cornell": "world0", "cornell_lit": "world0"}
+WORLD_BUILDERS = {"lights": S.lights, "beamroom": S.beamroom, "beamroom_planks": lambda: S.beamroom("planks"), "lamps": S.lamps, "room": S.room, "gallery": S.gallery, "gallery_lit": lambda: S.gallery(True), "leakhouse": S.leakhouse, "leakdark": lambda: S.leakhouse(False), "overworld": S.overworld, "sea": S.sea, "lab": S.lab, "nether": S.nether, "nethercave": S.nethercave, "end": S.end, "lamplab": S.lamplab, "poolside": S.poolside, "reef": S.reef, "lakedusk": S.lakedusk, "cornell": S.cornell, "cornell_lit": lambda: S.cornell(True)}
 
 
 def main():

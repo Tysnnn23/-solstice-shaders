@@ -163,14 +163,25 @@ vec3 fogBlockLight(vec3 p) {
 #ifdef FOG_FLOOD
     vec3 f = floodLightAt(p).rgb;
     float top = maxOf(f);
+  #if defined WORLD_NETHER && NETHER_STYLE == 1
+    if (top < 0.4) return vec3(0.0);
+  #else
     if (top < 0.55) return vec3(0.0);
+  #endif
     // The flood stores the light level: turn it back into a distance to a full-strength
     // source and apply an inverse-square falloff, cut after a few blocks so only the air
     // close to a bright source glows (no warm veil over a whole night, none around
     // dim sources such as glow lichen).
     float d = (1.0 - top) * 15.0;
+  #if defined WORLD_NETHER && NETHER_STYLE == 1
+    // Deep Nether: the haze is thick and the sources big (lava pools and falls,
+    // glowstone clusters): wider glows, which also light the mist over raised lava.
+    float halo = saturate(1.0 - d / 9.0) / (1.0 + 0.45 * d * d);
+    return f / max(luminance(f), 1e-4) * (halo * FOG_FLOOD_GAIN * 0.3);
+  #else
     float halo = saturate(1.0 - d / 6.0) / (1.0 + d * d);
     return f / max(luminance(f), 1e-4) * (halo * FOG_FLOOD_GAIN);
+  #endif
 #else
     return vec3(0.0);
 #endif
@@ -289,6 +300,29 @@ void main() {
 #ifdef WORLD_NETHER
     // ---------------------------------------------------------------- Nether haze
     float maxDist = min(depth >= 1.0 ? far : sceneDist, far);
+  #if NETHER_STYLE == 1
+    // Deep Nether (lib/atmosphere/dimension_fog.glsl): haze banks, hot mist and the glow
+    // of the lava ocean, the block lights around (lava pools, glowstone, fires).
+    vec3 albedo = netherHazeAlbedo();
+    vec3 hazeAmbient = ambientRadiance * 0.6;
+    const int steps = VL_STEPS + 4;
+    float tPrev = 0.0;
+    for (int i = 0; i < steps; ++i) {
+        float x = (float(i) + jitter) / float(steps);
+        float t = maxDist * x * x;
+        float xn = (float(i) + 1.0) / float(steps);
+        float dt = maxDist * xn * xn - tPrev;
+        tPrev = maxDist * xn * xn;
+
+        vec3 p = dir * t;
+        vec3 wp = p + cameraPosition;
+        float sigma = netherHazeDensity(wp) * netherNearClear(t);
+        vec3 radiance = (hazeAmbient + netherLavaLight(wp.y) + fogBlockLight(p)) * albedo;
+        float stepT = exp(-sigma * dt);
+        inscatter += transmittance * radiance * (1.0 - stepT);
+        transmittance *= stepT;
+    }
+  #else
     // Scattered light is tinted a little by the haze itself (ash, spores).
     vec3 albedo = mix(vec3(1.0), netherFogTint(), 0.35);
     const int steps = VL_STEPS + 4;
@@ -308,6 +342,7 @@ void main() {
         inscatter += transmittance * radiance * (1.0 - stepT);
         transmittance *= stepT;
     }
+  #endif
 #else
     // ---------------------------------------------------------------- Overworld / End
     float maxDist = min(depth >= 1.0 ? 1e4 : sceneDist, shadowDistance * 0.95);

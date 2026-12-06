@@ -23,6 +23,9 @@ uniform sampler2D colortex4;
 #include "/lib/atmosphere/celestial.glsl"
 #include "/lib/atmosphere/end_sky.glsl"
 #include "/lib/atmosphere/sky_extras.glsl"
+#if defined NETHER_EMBERS && defined WORLD_NETHER && NETHER_STYLE == 1
+#include "/lib/misc/nether_particles.glsl"
+#endif
 
 #ifdef VSH
 flat out vec3 lightDir;
@@ -1103,7 +1106,10 @@ void main() {
     if (sky) color += LIGHTNING_COLOR * lightningFlash(vec3(0.0)) * 0.004 * saturate(dir.y * 4.0 + 0.3);
   #endif
 #endif
-#if defined NETHER_EMBERS && defined WORLD_NETHER
+#if defined NETHER_EMBERS && defined WORLD_NETHER && NETHER_STYLE == 1
+    // Deep Nether: sparks rising from the lava and falling ash (lib/misc/nether_particles.glsl).
+    if (isEyeInWater == 0) color = netherParticles(color, dir, dist, skyConstant(SKYC_SH0));
+#elif defined NETHER_EMBERS && defined WORLD_NETHER
     // Embers: glowing specks rising in the hot air. They live in a lattice fixed in the
     // world (it only drifts upwards), one ember at most per cell; the view ray walks the
     // cells it crosses and adds the embers it passes close to. Being anchored in the

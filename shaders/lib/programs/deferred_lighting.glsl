@@ -491,6 +491,11 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao, float
 #endif
     // Ambient sky light, occluded by the skylight lightmap and AO.
     vec3 skyLight = skyIrradiance(n);
+#if defined WORLD_NETHER && NETHER_STYLE == 1
+    // Deep Nether: a dimmer ambient (the haze is dark with ash), and the lava ocean
+    // lighting the ceilings and the walls from below.
+    skyLight = skyLight * 0.7 + netherLavaBounce(n, worldPos.y);
+#endif
 #ifdef USE_ROOM_LIGHT
     // Indoors the light comes through the openings, near the horizon: sky and sunlit
     // ground outside, whatever way the surface faces.
@@ -605,6 +610,11 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao, float
     blockLight += held;
 #endif
     blockLight *= aoColor;
+#if NETHER_STYLE == 1
+    // Lava (lib/misc/lava_surface.glsl) shines by its own heat: the light of the lava
+    // around adds little to it (it would only redden the molten parts), a little to the crust.
+    if (g.id == MAT_LAVA_LIGHT) blockLight *= 0.25;
+#endif
     diffuse += blockLight;
     // Cave floor light; under the open night sky the sky is the ambient (NIGHT_STYLE 1).
     vec3 minLight = minimumLightSky(g.lightmap.y, nightAmount(sunDir.y));
@@ -699,6 +709,13 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao, float
         vec3 glow = mix(g.albedo, vec3(maxOf(g.albedo)), 0.25 * hot);
         color += glow * hot * lampEmissionScale;
     } else
+#endif
+#if NETHER_STYLE == 1
+    // Lava (lib/misc/lava_surface.glsl): far brighter than the rocks it lights; its
+    // emission curve keeps the red parts dim, so only its hot veins burn. The far lava
+    // of a LOD mod keeps the vanilla texture and its own emission (about the same mean).
+    if (g.id == MAT_LAVA_LIGHT && !lodSurface) color += g.albedo * g.emission * (emissionScale * 3.0);
+    else
 #endif
     color += g.albedo * g.emission * emissionScale;
     return color;

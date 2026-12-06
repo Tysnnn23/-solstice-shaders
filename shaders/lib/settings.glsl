@@ -363,6 +363,14 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #define RAIN_SPLASH_DROPLETS
 
 // ---------------------------------------------------------------- Nether & End
+// Look of the Nether (lib/atmosphere/dimension_fog.glsl): 0 = classic (1.13 haze),
+// 1 = deep (clear air near the eye and dense haze far away, glowing mist over the lava,
+// lava lighting the ceilings and walls from below, crusted lava, ash and sparks).
+#define NETHER_STYLE 1 // [0 1]
+// Deep Nether (NETHER_STYLE 1): density of the far haze (how quickly the cavern fades).
+#define NETHER_HAZE_DEPTH 1.0 // [0.5 0.75 1.0 1.25 1.5 2.0]
+// Deep Nether (NETHER_STYLE 1): light the lava sends up on ceilings, walls and haze.
+#define NETHER_LAVA_LIGHT 1.0 // [0.0 0.5 0.75 1.0 1.25 1.5 2.0]
 #define NETHER_FOG_DENSITY 1.0 // [0.25 0.5 0.75 1.0 1.5 2.0 3.0]
 #define NETHER_LAVA_GLOW 1.0 // [0.0 0.5 1.0 1.5 2.0]
 #define NETHER_SMOKE

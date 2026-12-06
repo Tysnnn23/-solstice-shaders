@@ -18,7 +18,29 @@ float heightFogOpticalDepth(float startY, float dirY, float dist, float density,
 vec3 applyAtmosphericFog(vec3 color, vec3 playerPos, bool isSky, float startDist) {
     float dist = length(playerPos);
     vec3 dir = playerPos / max(dist, 1e-4);
-#if defined WORLD_NETHER
+#if defined WORLD_NETHER && NETHER_STYLE == 1
+    // Deep Nether: the medium of the volumetric pass (netherHazeDensity) on average,
+    // integrated analytically beyond startDist (all of it when the pass is off). The sky
+    // already holds the haze beyond the view distance (netherHazeFar).
+    vec3 amb = skyConstant(SKYC_SH0);
+    float endDist = isSky ? far : dist;
+    float startY = cameraPosition.y - NETHER_LAVA_LEVEL;
+    float d0 = min(startDist, endDist);
+    float od = NETHER_HAZE_SIGMA * NETHER_HAZE_DEPTH * (netherNearClearIntegral(endDist) - netherNearClearIntegral(d0))
+             + heightFogOpticalDepth(startY, dir.y, endDist, NETHER_MIST_LOW, 1.0 / NETHER_MIST_LOW_H)
+             - heightFogOpticalDepth(startY, dir.y, d0, NETHER_MIST_LOW, 1.0 / NETHER_MIST_LOW_H)
+             + heightFogOpticalDepth(startY, dir.y, endDist, NETHER_MIST_HIGH, 1.0 / NETHER_MIST_HIGH_H)
+             - heightFogOpticalDepth(startY, dir.y, d0, NETHER_MIST_HIGH, 1.0 / NETHER_MIST_HIGH_H);
+    float f = 1.0 - exp(-max(od, 0.0) * NETHER_FOG_DENSITY * FOG_DENSITY);
+    // The haze is lit most where it is lowest (over the lava): weight the low end.
+    float lowY = min(cameraPosition.y, cameraPosition.y + dir.y * endDist);
+    float highY = max(cameraPosition.y, cameraPosition.y + dir.y * endDist);
+    vec3 fogRadiance = netherHazeRadiance(amb, mix(lowY, highY, 0.3));
+    color = mix(color, fogRadiance, f);
+    if (isSky) return color;
+    // Border of the view distance: the haze beyond, as the sky shows it.
+    return mix(color, netherHazeFar(amb, dir), smoothstep(far * 0.7, far, dist));
+#elif defined WORLD_NETHER
     // Same medium as the volumetric pass (dimension_fog.glsl), integrated analytically:
     // everything when the pass is off, only the border fog when it ran up to `far`.
     vec3 albedo = mix(vec3(1.0), netherFogTint(), 0.35);

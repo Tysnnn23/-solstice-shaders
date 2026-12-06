@@ -29,6 +29,11 @@
 #define END_PORTAL_FX
 #define USE_SCENE_POS
 #endif
+// Crusted, churning lava (NETHER_STYLE 1, lib/misc/lava_surface.glsl): terrain only.
+#if NETHER_STYLE == 1 && defined PROG_TERRAIN
+#define USE_LAVA_SURFACE
+#include "/lib/misc/lava_surface.glsl"
+#endif
 // Death of the Ender Dragon: the body burns away (see lib/misc/dragon_death.glsl).
 #if defined DRAGON_DEATH_FX && defined PROG_ENTITIES
 #define DRAGON_DISSOLVE
@@ -315,6 +320,14 @@ void main() {
                 mat.smoothness = saturate(mat.smoothness * clamp(1.0 + relief * 4.0 * strength, 0.5, 1.6));
             }
         }
+    }
+#endif
+#ifdef USE_LAVA_SURFACE
+    if (id == MAT_LAVA_LIGHT) {
+        lavaSurface(scenePos + cameraPosition, flatNormal, length(scenePos), albedo.rgb, mat.emission);
+        // Molten lava has a faint sheen, the crust none.
+        mat.smoothness = mix(0.1, 0.35, saturate(mat.emission * 1.3));
+        normal = flatNormal;
     }
 #endif
 #ifdef END_PORTAL_FX
