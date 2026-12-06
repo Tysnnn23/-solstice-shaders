@@ -17,7 +17,7 @@ description: Validation et tests de Solstice — script de vérification GLSL, p
 5. Code de sortie non nul à la moindre erreur, avec le fichier et la ligne.
 
 ## Packaging
-`tools/package.py` crée `dist/Solstice-<version>.zip` avec `shaders/`, `LICENSE`, `CREDITS.md` à la racine du zip (format attendu par Iris : `shaderpacks/Solstice-x.zip/shaders/...`).
+`tools/package.py` crée `dist/Solstice-26.2-IRIS.zip` (code sans commentaires) avec `shaders/`, `LICENSE`, `CREDITS.md` à la racine du zip (format attendu par Iris : `shaderpacks/Solstice-x.zip/shaders/...`).
 
 ## Rapport de fin de phase (à envoyer au joueur, en français, court)
 1. Ce qui a été ajouté, en 3 à 5 puces.

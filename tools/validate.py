@@ -651,6 +651,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--gl", action="store_true", help="also compile+link on a real GL driver (xvfb + Mesa)")
     ap.add_argument("--quick", action="store_true", help="defaults only, no per-profile compile")
+    ap.add_argument("--stripped", action="store_true",
+                    help="tree without comments (release zip): skip the buffer-table documentation check")
     args = ap.parse_args()
 
     if not shutil.which("glslangValidator"):
@@ -660,7 +662,8 @@ def main():
     opts = parse_settings()
     check_properties_keys()
     props = check_menu_and_lang(opts)
-    check_buffers()
+    if not args.stripped:
+        check_buffers()
     check_reserved_names()
     check_iris_option_rules(opts)
 

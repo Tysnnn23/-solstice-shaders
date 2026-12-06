@@ -2,6 +2,13 @@
 
 Format : une section par version, la plus récente en haut.
 
+## [1.14.1] — Zip sans commentaires : Solstice-26.2-IRIS.zip
+
+- Le zip livré s'appelle désormais `Solstice-26.2-IRIS.zip`.
+- Le code du zip ne contient plus aucun commentaire : seul reste ce qu'Iris lit (listes de valeurs des options `// [...]`, options désactivées `//#define`, déclarations des buffers).
+- Le rendu est identique : le zip sans commentaires est compilé pour les 4 profils (`validate.py --stripped --gl`) et comparé au pixel près avec le code commenté sur plusieurs scènes.
+- Les sources du dépôt gardent leurs commentaires pour le développement ; `tools/strip_comments.py` les retire au moment du paquet.
+
 ## [1.14.0] — Menu par catégories, anglais/français selon la langue du jeu, Nether profond, End avec planète à anneaux
 
 ### Menu

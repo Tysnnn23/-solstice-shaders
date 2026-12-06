@@ -21,7 +21,7 @@ Inspiré de Photon, Complementary Unbound et Chocapic13, mais écrit de zéro (v
 
 ## Installation
 1. Installe **Iris 1.11+** (avec Sodium) pour Minecraft 26.2.
-2. Télécharge `dist/Solstice-<version>.zip` et mets-le **sans le dézipper** dans `.minecraft/shaderpacks/`.
+2. Télécharge `dist/Solstice-26.2-IRIS.zip` et mets-le **sans le dézipper** dans `.minecraft/shaderpacks/`.
 3. En jeu : Options → Vidéo → Packs de shaders → **Solstice**.
 4. Choisis un profil en haut du menu du pack : **Performance**, **Moyen**, **Haute** ou **Ultra**.
 
@@ -56,7 +56,7 @@ Le menu donne des boutons cliquables pour aller à chaque zone, changer l'heure 
 - `python3 tools/validate.py` : compile chaque programme pour chaque profil (glslang), vérifie le menu, les traductions et les buffers. `--gl` compile aussi avec le pilote OpenGL.
 - `python3 tools/gen_programs.py` : régénère les fichiers fins `world*/` à partir de `shaders/lib/programs/`.
 - `python3 tools/gen_noise.py` : régénère la texture de bruit 3D des nuages.
-- `python3 tools/package.py` : construit `dist/Solstice-<version>.zip` (version lue dans `CHANGELOG.md`).
+- `python3 tools/package.py` : construit `dist/Solstice-26.2-IRIS.zip`, sans les commentaires du code (`tools/strip_comments.py` ; `--keep-comments` pour les garder). Le zip sans commentaires se vérifie avec `validate.py --stripped`.
 - `python3 tools/testworld/gen_testworld.py` : régénère le pack de données du monde de test.
 - `tools/preview/` : banc de rendu hors jeu (scènes de test simplifiées, aucune valeur de FPS représentative).
 
