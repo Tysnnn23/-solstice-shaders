@@ -56,7 +56,12 @@ float endFogDensity(vec3 worldPos) {
                  + 0.002 * exp(-sqr((y - 130.0) / 10.0));
     // Wisps: the layers are torn by slow 3D noise.
     vec3 q = worldPos * vec3(0.022, 0.06, 0.022) + vec3(frameTimeCounter * 0.004, 0.0, 0.0);
+#if END_STYLE == 1
+    // Deep sky: the layers are torn deeper, with clear gaps down into the dark void.
+    layers *= 0.04 + 1.9 * smoothstep(0.38, 0.8, valueNoise3(q) * 0.7 + valueNoise3(q * 2.9 + 3.3) * 0.3);
+#else
     layers *= 0.2 + 1.6 * smoothstep(0.3, 0.75, valueNoise3(q) * 0.7 + valueNoise3(q * 2.9 + 3.3) * 0.3);
+#endif
 #if END_STYLE == 1
     // Deep sky: the thin haze everywhere fades out high above the islands, so the sky
     // stays dark behind the upper layers.
@@ -71,7 +76,7 @@ float endFogDensity(vec3 worldPos) {
 // (END_STYLE 1): the layers above shade the void below them, so the haze darkens with
 // depth and the void looks bottomless.
 float endHazeLight(float y) {
-    return mix(0.06, 1.0, smoothstep(-10.0, 62.0, y));
+    return mix(0.04, 1.0, smoothstep(8.0, 70.0, y));
 }
 #endif
 
