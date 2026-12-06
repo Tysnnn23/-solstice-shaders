@@ -1,0 +1,667 @@
+# Solstice - Français (fr_FR). tools/sync_lang.py copie ce fichier vers les autres
+# langues françaises de Minecraft (fr_CA, fr_CH). Mêmes clés que en_US.lang.
+
+profile=Profil
+profile.comment=Performance : machines modestes ou graphismes intégrés. Moyen : cartes d'entrée de gamme. Haute : milieu de gamme, le rendu de référence. Ultra : haut de gamme, avec path tracing.
+profile.PERFORMANCE=§aPerformance
+profile.MEDIUM=§eMoyen
+profile.HIGH=§6Haute
+profile.ULTRA=§cUltra
+
+screen.QUICK=Réglages rapides
+screen.QUICK.comment=Les réglages qui changent le plus l'image et les FPS, au même endroit. Chacun se trouve aussi dans sa catégorie.
+
+screen.LIGHTING=Éclairage
+screen.LIGHTING.comment=Torches et lampes, lumières colorées, jour en intérieur, lumière de la nuit, occlusion ambiante et path tracing.
+
+screen.LIGHT_BLOCKS=Lumières des blocs
+screen.LIGHT_BLOCKS.comment=Luminosité, couleur et portée des torches, lanternes et blocs lumineux, lumière en main et halos dans la brume.
+option.BLOCKLIGHT_INTENSITY=Intensité des lumières
+option.BLOCKLIGHT_INTENSITY.comment=Luminosité des torches, lanternes et autres sources de lumière. Sans coût.
+option.BLOCKLIGHT_TEMP=Température par défaut
+option.BLOCKLIGHT_TEMP.comment=Température de couleur en kelvins des lumières de source inconnue. Plus bas = plus chaud ; sans coût.
+option.BLOCKLIGHT_FALLOFF=Atténuation des lumières
+option.BLOCKLIGHT_FALLOFF.comment=Vitesse à laquelle la lumière décroît avec la distance : plus haut = flaques plus petites, coins plus sombres. Sans coût.
+option.BLOCKLIGHT_BOUNCE=Lumière renvoyée
+option.BLOCKLIGHT_BOUNCE.comment=Style réaliste : lumière douce renvoyée autour d'une lampe par les murs et le sol. 0 = lumière directe seule ; sans coût.
+option.BLOCKLIGHT_SATURATION=Saturation des lampes
+option.BLOCKLIGHT_SATURATION.comment=Style réaliste : à quel point la lumière des lampes est colorée. 1 = la température de couleur pure, plus bas = plus proche du blanc, comme l'œil la voit.
+option.EMISSION_STRENGTH=Surfaces lumineuses
+option.EMISSION_STRENGTH.comment=Luminosité des surfaces qui brillent : lave, pierre lumineuse, flammes. Sans coût.
+option.BLOCKLIGHT_FLICKER=Vacillement des flammes
+option.BLOCKLIGHT_FLICKER.comment=Les torches, le feu et les bougies vacillent doucement. 0 le désactive ; sans coût.
+option.HAND_LIGHT=Lumière en main
+option.HAND_LIGHT.comment=Une torche ou une lanterne tenue en main éclaire les alentours. Peu coûteux.
+option.HAND_LIGHT_INTENSITY=Intensité en main
+option.HAND_LIGHT_INTENSITY.comment=Luminosité de la lumière tenue en main. Sans coût.
+option.HAND_LIGHT_SHADOWS=Ombres de la torche tenue
+option.HAND_LIGHT_SHADOWS.comment=La lumière tenue en main projette de fines ombres derrière les objets, comme une vraie lampe. Coûte quelques FPS.
+option.ENTITY_LIGHTS=Lumière des entités
+option.ENTITY_LIGHTS.comment=Les créatures lumineuses (blaze, cube de magma, calmar luisant) et les lumières tenues par les créatures ou posées au sol éclairent les alentours. Nécessite les lumières colorées ; peu coûteux.
+option.FOG_BLOCKLIGHT=Halos dans la brume
+option.FOG_BLOCKLIGHT.comment=Les torches, la lave et les portails éclairent la brume autour d'eux, dans toutes les dimensions. Nécessite les lumières colorées ; peu coûteux.
+option.VL_LAMP_HALOS=Halos volumétriques
+option.VL_LAMP_HALOS.comment=Sous la pluie, dans la brume et l'air humide, l'air brille autour des lampes, presque rien par temps clair. Nécessite la lumière volumétrique, les lumières colorées et les halos dans la brume.
+option.FOG_BLOOM_HALOS=Lueur dans le brouillard
+option.FOG_BLOOM_HALOS.comment=Halo peu coûteux pour tous les profils : la nuit, la lueur des lumières s'élargit avec la pluie, la brume ou l'eau devant elles. Nécessite le bloom.
+option.LAMP_HALO_STRENGTH=Force des halos
+option.LAMP_HALO_STRENGTH.comment=Force des deux halos des lampes, volumétrique et dans le brouillard. Sans coût.
+
+screen.LIGHT_COLORED=Lumières colorées
+screen.LIGHT_COLORED.comment=Chaque source diffuse sa propre couleur dans les blocs autour de vous. Les murs, les portes et les ombres des lampes en dépendent.
+option.COLORED_LIGHTS=Lumières colorées
+option.COLORED_LIGHTS.comment=Chaque source diffuse sa propre couleur (feu des âmes cyan, redstone rouge) dans les blocs autour de vous ; beaucoup d'options d'éclairage en ont besoin. Coûte plusieurs FPS.
+option.COLORED_LIGHTS_RANGE=Portée des lumières
+option.COLORED_LIGHTS_RANGE.comment=Taille de la zone autour de vous où la couleur des lumières est calculée. 96 blocs coûte plus de mémoire vidéo et de FPS.
+value.COLORED_LIGHTS_RANGE.0=64 blocs
+value.COLORED_LIGHTS_RANGE.1=96 blocs
+option.DIRECTIONAL_BLOCKLIGHT=Lumière directionnelle
+option.DIRECTIONAL_BLOCKLIGHT.comment=Les faces tournées à l'opposé d'une torche reçoivent moins de lumière. Nécessite les lumières colorées ; sans coût.
+option.BLOCKLIGHT_OCCLUSION=Murs opaques à la lumière
+option.BLOCKLIGHT_OCCLUSION.comment=La lumière d'une lampe dans une maison ne s'échappe plus par une porte ou une fenêtre pour contourner les murs extérieurs. Nécessite les lumières colorées ; peu coûteux.
+option.BLOCKLIGHT_TURN_LOSS=Perte aux coins
+option.BLOCKLIGHT_TURN_LOSS.comment=Niveaux de lumière perdus quand la lumière contourne un coin : plus haut = murs extérieurs plus sombres. Sans coût.
+option.DOOR_LIGHT=Lumière par les portes
+option.DOOR_LIGHT.comment=Les portes et trappes fermées à fenêtres ou à trous (chêne, acajou, fer...) laissent passer un peu de lumière. Nécessite les lumières colorées ; peu coûteux.
+option.DOOR_LIGHT_LOSS=Perte dans les portes
+option.DOOR_LIGHT_LOSS.comment=Niveaux de lumière perdus à travers les ouvertures d'une porte fermée : plus haut = moins de lumière de l'autre côté. Sans coût.
+option.BLOCKLIGHT_SHADOWS=Ombres des lampes
+option.BLOCKLIGHT_SHADOWS.comment=Les torches et les lampes projettent des ombres douces derrière les piliers, les meubles et les murs. Nécessite les lumières colorées ; coûte quelques FPS.
+option.BLOCKLIGHT_SHADOW_STRENGTH=Densité des ombres
+option.BLOCKLIGHT_SHADOW_STRENGTH.comment=Part de la lumière qu'enlève l'ombre d'une lampe ; le reste représente la lumière renvoyée par la pièce. Sans coût.
+
+screen.LIGHT_SKY=Lumière du ciel et nuit
+screen.LIGHT_SKY.comment=Lumière du jour dans les pièces, luminosité et couleur de la nuit.
+option.INDOOR_SKY=Jour en intérieur
+option.INDOOR_SKY.comment=Sous un toit, la lumière du jour décroît comme à travers de vraies fenêtres : la tache de soleil éclaire la pièce, les coins éloignés s'assombrissent. Peu coûteux.
+option.INDOOR_BOUNCE=Lumière de la pièce
+option.INDOOR_BOUNCE.comment=La lumière qui entre par les fenêtres est répartie dans la pièce par ses murs, teintée par leur couleur. Nécessite le jour en intérieur ; peu coûteux.
+option.NIGHT_BRIGHTNESS=Luminosité de la nuit
+option.NIGHT_BRIGHTNESS.comment=Jusqu'où l'œil s'habitue à l'obscurité la nuit : plus haut = nuits plus claires. Nuit réaliste ; sans coût.
+option.MOON_BRIGHTNESS=Luminosité de la lune
+option.MOON_BRIGHTNESS.comment=Force du clair de lune et du ciel éclairé par la lune ; la phase de la lune compte toujours. Nuit réaliste ; sans coût.
+option.NIGHT_CONTRAST=Contraste de la nuit
+option.NIGHT_CONTRAST.comment=Profondeur des ombres de lune et des zones sombres la nuit ; 0 = pas d'assombrissement en plus. Nuit réaliste ; sans coût.
+option.NIGHT_TINT=Bleu de la nuit
+option.NIGHT_TINT.comment=À quel point la nuit est bleue : ombres et ciel bleu marine. 0 = seulement le modèle de l'œil. Nuit réaliste ; sans coût.
+option.COOL_MOONLIGHT=Clair de lune froid
+option.COOL_MOONLIGHT.comment=Le clair de lune tire vers le gris bleuté, comme le voit l'œil habitué au noir. Désactivé : le clair de lune physique, un peu chaud. Sans coût.
+option.PURKINJE=Vision de nuit
+option.PURKINJE.comment=Dans le noir, les couleurs pâlissent et bleuissent légèrement, comme l'œil humain la nuit. Sans coût.
+
+screen.LIGHT_GI=Occlusion et rebonds
+screen.LIGHT_GI.comment=Ombres douces dans les coins, et lumière renvoyée d'une surface à l'autre (taches de soleil, murs colorés).
+option.AO_MODE=Occlusion ambiante
+option.AO_MODE.comment=Ombres douces dans les coins et sous les objets. GTAO est le plus précis ; coûte quelques FPS, plus en GTAO haute.
+value.AO_MODE.0=Désactivée
+value.AO_MODE.1=Rapide
+value.AO_MODE.2=GTAO
+value.AO_MODE.3=GTAO haute
+option.AO_STRENGTH=Force de l'occlusion
+option.AO_STRENGTH.comment=Intensité de l'assombrissement de l'occlusion ambiante. Sans coût.
+option.AO_RADIUS=Rayon de l'occlusion
+option.AO_RADIUS.comment=Taille en blocs de la zone qui crée l'occlusion ambiante. Plus grand = un peu plus lent.
+option.CANOPY_SHADE=Ombre des feuillages
+option.CANOPY_SHADE.comment=Assombrit doucement la lumière du ciel sous les feuillages, les toits et les surplombs, d'après la carte d'ombres. Nécessite l'occlusion ambiante ; peu coûteux.
+option.VANILLA_AO=Ombrage vanilla
+option.VANILLA_AO.comment=Force des ombres de coin de l'éclairage doux de Minecraft. Sans coût.
+option.MIN_LIGHT=Lumière minimale
+option.MIN_LIGHT.comment=Faible lumière ambiante pour que les grottes ne soient jamais totalement noires. Sans coût.
+option.SUN_BOUNCE=Rebond du soleil
+option.SUN_BOUNCE.comment=Une tache de soleil au sol éclaire la pièce autour d'elle avec la couleur du sol. Remplacé par le path tracing ; coûte quelques FPS.
+option.SUN_BOUNCE_STRENGTH=Force du rebond
+option.SUN_BOUNCE_STRENGTH.comment=Quantité de lumière du soleil renvoyée ; 1.0 = physique. Sans coût.
+option.SSGI=GI en espace écran
+option.SSGI.comment=Les couleurs se diffusent : les surfaces visibles s'éclairent entre elles, un mur rouge au soleil teinte le sol. Ignore ce qui est hors écran ; coûteux.
+option.SSGI_STRENGTH=Force de la GI
+option.SSGI_STRENGTH.comment=Quantité de lumière que les surfaces s'envoient ; 1.0 = physique. Sans coût.
+option.SSGI_RADIUS=Portée de la GI
+option.SSGI_RADIUS.comment=Distance en blocs parcourue par la lumière entre les surfaces. Plus grand remplit les grandes pièces, plus lent et moins précis.
+
+screen.LIGHT_PT=Path tracing
+screen.LIGHT_PT.comment=Lumière indirecte et ombres des lampes tracées par rayons, pour les cartes graphiques haut de gamme. Très coûteux.
+option.PATH_TRACING=Path tracing (GI)
+option.PATH_TRACING.comment=Lumière indirecte tracée par rayons dans les blocs autour de vous : lumière renvoyée, couleurs diffusées, grottes sombres. Nécessite les lumières colorées ; très coûteux.
+option.PT_RAYS=Rayons par pixel
+option.PT_RAYS.comment=2 divise le bruit par deux et double le coût du path tracing.
+option.PT_BOUNCE=Force des rebonds
+option.PT_BOUNCE.comment=Quantité de lumière renvoyée par les surfaces en path tracing. Sans coût.
+option.PT_MOTION_FILTER=Stabilité en mouvement
+option.PT_MOTION_FILTER.comment=Les zones qui viennent d'apparaître partent de la lumière voisine et reçoivent plus de rayons, au lieu de grésiller. Peu coûteux.
+option.RT_BLOCKLIGHT=Ombres des lampes tracées
+option.RT_BLOCKLIGHT.comment=Les torches et les lampes projettent des ombres exactes tracées par rayons, à la place des ombres des lampes. Nécessite le path tracing ; coûteux.
+
+screen.SHADOWS=Ombres
+screen.SHADOWS.comment=Ombres du soleil et de la lune : résolution, distance, douceur, ombres colorées et de contact. Le plus gros poste de coût.
+option.SHADOWS=Ombres
+option.SHADOWS.comment=Ombres du soleil et de la lune en temps réel. Les couper fait gagner le plus de FPS, mais coupe aussi les effets qui en dépendent.
+option.shadowMapResolution=Résolution des ombres
+option.shadowMapResolution.comment=Netteté des ombres. Plus haut = plus de mémoire vidéo et moins de FPS.
+option.shadowDistance=Distance des ombres
+option.shadowDistance.comment=Distance en blocs jusqu'à laquelle les ombres sont dessinées. Plus court = ombres plus nettes et plus de FPS.
+option.SHADOW_FILTER=Filtrage des ombres
+option.SHADOW_FILTER.comment=Réaliste : pénombres à la taille du vrai soleil, nettes au contact. PCSS : ombres douces plus larges. PCF : douceur uniforme, le moins coûteux.
+value.SHADOW_FILTER.0=PCF
+value.SHADOW_FILTER.1=PCSS
+value.SHADOW_FILTER.2=Réaliste
+option.SHADOW_SOFTNESS=Douceur des ombres
+option.SHADOW_SOFTNESS.comment=Taille du soleil utilisée pour les pénombres ; avec le filtre réaliste, 1.0 = le vrai soleil. Sans coût.
+option.COLORED_SHADOWS=Ombres colorées
+option.COLORED_SHADOWS.comment=Le verre teinté et l'eau colorent la lumière du soleil qui les traverse. Peu coûteux.
+option.CONTACT_SHADOWS=Ombres de contact
+option.CONTACT_SHADOWS.comment=Petites ombres précises au pied de l'herbe, des rebords et des entités, tracées à l'écran. Coûte quelques FPS.
+
+screen.SKY=Ciel et atmosphère
+screen.SKY.comment=Soleil et lune, ciel nocturne, brume et lointain, lumière volumétrique et rayons de soleil.
+
+screen.SKY_SUN=Soleil et lune
+screen.SKY_SUN.comment=Course, taille et éclat du soleil et de la lune, couleurs du ciel et du crépuscule.
+option.sunPathRotation=Inclinaison du soleil
+option.sunPathRotation.comment=Incline la course du soleil pour que les ombres ne soient jamais alignées sur les blocs. Sans coût.
+option.SUN_SIZE=Taille soleil et lune
+option.SUN_SIZE.comment=Taille apparente des disques du soleil et de la lune. Sans coût.
+option.SUN_GLARE=Éclat du soleil
+option.SUN_GLARE.comment=Lueur juste autour du disque solaire. Sans coût.
+option.SUN_HALO=Grand halo du soleil
+option.SUN_HALO.comment=Une lueur large et douce autour du soleil, comme la voit l'œil ou un appareil photo dans la brume. Peu coûteux.
+option.TWILIGHT_COLORS=Couleurs du crépuscule
+option.TWILIGHT_COLORS.comment=Renforce l'orange au-dessus du soleil et le rose à l'opposé, au lever et au coucher. Sans coût.
+option.SKY_SATURATION=Saturation du ciel
+option.SKY_SATURATION.comment=Bleu profond du ciel de jour dégagé ; 1.0 = la couleur physique. Ne change pas la lumière au sol ; sans coût.
+
+screen.SKY_NIGHT=Ciel nocturne
+screen.SKY_NIGHT.comment=Étoiles, Voie lactée et aurores.
+option.STARS=Étoiles
+option.STARS.comment=Étoiles dans le ciel nocturne. Peu coûteux.
+option.STAR_AMOUNT=Densité d'étoiles
+option.STAR_AMOUNT.comment=Nombre d'étoiles visibles. Sans coût.
+option.NIGHT_SKY=Ciel nocturne détaillé
+option.NIGHT_SKY.comment=Voie lactée et étoiles filantes. Peu coûteux.
+option.AURORA=Aurores
+option.AURORA.comment=Rideaux de lumière dans le ciel nocturne. Auto : toujours dans les biomes froids, une nuit sur trois ailleurs. Peu coûteux.
+value.AURORA.0=Désactivées
+value.AURORA.1=Auto
+value.AURORA.2=Toutes les nuits
+
+screen.SKY_FOG=Brume et lointain
+screen.SKY_FOG.comment=Brume au loin, bord du monde, et terrain lointain de Distant Horizons ou Voxy.
+option.FOG_DENSITY=Brume atmosphérique
+option.FOG_DENSITY.comment=Densité de la brume au loin ; la pluie l'épaissit. Sans coût.
+option.BORDER_FOG=Brouillard de bordure
+option.BORDER_FOG.comment=Un brouillard au bout de la distance de rendu cache la limite du monde chargé. Sans coût.
+option.LOD_TERRAIN=Terrain lointain DH/Voxy
+option.LOD_TERRAIN.comment=Avec Distant Horizons ou Voxy, leur terrain lointain est éclairé, embrumé et reflété comme le reste du monde. Sans effet sans ces mods.
+option.LOD_SHADOWS=Ombres terrain lointain
+option.LOD_SHADOWS.comment=Les collines lointaines de Distant Horizons ou Voxy projettent leur ombre sur le terrain derrière elles, surtout au soleil bas. Coûte quelques FPS.
+
+screen.SKY_VL=Lumière volumétrique
+screen.SKY_VL.comment=Rayons de lumière dans l'air à travers les feuilles, les fenêtres et les nuages, brume du matin et rayons en intérieur. Coûte plusieurs FPS.
+option.VOLUMETRIC_LIGHT=Lumière volumétrique
+option.VOLUMETRIC_LIGHT.comment=De vrais rayons de lumière dans l'air à travers les feuilles, les fenêtres et les nuages (dans le Nether, une brume volumétrique). Coûte plusieurs FPS.
+option.VL_DENSITY=Densité de l'air
+option.VL_DENSITY.comment=À quel point l'air est chargé : plus haut = rayons plus visibles. Sans coût.
+option.GODRAY_STRENGTH=Force des rayons
+option.GODRAY_STRENGTH.comment=Luminosité de la lumière du soleil diffusée par l'air, à travers les arbres et les nuages. Sans coût.
+option.VL_MORNING_FOG=Brume matinale
+option.VL_MORNING_FOG.comment=Brume au sol quand le soleil est bas, plus épaisse dans les biomes humides et après la pluie. Sans coût.
+option.SCREEN_GODRAYS=Rayons à l'écran
+option.SCREEN_GODRAYS.comment=Rayons peu coûteux autour du soleil, dessinés quand la lumière volumétrique est coupée.
+option.INDOOR_SHAFTS=Rayons en intérieur
+option.INDOOR_SHAFTS.comment=De jour, la poussière dans l'air d'une pièce révèle les rayons de soleil des fenêtres. Nécessite la lumière volumétrique ; peu coûteux.
+option.INDOOR_DUST=Poussière en intérieur
+option.INDOOR_DUST.comment=Quantité de poussière dans l'air des pièces : plus = rayons plus marqués. Sans coût.
+option.INDOOR_BEAMS=Rayons intérieurs vifs
+option.INDOOR_BEAMS.comment=La poussière diffuse le soleil vers l'avant : rayons plus vifs sans voile gris, longs et dorés au soleil bas. Désactivé : la poussière de la 1.11.
+option.REFLECTED_SUNBEAMS=Rayons réfléchis
+option.REFLECTED_SUNBEAMS.comment=Une tache de soleil sur un sol brillant renvoie un second rayon plus faible dans la pièce et une tache de lumière sur les murs. Nécessite les rayons en intérieur ; coûte quelques FPS.
+
+screen.CLOUDS=Nuages et météo
+screen.CLOUDS.comment=Nuages volumétriques, pluie, sol mouillé et flaques, orages.
+
+screen.CLOUDS_VOL=Nuages
+screen.CLOUDS_VOL.comment=Couverture, altitude et types de nuages. Les nuages volumétriques sont l'un des plus gros coûts du pack.
+option.VOLUMETRIC_CLOUDS=Nuages volumétriques
+option.VOLUMETRIC_CLOUDS.comment=De vrais nuages en 3D éclairés par le soleil. Désactivé : nuages plats, bien plus rapide.
+option.CLOUD_QUALITY=Qualité des nuages
+option.CLOUD_QUALITY.comment=Résolution et nombre de pas des nuages volumétriques, leur principal coût.
+value.CLOUD_QUALITY.1=Basse (1/4 rés.)
+value.CLOUD_QUALITY.2=Haute (1/2 rés.)
+value.CLOUD_QUALITY.3=Ultra (plus de pas)
+option.CLOUD_COVERAGE=Couverture nuageuse
+option.CLOUD_COVERAGE.comment=Part du ciel couverte par les nuages par temps sec ; la pluie en ajoute. Sans coût.
+option.CLOUD_DAILY_CHANGE=Variation quotidienne
+option.CLOUD_DAILY_CHANGE.comment=Chaque jour a une quantité de nuages différente. Sans coût.
+option.CLOUD_ALTITUDE=Altitude des nuages
+option.CLOUD_ALTITUDE.comment=Hauteur de la couche de nuages, en blocs. Sans coût.
+option.CLOUD_THICKNESS=Épaisseur des nuages
+option.CLOUD_THICKNESS.comment=Épaisseur de la couche de nuages en blocs ; plus épais = un peu plus coûteux.
+option.CLOUD_SPEED=Vitesse des nuages
+option.CLOUD_SPEED.comment=Vitesse à laquelle les nuages dérivent avec le vent. Sans coût.
+option.CLOUD_SHADOWS=Ombres des nuages
+option.CLOUD_SHADOWS.comment=Les nuages font de l'ombre au sol et découpent des rayons dans la brume. Peu coûteux.
+option.CIRRUS=Cirrus
+option.CIRRUS.comment=Nuages de glace hauts, fins et filandreux. Peu coûteux.
+option.CIRRUS_AMOUNT=Quantité de cirrus
+option.CIRRUS_AMOUNT.comment=Part du ciel couverte par les cirrus. Sans coût.
+option.ALTOCUMULUS=Altocumulus
+option.ALTOCUMULUS.comment=Plaques de petits nuages arrondis entre les cumulus et les cirrus, différentes chaque jour. Expérimental ; nuages volumétriques seulement, très peu coûteux.
+option.ALTOCUMULUS_AMOUNT=Quantité d'altocumulus
+option.ALTOCUMULUS_AMOUNT.comment=Part du ciel couverte par les altocumulus. Sans coût.
+option.VANILLA_CLOUDS=Nuages vanilla
+option.VANILLA_CLOUDS.comment=Garde les nuages en blocs de Minecraft, dessinés par le jeu. Peu coûteux.
+
+screen.WEATHER_RAIN=Pluie
+screen.WEATHER_RAIN.comment=Aspect et quantité de pluie, impacts sur l'eau, et arc-en-ciel.
+option.REALISTIC_RAIN=Pluie réaliste
+option.REALISTIC_RAIN.comment=De fines gouttes translucides placées dans le monde et éclairées par le ciel et les lampes remplacent la pluie bleue. La neige ne change pas ; peu coûteux.
+option.RAIN_AMOUNT=Quantité de pluie
+option.RAIN_AMOUNT.comment=Nombre de gouttes, de la bruine (0.25) à l'averse (3.0) ; règle aussi la pluie au loin et les impacts. Un peu plus lent quand élevé.
+option.RAIN_STREAK_OPACITY=Opacité des gouttes
+option.RAIN_STREAK_OPACITY.comment=Visibilité de chaque goutte qui tombe ; les vraies gouttes sont discrètes. Sans coût.
+option.RAIN_WIND=Inclinaison de la pluie
+option.RAIN_WIND.comment=Inclinaison des gouttes, plus forte pendant les orages ; 0 = pluie verticale. Sans coût.
+option.RAIN_DEPTH=Pluie au loin
+option.RAIN_DEPTH.comment=Des rideaux de pluie au-delà des quelques blocs où le jeu dessine les gouttes voilent le lointain. Nécessite la pluie réaliste ; peu coûteux.
+option.RAIN_SPLASHES=Éclaboussures
+option.RAIN_SPLASHES.comment=Chaque goutte creuse un petit cratère dans l'eau et les flaques, et les particules d'éclaboussure deviennent des gouttelettes claires. Peu coûteux.
+option.RAIN_SPLASH_DROPLETS=Gouttelettes rebondies
+option.RAIN_SPLASH_DROPLETS.comment=De minuscules gouttelettes rebondissent là où les gouttes touchent l'eau et le sol mouillé. Peu coûteux.
+option.RAIN_RIPPLES=Ronds dans l'eau
+option.RAIN_RIPPLES.comment=Les gouttes dessinent des cercles qui s'élargissent sur l'eau et les flaques. Peu coûteux.
+option.RAINBOW=Arc-en-ciel
+option.RAINBOW.comment=Un arc-en-ciel apparaît à l'opposé du soleil quand la pluie s'arrête. Sans coût.
+
+screen.WEATHER_WET=Sol mouillé et flaques
+screen.WEATHER_WET.comment=La pluie assombrit et fait briller les blocs, et laisse des flaques qui sèchent lentement.
+option.RAIN_PUDDLES=Surfaces mouillées
+option.RAIN_PUDDLES.comment=La pluie assombrit et fait briller les blocs, et des flaques se forment sur le sol plat. Peu coûteux.
+option.PUDDLE_AMOUNT=Quantité de flaques
+option.PUDDLE_AMOUNT.comment=Part du sol couverte par les flaques. Sans coût.
+option.MINI_PUDDLES=Petites flaques
+option.MINI_PUDDLES.comment=De petites flaques se forment dans les creux dès le début de la pluie, avant que les grandes se remplissent. Peu coûteux.
+option.PUDDLE_DRY_TIME=Séchage des flaques
+option.PUDDLE_DRY_TIME.comment=Heures de jeu que mettent les flaques à sécher après la pluie, les petites d'abord. Sans coût.
+value.PUDDLE_DRY_TIME.0=Avec le sol
+value.PUDDLE_DRY_TIME.1=1 h
+value.PUDDLE_DRY_TIME.2=2 h
+value.PUDDLE_DRY_TIME.4=4 h
+value.PUDDLE_DRY_TIME.6=6 h
+value.PUDDLE_DRY_TIME.12=12 h
+value.PUDDLE_DRY_TIME.24=24 h
+value.PUDDLE_DRY_TIME.48=48 h
+
+screen.WEATHER_STORM=Orages
+screen.WEATHER_STORM.comment=Éclairs, leur flash, et décharges à l'intérieur des nuages.
+option.LIGHTNING_FLASH=Flashs des éclairs
+option.LIGHTNING_FLASH.comment=Les éclairs illuminent les nuages et le paysage. Aucun coût entre deux éclairs.
+option.STORM_LIGHTNING=Éclairs dans les nuages
+option.STORM_LIGHTNING.comment=Pendant les orages, des décharges illuminent les nuages de l'intérieur toutes les quelques secondes. Peu coûteux.
+option.LIGHTNING_BOLT_BRIGHTNESS=Luminosité de l'éclair
+option.LIGHTNING_BOLT_BRIGHTNESS.comment=Luminosité du canal de l'éclair (éclairs réalistes). Sans coût.
+option.LIGHTNING_FLASH_STRENGTH=Force du flash
+option.LIGHTNING_FLASH_STRENGTH.comment=À quel point l'éclair illumine le paysage, les nuages et la pluie ; baissez-le si les flashs vous gênent, 0 les supprime. Sans coût.
+option.LIGHTNING_FLICKER=Scintillement des éclairs
+option.LIGHTNING_FLICKER.comment=Les éclairs réalistes scintillent 3 à 4 fois en une demi-seconde. Désactivé : un seul flash doux, pour les joueurs sensibles aux lumières clignotantes.
+option.LIGHTNING_DETAIL=Détail des éclairs
+option.LIGHTNING_DETAIL.comment=Segments du canal de l'éclair et, dès Moyen, ombres de son flash. Ne coûte des FPS que pendant un éclair.
+value.LIGHTNING_DETAIL.1=Bas
+value.LIGHTNING_DETAIL.2=Moyen
+value.LIGHTNING_DETAIL.3=Élevé
+
+screen.WATER=Eau
+screen.WATER.comment=Couleur, vagues, reflets, caustiques et vue sous l'eau.
+
+screen.WATER_LOOK=Couleur et clarté
+screen.WATER_LOOK.comment=Type d'eau, profondeur de vue, et déformation de ce qui est dessous.
+option.WATER_TYPE=Type d'eau
+option.WATER_TYPE.comment=Couleur et clarté de l'eau, d'après des mesures d'eaux naturelles. Sans coût.
+value.WATER_TYPE.0=Claire (tropicale)
+value.WATER_TYPE.1=Lac
+value.WATER_TYPE.2=Océan
+value.WATER_TYPE.3=Trouble
+option.WATER_CLARITY=Clarté de l'eau
+option.WATER_CLARITY.comment=Plus haut = on voit plus profond avant que l'eau ne vire au bleu-vert. Sans coût.
+option.WATER_BIOME_TINT=Couleur selon le biome
+option.WATER_BIOME_TINT.comment=À quel point le biome change l'eau : marais vert-brun, océans chauds turquoise. 0 : la même eau partout ; sans coût.
+option.WATER_REFRACTION=Réfraction
+option.WATER_REFRACTION.comment=À quel point les vagues déforment ce qu'on voit sous l'eau. Sans coût.
+option.WATER_SSS=Lumière dans les vagues
+option.WATER_SSS.comment=Face au soleil bas, la crête des hautes vagues s'illumine de la couleur de l'eau. Peu coûteux.
+
+screen.WATER_SURF=Surface et vagues
+screen.WATER_SURF.comment=Forme et mouvement des vagues, écume et brume sur l'eau.
+option.WATER_WAVES=Vagues
+option.WATER_WAVES.comment=Vagues animées à la surface de l'eau. Peu coûteux.
+option.WATER_WAVE_STYLE=Style des vagues
+option.WATER_WAVE_STYLE.comment=Houle douce : vagues rondes et lisses aux crêtes nettes. Naturel : houle et clapot par rafales. Classique : la longue houle régulière des versions précédentes.
+value.WATER_WAVE_STYLE.0=Classique
+value.WATER_WAVE_STYLE.1=Naturel
+value.WATER_WAVE_STYLE.2=Houle douce
+option.WATER_WAVE_HEIGHT=Hauteur des vagues
+option.WATER_WAVE_HEIGHT.comment=Hauteur des vagues ; 0 = eau plate. Sans coût.
+option.WATER_WAVE_SPEED=Vitesse des vagues
+option.WATER_WAVE_SPEED.comment=Vitesse de déplacement des vagues. Sans coût.
+option.WATER_WAVE_PARALLAX=Relief des vagues
+option.WATER_WAVE_PARALLAX.comment=Houle douce seulement : vue rasante, les crêtes cachent le dos des vagues. Plus de pas = plus précis et plus lent.
+value.WATER_WAVE_PARALLAX.0=Désactivé
+value.WATER_WAVE_PARALLAX.4=4 pas
+value.WATER_WAVE_PARALLAX.8=8 pas
+value.WATER_WAVE_PARALLAX.12=12 pas
+option.WATER_STORM_WAVES=Vagues de tempête
+option.WATER_STORM_WAVES.comment=Les vagues grossissent avec la pluie, et plus encore pendant les orages. Sans coût.
+option.WATER_SHORE_FOAM=Écume du rivage
+option.WATER_SHORE_FOAM.comment=Une fine dentelle d'écume vient lécher les rives et les murs. Peu coûteux.
+option.WET_SHORE=Sable mouillé
+option.WET_SHORE.comment=Le sable au bord de l'eau est plus sombre et plus brillant, sur une bande qui suit les vagues. Nécessite les lumières colorées ; peu coûteux.
+option.WATER_MIST=Brume sur l'eau
+option.WATER_MIST.comment=À l'aube, une fine brume flotte sur les lacs, les rivières et la mer, plus légère au crépuscule et la nuit. Coûte quelques FPS.
+option.WATER_MIST_DENSITY=Densité de la brume
+option.WATER_MIST_DENSITY.comment=Épaisseur de la brume sur l'eau. Sans coût.
+
+screen.WATER_REFL=Reflets
+screen.WATER_REFL.comment=Ce que reflètent l'eau et les blocs brillants : le ciel seul, ce qui est à l'écran, ou le décor tracé par rayons.
+option.SSR_MODE=Reflets à l'écran
+option.SSR_MODE.comment=Reflets du monde visible à l'écran, pas seulement du ciel. Coûte plus à mesure que plus de surfaces en profitent.
+value.SSR_MODE.0=Désactivés (ciel seul)
+value.SSR_MODE.1=Eau
+value.SSR_MODE.2=Eau + blocs brillants
+value.SSR_MODE.3=Toutes surfaces lisses
+option.CLOUD_REFLECTIONS=Reflets des nuages
+option.CLOUD_REFLECTIONS.comment=L'eau reflète les vrais nuages volumétriques visibles à l'écran au lieu d'une version simplifiée. Peu coûteux.
+option.WATER_REFLECTION_OCCLUSION=Reflets des rives
+option.WATER_REFLECTION_OCCLUSION.comment=Là où l'écran ne montre pas ce que reflète l'eau, un rayon à travers les blocs proches trouve la rive et les arbres. Nécessite les lumières colorées ; peu coûteux.
+option.RT_REFLECTIONS=Reflets tracés (RT)
+option.RT_REFLECTIONS.comment=L'eau et les blocs brillants reflètent aussi ce qui est hors écran, avec les vraies textures des blocs. Nécessite les lumières colorées ; coûteux.
+option.RT_ROUGH_REFLECTIONS=Rayons sur surfaces mates
+option.RT_ROUGH_REFLECTIONS.comment=Reflets tracés aussi sur les surfaces plus rugueuses. Désactivé : rayons seulement pour l'eau, le verre et les surfaces très lisses, plus rapide.
+
+screen.WATER_CAUST=Caustiques
+screen.WATER_CAUST.comment=Motifs de lumière concentrée par les vagues sur le fond, et renvoyée sur les murs par l'eau.
+option.WATER_CAUSTICS=Caustiques
+option.WATER_CAUSTICS.comment=Motifs de lumière mouvants concentrés par les vagues sur le fond. Peu coûteux.
+option.CAUSTICS_STRENGTH=Force des caustiques
+option.CAUSTICS_STRENGTH.comment=Luminosité des caustiques. Sans coût.
+option.WATER_REFLECTED_CAUSTICS=Reflets dansants
+option.WATER_REFLECTED_CAUSTICS.comment=La lumière renvoyée par les vaguelettes danse sur les murs, sous les ponts et sur les coques au bord de l'eau, surtout au soleil bas. Nécessite les lumières colorées ; peu coûteux.
+option.REFLECTED_CAUSTICS_STRENGTH=Force reflets dansants
+option.REFLECTED_CAUSTICS_STRENGTH.comment=Luminosité de la lumière renvoyée par l'eau ; 1.0 = physique. Sans coût.
+
+screen.WATER_UNDER=Sous l'eau
+screen.WATER_UNDER.comment=Visibilité et rayons de soleil quand la caméra est sous l'eau.
+option.UNDERWATER_RAYS=Rayons sous l'eau
+option.UNDERWATER_RAYS.comment=Des rayons de lumière descendent de la surface quand la caméra est sous l'eau. Peu coûteux.
+option.UNDERWATER_RAY_STRENGTH=Force rayons sous l'eau
+option.UNDERWATER_RAY_STRENGTH.comment=Luminosité des rayons de soleil sous l'eau (vue profonde). Sans coût.
+option.UNDERWATER_FOG=Brouillard sous l'eau
+option.UNDERWATER_FOG.comment=Densité de l'eau vue de l'intérieur (vue profonde) : plus haut = visibilité plus courte, bleu plus profond. Sans coût.
+
+screen.MATERIALS=Matériaux et surfaces
+screen.MATERIALS.comment=Packs de ressources PBR et relief généré, blocs brillants et verre, plantes et vie dans l'air.
+
+screen.MAT_PBR=PBR et relief
+screen.MAT_PBR.comment=Packs de ressources LabPBR, normal maps, parallaxe, et matières générées depuis les textures vanilla.
+option.LABPBR=Packs LabPBR
+option.LABPBR.comment=Utilise la rugosité, le métal, l'émission et la diffusion des packs de ressources LabPBR. Sans coût sans pack.
+option.LABPBR_METALS=Métaux LabPBR
+option.LABPBR_METALS.comment=Le fer, l'or, le cuivre et les autres métaux LabPBR reflètent comme de vrais métaux, aux bords plus sombres. Désactivé : la texture donne leur réflectance.
+option.NORMAL_MAPPING=Normal maps
+option.NORMAL_MAPPING.comment=Relief des surfaces tiré des normal maps du pack de ressources. Peu coûteux.
+option.NORMAL_MAP_AO=AO des normal maps
+option.NORMAL_MAP_AO.comment=Occlusion ambiante stockée dans le canal bleu de la normal map. Sans coût.
+option.AUTO_MATERIALS=Matières générées
+option.AUTO_MATERIALS.comment=Sans pack PBR, le relief et la brillance sont tirés des textures du jeu (joints, fissures, grain). Peu coûteux.
+option.AUTO_MATERIAL_STRENGTH=Force des matières
+option.AUTO_MATERIAL_STRENGTH.comment=Force du relief et de la brillance tirés des textures. Sans coût.
+option.POM=Parallaxe (POM)
+option.POM.comment=Donne une vraie profondeur aux blocs avec un pack LabPBR à cartes de hauteur. Coûte des FPS de près ; gratuit sans un tel pack.
+option.POM_DEPTH=Profondeur parallaxe
+option.POM_DEPTH.comment=Relief maximal, en blocs. Sans coût.
+option.POM_DISTANCE=Distance parallaxe
+option.POM_DISTANCE.comment=Distance en blocs au-delà de laquelle le relief n'est plus calculé ; plus court = plus rapide.
+
+screen.MAT_GLOSS=Brillance et verre
+screen.MAT_GLOSS.comment=Reflets du soleil, reflets des blocs brillants en intérieur, verre et glace.
+option.SPECULAR_OCCLUSION=Occlusion des reflets
+option.SPECULAR_OCCLUSION.comment=Les surfaces brillantes ne reflètent le ciel que là où elles le voient : un sol poli en intérieur ne reflète plus un ciel bleu. Peu coûteux.
+option.GLOSSY_REFLECTION_OCCLUSION=Reflets blocs brillants
+option.GLOSSY_REFLECTION_OCCLUSION.comment=Là où l'écran ne montre pas ce que reflètent les blocs polis, le métal et le verre, un rayon à travers les blocs proches trouve les murs. Nécessite les lumières colorées ; peu coûteux.
+option.SUN_DISK_SPECULAR=Reflet du disque solaire
+option.SUN_DISK_SPECULAR.comment=Les blocs lisses, le verre et les flaques reflètent le soleil et la lune en petits disques nets. Désactivé : un reflet doux trois fois plus large.
+option.GLASS_REFLECTIONS=Reflets du verre
+option.GLASS_REFLECTIONS.comment=Le verre et la glace reflètent le décor et le soleil, avec les reflets à l'écran et tracés. Peu coûteux.
+option.GLASS_REFRACTION=Réfraction verre et glace
+option.GLASS_REFRACTION.comment=Ce qu'on voit à travers la glace est déformé par sa surface irrégulière, un peu à travers le verre teinté. Peu coûteux.
+
+screen.MAT_NATURE=Nature et vie
+screen.MAT_NATURE.comment=Vent dans les plantes, lumière à travers les feuilles, neige scintillante, pollen et lucioles.
+option.WAVING_PLANTS=Plantes animées
+option.WAVING_PLANTS.comment=L'herbe, les feuilles et les fleurs bougent avec le vent, plus fort pendant les orages. Peu coûteux.
+option.WAVING_SPEED=Vitesse du vent
+option.WAVING_SPEED.comment=Vitesse à laquelle les plantes bougent dans le vent. Sans coût.
+option.WIND_GUSTS=Rafales de vent
+option.WIND_GUSTS.comment=Des vagues de vent balaient l'herbe et les cultures, et les feuilles frémissent. Peu coûteux.
+option.SSS_STRENGTH=Lumière dans les feuilles
+option.SSS_STRENGTH.comment=À contre-jour, les feuilles, l'herbe et la neige laissent passer la lumière (diffusion sous la surface) ; 0 la coupe. Sans coût.
+option.FOLIAGE_GLOW=Feuillage lumineux
+option.FOLIAGE_GLOW.comment=Face au soleil bas, les feuilles et l'herbe laissent passer une lumière jaune-vert chaude. Sans coût.
+option.SNOW_SPARKLE=Neige scintillante
+option.SNOW_SPARKLE.comment=Les cristaux de neige brillent au soleil et changent quand vous bougez. Peu coûteux.
+option.AMBIENT_LIFE=Vie dans l'air
+option.AMBIENT_LIFE.comment=De jour, du pollen et de la poussière scintillent au soleil ; les lucioles en dépendent aussi. Peu coûteux.
+option.FIREFLIES=Lucioles
+option.FIREFLIES.comment=Des lucioles clignotent au ras du sol par nuit claire, dans les biomes chauds et tempérés. Nécessite la vie dans l'air ; peu coûteux.
+
+screen.DIMENSIONS=Nether et End
+screen.DIMENSIONS.comment=Brume, lueurs et effets des autres dimensions.
+
+screen.NETHER=Nether
+screen.NETHER.comment=Brume teintée par le biome, lueur de la lave, fumée, braises et air brûlant.
+option.NETHER_STYLE=Style du Nether
+option.NETHER_STYLE.comment=Profond : air clair près de vous et brume plus dense au loin en bancs qui dérivent, brume incandescente sur l'océan de lave, lave qui éclaire plafonds et parois par en dessous, lave croûtée aux fissures en fusion, étincelles qui montent, cendres dans les deltas de basalte. Classique : le Nether de la 1.13. Peu coûteux.
+value.NETHER_STYLE.0=Classique (1.13)
+value.NETHER_STYLE.1=Profond
+option.NETHER_HAZE_DEPTH=Brume lointaine
+option.NETHER_HAZE_DEPTH.comment=Style profond : densité de la brume au loin, vitesse à laquelle la caverne s'y fond. Sans coût.
+option.NETHER_LAVA_LIGHT=Lumière de la lave
+option.NETHER_LAVA_LIGHT.comment=Style profond : lumière chaude que l'océan de lave renvoie sur les plafonds et les parois. Sans coût.
+option.NETHER_FOG_DENSITY=Brume du Nether
+option.NETHER_FOG_DENSITY.comment=Densité de la brume teintée par le biome, volumétrique avec la lumière volumétrique. Sans coût.
+option.NETHER_LAVA_GLOW=Lueur de la lave
+option.NETHER_LAVA_GLOW.comment=Lumière orange de l'océan de lave diffusée par la brume. Sans coût.
+option.NETHER_SMOKE=Fumée flottante
+option.NETHER_SMOKE.comment=De la fumée monte lentement dans la brume. Peu coûteux.
+option.NETHER_EMBERS=Braises
+option.NETHER_EMBERS.comment=De petites braises incandescentes montent dans l'air. Peu coûteux.
+option.HEAT_HAZE=Air brûlant
+option.HEAT_HAZE.comment=L'air chaud ondule, davantage près de la lave. Peu coûteux.
+option.HEAT_HAZE_STRENGTH=Force de l'air brûlant
+option.HEAT_HAZE_STRENGTH.comment=Intensité de l'ondulation. Sans coût.
+
+screen.END=End
+screen.END.comment=Ciel profond, planète à anneaux, brume violette, nébuleuse, éclairs du ciel et mort du dragon.
+option.END_STYLE=Style de l'End
+option.END_STYLE.comment=Ciel profond : nébuleuse plus riche aux bandes de poussière sombres, étoiles fines, brume qui se perd dans un vide sombre, île modelée par la lumière du ciel. Classique : l'End de la 1.13. Sans coût.
+value.END_STYLE.0=Classique (1.13)
+value.END_STYLE.1=Ciel profond
+option.END_PLANET=Planète à anneaux
+option.END_PLANET.comment=Une géante gazeuse à anneaux et sa petite lune flottent dans le ciel, au-dessus de l'île principale vue depuis le portail de sortie. Peu coûteux : pixels du ciel seulement.
+option.END_PLANET_SIZE=Taille de la planète
+option.END_PLANET_SIZE.comment=Taille apparente de la planète à anneaux. Sans coût.
+option.END_PLANET_RINGS=Anneaux de la planète
+option.END_PLANET_RINGS.comment=Anneaux avec leurs divisions, leur ombre sur la planète et l'ombre de la planète sur eux. Peu coûteux.
+option.END_PLANET_COLOR=Couleur de la planète
+option.END_PLANET_COLOR.comment=Couleurs des bandes nuageuses et des anneaux de la planète. Sans coût.
+value.END_PLANET_COLOR.0=Ocre
+value.END_PLANET_COLOR.1=Violet
+value.END_PLANET_COLOR.2=Turquoise
+option.END_FOG_DENSITY=Brume de l'End
+option.END_FOG_DENSITY.comment=Couches de brume violette au-dessus et au-dessous des îles. Sans coût.
+option.END_NEBULA=Nébuleuse
+option.END_NEBULA.comment=Luminosité de la bande de nébuleuse dans le ciel noir ; 0 la retire. Sans coût.
+option.END_FLASH=Éclairs de l'End
+option.END_FLASH.comment=Les éclairs du ciel de l'End illuminent la brume et les îles. Peu coûteux.
+option.DRAGON_DEATH_FX=Mort du dragon
+option.DRAGON_DEATH_FX.comment=L'Ender Dragon se consume avec des bords incandescents et des rayons violets qui éclairent l'île. Peu coûteux.
+option.DRAGON_RAY_STRENGTH=Rayons du dragon
+option.DRAGON_RAY_STRENGTH.comment=Luminosité des rayons de lumière à la mort du dragon. Sans coût.
+
+screen.POST=Caméra et post-traitement
+screen.POST.comment=Exposition, couleurs, bloom, anticrénelage, profondeur de champ et flou de mouvement.
+
+screen.POST_EXPOSURE=Exposition et couleurs
+screen.POST_EXPOSURE.comment=Adaptation de l'œil à la lumière, tone mapping et étalonnage des couleurs. Presque gratuit.
+option.AUTO_EXPOSURE=Adaptation de l'œil
+option.AUTO_EXPOSURE.comment=L'exposition suit la luminosité de la scène : les grottes paraissent sombres, puis l'œil s'habitue. Peu coûteux.
+option.EXPOSURE_BIAS=Exposition
+option.EXPOSURE_BIAS.comment=Luminosité générale, en diaphragmes. Sans coût.
+option.EXPOSURE_SPEED=Vitesse d'adaptation
+option.EXPOSURE_SPEED.comment=Vitesse à laquelle l'œil s'adapte aux changements de lumière. Sans coût.
+option.INDOOR_ADAPTATION=Adaptation en intérieur
+option.INDOOR_ADAPTATION.comment=Dans une pièce de jour, l'œil s'adapte pleinement à la pièce, et les fenêtres restent claires. Sans coût.
+option.LOCAL_EXPOSURE=Exposition locale
+option.LOCAL_EXPOSURE.comment=Les grandes zones claires ont leur propre exposition, comme pour l'œil : l'extérieur reste lisible par la fenêtre. Peu coûteux.
+option.LOCAL_EXPOSURE_STRENGTH=Force exposition locale
+option.LOCAL_EXPOSURE_STRENGTH.comment=À quel point les zones claires sont assombries, jusqu'à 4 diaphragmes. Sans coût.
+option.TONEMAP=Tone mapping
+option.TONEMAP.comment=AgX : naturel, gère bien les couleurs vives. ACES : cinéma, plus contrasté. Sans coût.
+value.TONEMAP.0=AgX
+value.TONEMAP.1=ACES
+option.AGX_LOOK=Rendu AgX
+option.AGX_LOOK.comment=Rendu appliqué par AgX : neutre, celui de Solstice, ou contrasté. Sans coût.
+value.AGX_LOOK.0=Neutre
+value.AGX_LOOK.1=Solstice
+value.AGX_LOOK.2=Contrasté
+option.WHITE_BALANCE=Balance des blancs
+option.WHITE_BALANCE.comment=Point blanc de la scène en kelvins : plus haut = image plus chaude. Sans coût.
+option.DAY_GRADE=Étalonnage de jour
+option.DAY_GRADE.comment=En plein jour : couleurs ravivées, hautes lumières plus chaudes, ombres légèrement froides. Sans coût.
+option.SATURATION=Saturation
+option.SATURATION.comment=Intensité des couleurs de l'image. Sans coût.
+option.CONTRAST=Contraste
+option.CONTRAST.comment=Contraste de l'image. Sans coût.
+
+screen.POST_BLOOM=Bloom et objectif
+screen.POST_BLOOM.comment=Halo autour des lumières vives, reflets d'objectif et vignettage.
+option.BLOOM=Bloom
+option.BLOOM.comment=Halo doux autour des lumières très vives, comme un objectif ou l'œil ; plus fort sous la pluie et sous l'eau. Peu coûteux.
+option.BLOOM_STRENGTH=Force du bloom
+option.BLOOM_STRENGTH.comment=Intensité du halo. Sans coût.
+option.LENS_FLARE=Reflets d'objectif
+option.LENS_FLARE.comment=Reflets colorés de l'objectif en regardant vers le soleil. Peu coûteux.
+option.LENS_FLARE_STRENGTH=Force des reflets
+option.LENS_FLARE_STRENGTH.comment=Luminosité des reflets d'objectif. Sans coût.
+option.VIGNETTE=Vignettage
+option.VIGNETTE.comment=Assombrit les coins de l'image ; 0 le désactive. Sans coût.
+
+screen.POST_AA=Anticrénelage et netteté
+screen.POST_AA.comment=Bords lisses et reflets stables sans perdre les détails.
+option.TAA=Anticrénelage temporel
+option.TAA.comment=Lisse les bords crénelés et le bruit en mélangeant les images ; beaucoup d'effets en dépendent. Fortement recommandé.
+option.TAA_SHARPNESS=Netteté
+option.TAA_SHARPNESS.comment=Rend les détails fins adoucis par l'anticrénelage. Sans coût.
+option.SPECULAR_AA=Anticrénelage des reflets
+option.SPECULAR_AA.comment=Au loin, les reflets du soleil sur les blocs brillants en relief deviennent un éclat doux au lieu de pixels qui scintillent. Sans coût.
+
+screen.POST_DOF=Profondeur de champ
+screen.POST_DOF.comment=Flou devant et derrière le point regardé, comme à travers un objectif.
+option.DOF=Profondeur de champ
+option.DOF.comment=Ce qui est plus près ou plus loin que le point regardé devient flou, comme à travers un objectif. Coûte quelques FPS.
+option.DOF_APERTURE=Ouverture
+option.DOF_APERTURE.comment=Taille de l'ouverture de l'objectif : plus grande = flou plus fort et zone nette plus mince. Sans coût.
+option.DOF_FOCUS_MODE=Mise au point
+option.DOF_FOCUS_MODE.comment=Iris : le point sous le viseur. Autofocus : le sujet autour, en ignorant l'herbe et les clôtures. Manuelle : une distance fixe.
+value.DOF_FOCUS_MODE.0=Iris
+value.DOF_FOCUS_MODE.1=Autofocus
+value.DOF_FOCUS_MODE.2=Manuelle
+option.DOF_MAX_BLUR=Flou maximal
+option.DOF_MAX_BLUR.comment=Rayon de flou maximal, en part de la hauteur de l'écran. Plus de flou = un peu plus lent.
+option.DOF_FOCUS_DIST=Distance de netteté
+option.DOF_FOCUS_DIST.comment=Distance en blocs qui reste nette, en mise au point manuelle. Sans coût.
+option.DOF_FOCUS_SPEED=Vitesse de l'autofocus
+option.DOF_FOCUS_SPEED.comment=Temps en secondes que met l'autofocus pour se caler sur un nouveau sujet. Sans coût.
+option.centerDepthHalflife=Lissage du focus Iris
+option.centerDepthHalflife.comment=Demi-vie en secondes du lissage de la mise au point, en mode Iris. Sans coût.
+
+screen.POST_FX=Mouvement et effets
+screen.POST_FX.comment=Flou de mouvement, et eau qui ruisselle sur l'écran.
+option.MOTION_BLUR=Flou de mouvement
+option.MOTION_BLUR.comment=L'image s'étire dans le sens du mouvement de la caméra, comme avec un obturateur ; la main reste nette. Coûte quelques FPS.
+option.MOTION_BLUR_STRENGTH=Force du flou
+option.MOTION_BLUR_STRENGTH.comment=Longueur du flou (temps d'obturation). Sans coût.
+option.LENS_WATER=Eau sur l'écran
+option.LENS_WATER.comment=En sortant de l'eau, un film ruisselle sur la vue puis se brise en gouttes qui glissent et s'évaporent. Peu coûteux.
+
+screen.ADVANCED=Avancé et débogage
+screen.ADVANCED.comment=Anciens rendus, nombres d'échantillons et outil de diagnostic. Les profils les règlent déjà bien.
+option.BLOCKLIGHT_PROBES=Sondes des lampes
+option.BLOCKLIGHT_PROBES.comment=Style réaliste avec lumières colorées : des sondes mesurent la vraie distance de chaque lampe pour des flaques plus rondes, mais peuvent laisser des taches sombres en grotte. Désactivé par défaut.
+value.BLOCKLIGHT_PROBES.0=Désactivées
+value.BLOCKLIGHT_PROBES.1=Distance
+value.BLOCKLIGHT_PROBES.2=Distance + direction
+option.DEBUG_VIEW=Vue de diagnostic
+option.DEBUG_VIEW.comment=Affiche 16 vignettes des étapes internes du rendu pour aider à traquer un bug : activez-la, faites une capture, désactivez-la.
+
+screen.ADV_STYLES=Rendus classiques
+screen.ADV_STYLES.comment=Retrouver le rendu des versions précédentes de Solstice, effet par effet. Le rendu réaliste est celui par défaut.
+option.BLOCKLIGHT_STYLE=Style des lumières
+option.BLOCKLIGHT_STYLE.comment=Réaliste : chaque lampe fait une flaque de lumière qui décroît vite, presque blanche près de la flamme. Classique : la lumière plus douce des versions précédentes.
+value.BLOCKLIGHT_STYLE.0=Classique
+value.BLOCKLIGHT_STYLE.1=Réaliste
+option.NIGHT_STYLE=Style de la nuit
+option.NIGHT_STYLE.comment=Réaliste : la nuit telle que la voit l'œil habitué au noir, clair de lune froid, ombres bleu marine, nuits sans lune sombres. Classique : la nuit de la 1.12.
+value.NIGHT_STYLE.0=Classique (1.12)
+value.NIGHT_STYLE.1=Réaliste
+option.CLOUD_STYLE=Style des nuages
+option.CLOUD_STYLE.comment=Réaliste : cumulus de toutes sortes, bases plates, sommets en chou-fleur, liseré argenté. Détaillé : les nuages plus denses de la 1.10. Classique : les premiers nuages doux.
+value.CLOUD_STYLE.0=Classique
+value.CLOUD_STYLE.1=Détaillé (1.10)
+value.CLOUD_STYLE.2=Réaliste
+option.LIGHTNING_STYLE=Style des éclairs
+option.LIGHTNING_STYLE.comment=Réaliste : un canal fin, ramifié et scintillant qui éclaire le paysage depuis l'éclair. Classique : la colonne lumineuse de la 1.12.
+value.LIGHTNING_STYLE.0=Classique (1.12)
+value.LIGHTNING_STYLE.1=Réaliste
+option.RAIN_STYLE=Style de la pluie
+option.RAIN_STYLE.comment=Réaliste : fines traînées translucides éclairées comme de vraies gouttes, cercles sur l'eau. Classique : les traînées plus claires et les éclaboussures de la 1.9.
+value.RAIN_STYLE.0=Classique (1.9)
+value.RAIN_STYLE.1=Réaliste
+option.UNDERWATER_STYLE=Style sous l'eau
+option.UNDERWATER_STYLE.comment=Profond : la lumière décroît avec la profondeur, les rayons dérivent avec les vagues, le ciel apparaît dans la fenêtre de Snell. Classique : la vue sous l'eau de la 1.12.
+value.UNDERWATER_STYLE.0=Classique (1.12)
+value.UNDERWATER_STYLE.1=Profond
+option.WATER_STYLE=Style de l'eau de près
+option.WATER_STYLE.comment=Réaliste : la lumière ne traverse que les hautes vagues, et l'eau reflète le même ciel et les mêmes nuages qu'au-dessus. Classique : les traînées cyan et blanches de la 1.10.
+value.WATER_STYLE.0=Classique (1.10)
+value.WATER_STYLE.1=Réaliste
+option.WATER_BODY_SCATTER=Lumière de l'eau
+option.WATER_BODY_SCATTER.comment=Physique : l'eau profonde est sombre sous le reflet du ciel, l'eau peu profonde prend la couleur du fond. Classique : l'eau plus claire et laiteuse de la 1.12.
+value.WATER_BODY_SCATTER.0=Classique (1.12)
+value.WATER_BODY_SCATTER.1=Physique
+option.REFLECTED_CAUSTICS_STYLE=Style reflets dansants
+option.REFLECTED_CAUSTICS_STYLE.comment=Net : un réseau de fines lignes claires qui bougent avec les vaguelettes, comme sur un mur près d'une piscine. Doux : les larges bandes pâles des versions précédentes.
+value.REFLECTED_CAUSTICS_STYLE.0=Doux
+value.REFLECTED_CAUSTICS_STYLE.1=Net
+
+screen.ADV_QUALITY=Échantillons et portée
+screen.ADV_QUALITY.comment=Rayons, pas et échantillons de chaque effet : plus = plus lisse et plus coûteux. Les profils les règlent.
+option.SHADOW_SAMPLES=Échantillons d'ombre
+option.SHADOW_SAMPLES.comment=Échantillons par pixel des ombres douces : plus = pénombres plus lisses, plus coûteux.
+option.VL_STEPS=Pas du volumétrique
+option.VL_STEPS.comment=Échantillons par rayon de la lumière volumétrique : plus = rayons plus lisses et nets, plus coûteux.
+option.SSR_STEPS=Pas des reflets
+option.SSR_STEPS.comment=Pas des rayons des reflets à l'écran : plus = moins de trous, plus coûteux.
+option.RT_STEPS=Portée des reflets
+option.RT_STEPS.comment=Blocs qu'un rayon réfléchi peut traverser (reflets tracés, des rives et des blocs brillants) : plus = plus coûteux.
+option.PT_STEPS=Portée du path tracing
+option.PT_STEPS.comment=Blocs que chaque rayon du path tracing peut traverser : plus = plus coûteux.
+option.SUN_BOUNCE_SAMPLES=Échantillons du rebond
+option.SUN_BOUNCE_SAMPLES.comment=Points collectés par pixel et par image pour le rebond du soleil : plus = moins de grain après un mouvement, plus coûteux.
+option.SSGI_SLICES=Directions de la GI
+option.SSGI_SLICES.comment=Directions cherchées par pixel et par image par la GI en espace écran : plus = moins de grain après un mouvement, plus coûteux.
+option.SSGI_STEPS=Échantillons de la GI
+option.SSGI_STEPS.comment=Échantillons de profondeur par direction de la GI en espace écran : plus = objets fins et petits interstices trouvés, plus coûteux.
+option.POM_STEPS=Pas de la parallaxe
+option.POM_STEPS.comment=Pas de la parallaxe : plus = relief plus précis, plus coûteux.
+option.DOF_SAMPLES=Échantillons du flou
+option.DOF_SAMPLES.comment=Nombre maximal d'échantillons par pixel du flou de profondeur : plus = plus lisse ; seuls les grands flous les utilisent tous.
+option.WATER_OCTAVES=Détail des vagues
+option.WATER_OCTAVES.comment=Nombre de couches de vagues : plus = vaguelettes plus fines, un peu plus lent.

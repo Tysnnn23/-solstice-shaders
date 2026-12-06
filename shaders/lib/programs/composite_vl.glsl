@@ -494,7 +494,12 @@ void main() {
         transmittance *= stepT;
   #else
         float stepT = exp(-sigma * dt);
+    #if defined WORLD_END && END_STYLE == 1
+        // The void darkens with depth under the haze layers (lib/atmosphere/dimension_fog.glsl).
+        vec3 radiance = ((sunScatter * visible + ambientHere) * endHazeLight(p.y + cameraPosition.y) + fogBlockLight(p)) * albedo;
+    #else
         vec3 radiance = (sunScatter * visible + ambientHere + fogBlockLight(p)) * albedo;
+    #endif
     #ifdef WORLD_END
         radiance += flashScatter * albedo;
     #endif

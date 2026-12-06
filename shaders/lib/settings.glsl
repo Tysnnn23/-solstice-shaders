@@ -382,6 +382,15 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #define END_FOG_DENSITY 1.0 // [0.25 0.5 0.75 1.0 1.5 2.0 3.0]
 #define END_NEBULA 1.0 // [0.0 0.5 1.0 1.5 2.0]
 #define END_FLASH
+// Look of the End. 0 = the End of 1.13, 1 = deep sky: richer nebula with dust lanes, fine
+// stars, haze layers fading into a dark void, island lit by the sky above it.
+#define END_STYLE 1 // [0 1]
+// A ringed gas giant in the End sky.
+#define END_PLANET
+#define END_PLANET_SIZE 1.0 // [0.5 0.75 1.0 1.25 1.5 2.0]
+#define END_PLANET_RINGS
+// 0 = ochre (Saturn), 1 = violet, 2 = teal.
+#define END_PLANET_COLOR 0 // [0 1 2]
 #define FOG_BLOCKLIGHT
 
 // ---------------------------------------------------------------- Post-process
@@ -558,6 +567,10 @@ const float sunPathRotation = -35.0; // [-60.0 -50.0 -40.0 -35.0 -30.0 -20.0 -10
 #ifdef HEAT_HAZE
 #endif
 #ifdef END_FLASH
+#endif
+#ifdef END_PLANET
+#endif
+#ifdef END_PLANET_RINGS
 #endif
 #ifdef FOG_BLOCKLIGHT
 #endif

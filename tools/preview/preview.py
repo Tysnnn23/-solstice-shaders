@@ -574,7 +574,7 @@ void main() {
             if frame <= mv[2]:
                 prev_cam, prev_view = cam0, view0
         far = sc.get("far", 160.0)
-        proj = perspective(70.0, W / H, 0.05, far * 4)
+        proj = perspective(sc.get("fov", 70.0), W / H, 0.05, far * 4)
         # Distant Horizons: same field of view, its own clip planes.
         dh_near, dh_far = far * 0.4, (2048 + 512) * math.sqrt(2)
         self.dh_proj = perspective(70.0, W / H, dh_near, dh_far)
@@ -1168,6 +1168,12 @@ SCENES = {
     "sea_dawn":    dict(world="sea", cam=(-60, 64.5, 20), target=(-160, 62, 26), time=450, far=256.0),
     "sea_sunset":  dict(world="sea", cam=(-60, 64.5, 20), target=(-160, 62, 26), time=11900, far=256.0),
     "end_void":    dict(world="end", cam=(30, 66, 30), target=(75, 40, 75), time=6000, fogColor=(0.06, 0.04, 0.08)),
+    # The ringed planet of the End sky (END_PLANET, direction (-0.81, 0.5, 0.30)): over the
+    # pillars from the island, through a spyglass-like zoom ("fov"), and low over the void
+    # from the western edge of the island.
+    "end_planet":  dict(world="end", cam=(30, 68, -10), target=(-51.4, 104, 19.6), time=6000, fogColor=(0.06, 0.04, 0.08)),
+    "end_planet_zoom": dict(world="end", cam=(30, 68, -10), target=(-51.4, 118, 19.6), time=6000, fogColor=(0.06, 0.04, 0.08), fov=24.0),
+    "end_planet_void": dict(world="end", cam=(-36, 64, 14), target=(-117.4, 80, 43.6), time=6000, fogColor=(0.06, 0.04, 0.08)),
     # Biome water colors: the lake seen from its shore (shallow steps down to ~9 blocks),
     # and the sea from a cliff, under the vanilla water tints of a few biomes.
     "biome_plains": dict(world="overworld", cam=(-12, 69, 36), target=(2, 60, 20), time=5000, waterTint="plains"),
