@@ -2,6 +2,40 @@
 
 Format : une section par version, la plus récente en haut.
 
+## [1.14.0] — Menu par catégories, anglais/français selon la langue du jeu, Nether profond, End avec planète à anneaux
+
+### Menu
+- Réglages rangés en 8 catégories avec sous-menus : Éclairage, Ombres, Ciel et atmosphère, Nuages et météo, Eau, Matériaux et surfaces, Nether et End, Caméra et post-traitement.
+- Nouvel écran **Réglages rapides** (les 10 réglages qui comptent le plus) et écran **Avancé et débogage** (anciens styles « classiques », nombres d'échantillons, vue de diagnostic).
+- Chaque option a un nom court et une description qui dit ce qu'elle fait et son coût (coût estimé, pas mesuré). Les valeurs des options à choix ont un nom.
+- Aucun réglage ni profil n'a changé : l'image est identique au pixel près.
+
+### Langues
+- Français pour les jeux réglés en français (France, Canada, Suisse : `fr_FR`, `fr_CA`, `fr_CH`), anglais pour toutes les autres langues (dont `en_GB` et `en_US`).
+- `tools/sync_lang.py` recopie le français vers les autres locales françaises ; `validate.py` vérifie que chaque option, écran et valeur a un texte dans les deux langues.
+
+### Nether (option `NETHER_STYLE`, « Profond » par défaut ; « Classique » = 1.13 à l'identique)
+- Air clair près du joueur, brume en bancs qui s'épaissit au loin et estompe les piliers par couches ; vapeur chaude au ras de l'océan de lave ; teinte selon le biome.
+- Plus de bande dure à l'horizon : le fond est la brume lointaine, qui rougeoie vers la lave et s'assombrit vers le plafond.
+- La lave éclaire par en dessous les plafonds et les parois proches de l'océan de lave (`NETHER_LAVA_LIGHT`).
+- Surface de lave : plaques de croûte sombre qui dérivent, fissures incandescentes, couleur du rouge au jaune selon la chaleur, coulées qui descendent sur les chutes de lave.
+- Étincelles qui montent de la lave (cyan dans la vallée des âmes), cendre pâle dans les deltas de basalte.
+- Réglage de la profondeur de la brume : `NETHER_HAZE_DEPTH`.
+
+### End (option `END_STYLE`, « Ciel profond » par défaut ; « Classique » = 1.13 à l'identique)
+- **Planète géante à anneaux** (`END_PLANET`, taille, anneaux, couleur ocre/violette/turquoise) : bandes nuageuses, assombrissement au bord, terminateur doux, anneaux avec division de Cassini et fins anneaux, ombre des anneaux sur la planète et de la planète sur les anneaux, anneaux plus lumineux à contre-jour, petite lune. Bords anticrénelés, coût limité aux pixels de ciel autour de la planète.
+- Ciel plus profond : nébuleuse en bande sinueuse avec bandes de poussière sombres, étoiles fines et stables.
+- La brume de l'End s'amincit avec l'altitude : ciel net au-dessus de l'île, brume conservée sur le vide et à l'horizon.
+- L'île est mieux éclairée par le ciel (dessus plus clairs, dessous plus sombres) et reçoit une faible lumière de la planète.
+
+### Limites connues
+- Rien n'a été vu en jeu : rendus du banc logiciel uniquement, FPS non mesurés.
+- Menu : la longueur maximale des libellés (25 caractères) est estimée ; certains textes peuvent être coupés en jeu.
+- Nether : la lave vue de près reste un peu pâle (pêche), et la lumière de la lave dépend seulement de la hauteur (elle peut déborder dans des tunnels fermés vers y 31–40).
+- End : la planète et son étoile sont fixes (pas de rotation), l'étoile elle-même n'est pas dessinée.
+
+Bancs : `nc_vista`, `nc_crimson`, `nc_warped`, `nc_soul`, `nc_basalt`, `nc_ceiling`, `nc_lava`, `nc_lights`, `nether`, `nether_soul`, `nether_glow`, `in_lava`, `end`, `end_void`, `end_flash`, `dragon_death`, `end_planet`, `end_planet_zoom`, `end_planet_void`.
+
 ## [1.13.0] — Nuit refaite, lampes, éclairs, nuages réalistes, vue sous l'eau, houle douce, reflets dansants nets
 Nouveautés (toutes dans le menu ; chaque ancien rendu reste disponible avec la valeur « Classique ») :
 - **Nuit refaite** (Atmosphère → **Style de nuit : Réaliste**, tous les profils) : ciel bleu marine plus clair vers l'horizon, étoiles fines de tailles variées qui scintillent, lune nette avec un halo doux et une auréole, phases de lune réelles (une nuit sans lune est vraiment sombre). Vision de nuit de l'œil : les couleurs pâlissent et bleuissent, mais le sol garde un peu de sa teinte (herbe vert pâle, sable encore chaud) ; les faces éclairées par la lune ressortent nettement des ombres. Les lampes et les fenêtres restent chaudes. Curseurs **Luminosité de la nuit**, **Luminosité de la lune**, **Contraste de la nuit**, **Bleu de la nuit**.

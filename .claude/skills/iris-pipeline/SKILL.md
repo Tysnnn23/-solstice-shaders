@@ -10,7 +10,7 @@ description: Structure d'un shader pack Iris/OptiFine pour Solstice (programmes,
 shaders/
   shaders.properties      # options, profils, buffers, custom uniforms, images
   dimension.properties    # mappe les dimensions (vanilla + moddées) vers les dossiers
-  lang/en_US.lang, fr_FR.lang
+  lang/en_US.lang (anglais, repli pour toutes les langues), fr_FR.lang (+ fr_CA/fr_CH copiés par tools/sync_lang.py)
   lib/                    # code partagé, inclus avec #include "/lib/..."
     settings.glsl         # TOUS les #define d'options, un seul endroit
     common/  atmosphere/  lighting/  shadows/  water/  clouds/  post/

@@ -14,8 +14,9 @@ Inspiré de Photon, Complementary Unbound et Chocapic13, mais écrit de zéro (v
 - **Nuages** : cumulus volumétriques réalistes (types variés, bases plates, sommets en chou-fleur, bords effilochés), sombres et éclairés par la lune la nuit, cirrus, ombres des nuages, couche grise sous la pluie, éclairs fins et ramifiés qui éclairent le paysage et les nuages, ciel différent chaque jour.
 - **Matières** : relief et brillance tirés des textures du jeu (aucun pack de ressources requis), ou packs LabPBR (normal maps, relief POM).
 - **Terrain lointain** : compatible Distant Horizons et Voxy, avec éclairage, brume, eau et ombres du relief.
-- **Nether** : brume volumétrique teintée selon le biome, lueur de l'océan de lave, fumée, air chaud qui ondule.
-- **End** : ciel noir étoilé avec nébuleuse, brume violette en couches, lumière froide et diffuse, flashs de l'End.
+- **Nether** : brume profonde en bancs teintée selon le biome, lave qui éclaire plafonds et parois, croûte de lave qui dérive avec fissures incandescentes, étincelles et cendre, air chaud qui ondule.
+- **End** : planète géante à anneaux (ombres des anneaux, division de Cassini, petite lune), ciel profond avec nébuleuse et bandes de poussière, brume violette sur le vide, flashs de l'End.
+- **Menu** : réglages rangés par catégories, écran de réglages rapides, textes en français pour les jeux en français (France, Canada, Suisse) et en anglais pour les autres langues.
 - **Post-process** : TAA, bloom physique, reflets d'objectif (optionnels), tonemap AgX ou ACES, étalonnage.
 
 ## Installation

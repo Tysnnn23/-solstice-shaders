@@ -24,6 +24,12 @@ Ces packs ont servi d'inspiration visuelle et d'exemples de techniques. **Aucun 
   Référence visuelle pour la 1.10.0 (couleur de l'eau, pluie, ombres, ciel) et la 1.13.0 (vue sous l'eau,
   houle douce), étudiée uniquement sur captures d'écran publiques. **Aucun code téléchargé, lu ni repris.**
 
+- **Bliss**, **Solas**, **Super Duper Vanilla** et **Photon** — références visuelles pour la 1.14.0, étudiées uniquement
+  sur captures d'écran publiques : planète à anneaux au-dessus de l'île de l'End (Bliss, Super Duper Vanilla),
+  ciel de l'End sombre et profond avec nébuleuse (Photon, Solas), brume du Nether épaisse et lumineuse (Bliss),
+  plus contrastée et en couches (Photon), lave à croûte, étincelles et cendre (Solas, Super Duper Vanilla).
+  Palette de la nébuleuse de l'End inspirée de Complementary Unbound. **Aucun code téléchargé, lu ni repris.**
+
 - **Distant Horizons** — James Seibel et contributeurs — <https://gitlab.com/distant-horizons-team/distant-horizons> ;
   **Voxy** — MCRcortex — <https://github.com/MCRcortex/voxy>.
   Solstice utilise uniquement leurs interfaces pour les packs de shaders (programmes `dh_*` d'Iris,
@@ -119,3 +125,6 @@ Techniques publiques, réimplémentées pour Solstice :
 - **Lumière dans l'eau (rétrodiffusion)** — A. Morel, *Optical Properties of Pure Water and Pure Sea Water* (1974) ; T. J. Petzold, *Volume Scattering Functions for Selected Ocean Waters* (SIO 72-78, 1972) ; Z. Lee et al., modèle de réflectance des eaux peu profondes (Applied Optics 1998 et 1999) ; H. Gordon et al. (JGR 1988).
 - **Reflets dansants nets** — caustiques de pli et limite par la taille du soleil : M. V. Berry, C. Upstill, *Catastrophe Optics* (Progress in Optics 18, 1980) ; M. Watt, *Light-Water Interaction using Backward Beam Tracing* (SIGGRAPH 1990) ; creux pointus des petites rides : G. D. Crapper (J. Fluid Mech. 1957) ; D. K. Lynch, W. Livingston, *Color and Light in Nature*.
 - **Lampes réalistes** — carré inverse fenêtré : B. Karis, *Real Shading in Unreal Engine 4* (SIGGRAPH 2013, ci-dessus) ; couleurs des sources par le lieu de Planck (Kang et al. 2002, déjà utilisé) ; baisse de saturation près de la source d'après l'adaptation chromatique partielle (von Kries). Implémentation écrite pour Solstice.
+
+- **Planète à anneaux de l'End (1.14.0)** — rayons et profondeurs optiques des anneaux de Saturne : J. Cuzzi et al., *Ring Structure and Evolution* (dans *Saturn from Cassini-Huygens*, 2009) ; J. Colwell et al. (2009), occultations UVIS de Cassini. Luminosité des anneaux par diffusion simple : S. Chandrasekhar, *Radiative Transfer* (1960) ; faces éclairée et non éclairée d'après J. Cuzzi et al. (1984) ; fonction de phase Henyey–Greenstein (1941). Assombrissement au bord : M. Minnaert (1941). Images de référence : Cassini ISS / NASA-JPL (dont *In Saturn's Shadow*, 2006). Anticrénelage par empreinte analytique du pixel, dans l'esprit des articles d'Iñigo Quilez. Implémentation écrite pour Solstice.
+- **Nether profond (1.14.0)** — croûte de lave par bruit cellulaire : S. Worley, *A Cellular Texture Basis Function* (SIGGRAPH 1996) ; décalage des pas de brume par *interleaved gradient noise* (J. Jimenez, 2014) ; parcours de grille d'Amanatides & Woo (ci-dessus) pour les étincelles ; éclat de la lave selon la loi de Stefan–Boltzmann et couleurs du corps noir (Kang et al. 2002) ; éclairement par un hémisphère lumineux uniforme ; intégration de la brume conservant l'énergie et formule exacte du brouillard en hauteur. Implémentation écrite pour Solstice.
