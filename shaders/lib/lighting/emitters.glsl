@@ -5,9 +5,40 @@
 #ifndef SOLSTICE_EMITTERS
 #define SOLSTICE_EMITTERS
 
+// Color of the block light when the light volume gives none (COLORED_LIGHTS off, edge of
+// the volume, unknown emitters): BLOCKLIGHT_TEMP; the soft style (BLOCKLIGHT_STYLE 2)
+// shifts it 100 K whiter, like the soft torch (the default 2300 K becomes 2400 K).
+vec3 blockLightDefaultColor() {
+#if BLOCKLIGHT_STYLE == 2
+    return blackbody(float(BLOCKLIGHT_TEMP) + 100.0);
+#else
+    return blackbody(float(BLOCKLIGHT_TEMP));
+#endif
+}
+
 // rgb = color with luminance 1, a = relative intensity.
 vec4 emitterLight(int id) {
-#if BLOCKLIGHT_STYLE == 1
+#if BLOCKLIGHT_STYLE == 2
+    // Soft style: warm yellow-orange flames, as a warm-white camera balance shows them (the eye
+    // and the camera adapt in part to a lamp's color). Torches and campfires about
+    // 2250-2350 K instead of 1850-1900 K, lanterns behind glass a little whiter, the
+    // furnace glow deeper. Cool and colored sources as realistic.
+    if (id == MAT_TORCH)            return vec4(blackbody(2350.0), 1.0);
+    if (id == MAT_LANTERN)          return vec4(blackbody(2550.0), 1.0);
+    if (id == MAT_FIRE)             return vec4(blackbody(2250.0), 1.1);
+    if (id == MAT_CANDLE)           return vec4(blackbody(2250.0), 0.6);
+    if (id == MAT_JACK_O_LANTERN)   return vec4(blackbody(2300.0), 0.9);
+    if (id == MAT_FURNACE_LIT)      return vec4(blackbody(1950.0), 0.7);
+    if (id == MAT_GLOWSTONE)        return vec4(blackbody(2950.0), 1.0);
+    if (id == MAT_REDSTONE_LAMP)    return vec4(blackbody(2650.0), 0.95);
+    if (id == MAT_SHROOMLIGHT)      return vec4(blackbody(2350.0), 0.9);
+    if (id == MAT_SEA_LANTERN)      return vec4(0.81, 1.03, 1.26, 1.0);
+    if (id == MAT_END_ROD)          return vec4(1.01, 0.98, 1.14, 0.9);
+    if (id == MAT_FROG_OCHRE)       return vec4(vec3(1.2, 0.98, 0.62), 0.9);
+    if (id == MAT_FROG_VERDANT)     return vec4(vec3(0.82, 1.1, 0.72), 0.9);
+    if (id == MAT_FROG_PEARL)       return vec4(vec3(1.12, 0.9, 1.1), 0.9);
+    if (id == MAT_SOUL_FIRE)        return vec4(0.24, 1.18, 1.45, 0.8);
+#elif BLOCKLIGHT_STYLE == 1
     // Realistic style: color temperatures of the real counterparts (Planckian locus).
     // Open flames 1850-1950 K, a flame behind glass (lantern) a little whiter, warm
     // lamp blocks 2400-3000 K; the sea lantern and the end rod are cool white with a
@@ -66,7 +97,7 @@ vec4 emitterLight(int id) {
     if (id == MAT_BREWING_STAND)    return vec4(blackbody(2600.0), 0.4);
     if (id == MAT_TRIAL_SPAWNER || id == MAT_VAULT) return vec4(blackbody(1900.0), 0.7);
     // Unknown (modded) emitter: neutral warm light.
-    return vec4(blackbody(float(BLOCKLIGHT_TEMP)), 0.9);
+    return vec4(blockLightDefaultColor(), 0.9);
 }
 
 // Flames flicker; other sources are steady.

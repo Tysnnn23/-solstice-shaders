@@ -119,13 +119,16 @@ BLOCKS = [
     ("candles", (252, 252, 252), _block_id("candle", lit="true"), "emitter_partial"),
     ("torch_tex", (253, 253, 253), _block_id("torch"), "emitter_partial"),
     ("lantern_tex", (254, 254, 254), _block_id("lantern"), "emitter_partial"),
+    # Lit furnace (cave bench): stone top and bottom, the glowing front on every side.
+    ("furnace_lit", (3, 64, 3), _block_id("furnace", lit="true"), "solid_emitter"),
 ]
 IDX = {b[0]: i for i, b in enumerate(BLOCKS)}
 LIGHT_EMIT = {"torch": 14, "lantern": 15, "soul_lantern": 10, "glowstone": 15, "sea_lantern": 15, "lava": 15,
               "amethyst_cluster": 5,
               "glowstone_tex": 15, "sea_lantern_tex": 15, "shroomlight": 15, "redstone_lamp": 15,
               "jack_o_lantern": 15, "ochre_froglight": 15, "verdant_froglight": 15, "pearlescent_froglight": 15,
-              "soul_torch": 10, "campfire": 15, "end_rod": 14, "candles": 12, "torch_tex": 14, "lantern_tex": 15}
+              "soul_torch": 10, "campfire": 15, "end_rod": 14, "candles": 12, "torch_tex": 14, "lantern_tex": 15,
+              "furnace_lit": 13}
 # Thin boxes drawn for the small light sources (half width, height); the others: lantern.
 EMITTER_BOX = {"torch": (0.125, 0.62), "torch_tex": (0.0625, 0.62), "soul_torch": (0.0625, 0.62),
                "end_rod": (0.0625, 1.0), "candles": (0.19, 0.4), "campfire": (0.45, 0.45),
@@ -221,7 +224,26 @@ def make_atlas():
     tile(136, (0.56, 0.13, 0.13), 0.03)          # red concrete
     tile(138, (0.29, 0.43, 0.14), 0.03)          # green concrete
     _emitter_tiles(atlas, rng)
+    _furnace_tile(atlas)
     return atlas
+
+
+def _furnace_tile(atlas):
+    """Lit furnace front (tile 64, alone in its row of the atlas), drawn last with its own
+    random generator so the other tiles are unchanged: grey cobble frame, a dark opening
+    with orange embers and a yellow flame core (vanilla-like, sRGB)."""
+    T = 16
+    rng = np.random.default_rng(64)
+    y, x = np.mgrid[0:T, 0:T]
+    c = np.array((0.47, 0.46, 0.45), np.float32)[None, None, :] * (1 + (rng.random((T, T, 1)) * 2 - 1) * 0.15)
+    opening = (x >= 3) & (x <= 12) & (y >= 8) & (y <= 13)
+    ember = opening & (rng.random((T, T)) > 0.45)
+    core = opening & (y >= 10) & (y <= 12) & (x >= 5) & (x <= 10)
+    c = np.where(opening[..., None], np.array((0.12, 0.09, 0.08))[None, None, :], c)
+    c = np.where(ember[..., None], np.array((0.98, 0.55, 0.16))[None, None, :], c)
+    c = np.where(core[..., None], np.array((1.0, 0.86, 0.46))[None, None, :], c)
+    atlas[64:64 + T, 0:T, :3] = np.clip(c, 0, 1)
+    atlas[64:64 + T, 0:T, 3] = 1.0
 
 
 def _emitter_tiles(atlas, rng):
@@ -1064,6 +1086,40 @@ def end():
             for dx in range(-1, 2):
                 for dz in range(-1, 2):
                     w.set(px + dx, y, pz + dz, "obsidian")
+    return w
+
+
+def cavern(torches=0, furnace=False):
+    """Natural cave bench (CAVE_STYLE, BLOCKLIGHT_STYLE): two rough chambers joined by a
+    passage, dug in solid stone (no sky light). Main chamber around (0, 52, 0), about 26
+    blocks long (x) and 16 wide (z); the second one around (15, 50, -14).
+    torches = 0: unlit; 1-3: torches on the floor at (-6, *, 3), (6, *, -4) and in the
+    second chamber at (15, *, -15). furnace: a lit furnace on the floor at (-3, *, -5)."""
+    w = World(sx=64, sy=40, sz=64, y0=36)
+    w.origin = np.array([-32, 36, -32])
+    w.has_sky = False
+    sx, sy, sz = w.b.shape
+    X, Y, Z = np.meshgrid(np.arange(sx) + w.origin[0], np.arange(sy) + w.origin[1],
+                          np.arange(sz) + w.origin[2], indexing="ij")
+    f = np.zeros(X.shape)
+    for (cx, cy, cz, rx, ry, rz) in ((0, 52, 0, 13, 5.5, 8.5), (15, 50, -14, 7, 4.5, 7), (8, 51, -7, 5, 3.5, 4)):
+        f = np.maximum(f, 1 - ((X - cx) / rx) ** 2 - ((Y - cy) / ry) ** 2 - ((Z - cz) / rz) ** 2)
+    rough = (np.sin(X * 0.61 + Z * 0.23) * np.cos(Y * 0.83 + X * 0.17) + np.sin(Z * 0.53 - Y * 0.41) * 0.7
+             + np.sin(X * 1.37 + Y * 1.11 + Z * 0.91) * 0.35)
+    air = (f + 0.09 * rough > 0.12) & (Y >= 47)
+    w.b[:, :, :] = IDX["stone"]
+    w.b[air] = IDX["air"]
+
+    def floor(x, z):
+        i, k = x - w.origin[0], z - w.origin[2]
+        for j in range(sy):
+            if w.b[i, j, k] == IDX["air"]:
+                return j + w.origin[1]
+        return 52
+    for x, z in ((-6, 3), (6, -4), (15, -15))[:torches]:
+        w.set(x, floor(x, z), z, "torch")
+    if furnace:
+        w.set(-3, floor(-3, -5), -5, "furnace_lit")
     return w
 
 

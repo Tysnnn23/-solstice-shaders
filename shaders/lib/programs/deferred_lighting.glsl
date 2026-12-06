@@ -30,7 +30,7 @@ flat out vec3 lightColor;
 flat out vec3 sunTransmittance;
 flat out vec3 zenithTransmittance;
 flat out float emissionScale;
-#if BLOCKLIGHT_STYLE == 1
+#if BLOCKLIGHT_STYLE >= 1
 flat out float lampEmissionScale;
 #endif
 #if NIGHT_STYLE == 1
@@ -56,7 +56,13 @@ void main() {
     // (Up to 200 outdoors at night with NIGHT_STYLE 1: same validity range as `final`.)
     if (!(exposureNow > 0.01 && exposureNow < 1e4)) exposureNow = 4.0;
     emissionScale = EMISSION_STRENGTH * clamp(sqrt(4.0 / exposureNow), 0.6, 2.0);
-#if BLOCKLIGHT_STYLE == 1
+#if BLOCKLIGHT_STYLE == 2
+    // Light sources (soft style): the same steady on-screen brightness, but a soft one:
+    // a white texel lands on the shoulder of the display curve (about 2 by day and 2.2
+    // in a cave, scale * exposure), so a flame glows warm and keeps its colours, and the
+    // bloom only gives it a small halo instead of a blown-out white blob.
+    lampEmissionScale = EMISSION_STRENGTH * 0.5 * pow(exposureNow, -0.95);
+#elif BLOCKLIGHT_STYLE == 1
     // Light sources (realistic style): their glowing texels follow the eye adaptation
     // almost fully, so on screen a white texel is about 4.5 by day, 6 in a cave and 8 at
     // night (scale * exposure): a lamp stays a bright, readable object whatever the
@@ -158,7 +164,7 @@ flat in vec3 lightColor;
 flat in vec3 sunTransmittance;
 flat in vec3 zenithTransmittance;
 flat in float emissionScale;
-#if BLOCKLIGHT_STYLE == 1
+#if BLOCKLIGHT_STYLE >= 1
 flat in float lampEmissionScale;
 #endif
 #if NIGHT_STYLE == 1
@@ -540,6 +546,10 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao, float
     // Never below the flat share of indoorSkyFalloff: indoors is never darker than without it.
     float flatShare = indoorSkyFalloff(g.lightmap.y) - indoorSkyDirect(g.lightmap.y);
     roomLight = roomLightAtLeast(roomLight, skyLight * (skylightFalloff(g.lightmap.y) * flatShare));
+  #if CAVE_STYLE == 1
+    // Dark caves: no daylight at all where the sky light is 0 (a sealed cave).
+    roomLight *= linearStep(0.0, 2.0 / 15.0, g.lightmap.y);
+  #endif
   #ifdef USE_SSGI
     roomLight *= ssgiOpen;
   #endif
@@ -699,7 +709,15 @@ vec3 shadeOpaque(GBuffer g, vec3 playerPos, vec3 viewDirWorld, float ssao, float
 #endif
 
     // Emission.
-#if BLOCKLIGHT_STYLE == 1
+#if BLOCKLIGHT_STYLE == 2
+    if (isLampEmitter(g.id) || g.id == MAT_FURNACE_LIT) {
+        // Soft style: the glowing texels keep the colour of the texture (only a touch
+        // whiter at the very core), the whole flame glows (linear in the emission, not
+        // only its core); the furnace mouth glows like an ember bed, dimmer than a flame.
+        vec3 glow = mix(g.albedo, vec3(maxOf(g.albedo)), 0.1 * g.emission * g.emission);
+        color += glow * g.emission * (lampEmissionScale * (g.id == MAT_FURNACE_LIT ? 0.5 : 1.0));
+    } else
+#elif BLOCKLIGHT_STYLE == 1
     if (isLampEmitter(g.id)) {
         // The brightest texels of a light source (the core of a flame, the crystals of a
         // glowstone) turn white-hot; the others keep the color of the texture.

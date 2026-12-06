@@ -29,7 +29,7 @@ struct BlockLight {
     float dist;   // straight-line / Manhattan distance to the light (BLOCKLIGHT_STYLE 1)
 };
 
-#if BLOCKLIGHT_STYLE == 1
+#if BLOCKLIGHT_STYLE >= 1
 // Realistic style: where the light of a lamp comes from, and how far it is.
 // Vanilla light (and the floodfill, which follows its rule) drops one level per block
 // of Manhattan distance from the lamp: L(p) = 15 - |dx| - |dy| - |dz|. Its gradient only
@@ -99,7 +99,7 @@ float blockLightLambertRough(vec3 normal, vec3 lg) {
 
 BlockLight blockLightAt(vec3 playerPos, vec3 flatNormal, vec3 normal) {
     BlockLight b;
-    b.color = blackbody(float(BLOCKLIGHT_TEMP));
+    b.color = blockLightDefaultColor();
     b.dir = 1.0;
     b.flame = 1.0;
     b.dist = 1.0;
@@ -130,7 +130,7 @@ BlockLight blockLightAt(vec3 playerPos, vec3 flatNormal, vec3 normal) {
                 float ln = luminance(sampleFlood(vp - e).rgb);
                 bool hp = lp > 1e-4, hn = ln > 1e-4;
                 grad[a] = (hp && hn) ? lp - ln : (hp ? 2.0 * (lp - lum) : (hn ? 2.0 * (lum - ln) : 0.0));
-#if BLOCKLIGHT_STYLE == 1
+#if BLOCKLIGHT_STYLE >= 1
                 // A one-sided difference pointing into the dark (solid) neighbour: the
                 // light cannot come from inside it, the face lies level with the light
                 // (vanilla light drops by one block either way there, the kink of the
@@ -141,7 +141,7 @@ BlockLight blockLightAt(vec3 playerPos, vec3 flatNormal, vec3 normal) {
             float g = length(grad);
             if (g > 1e-9) {
                 vec3 l = grad / g;
-#if BLOCKLIGHT_STYLE == 1
+#if BLOCKLIGHT_STYLE >= 1
                 // Strong gradients = a nearby dominant source. Far from the lamps (light
                 // come around obstacles, several lights about as strong) the gradient no
                 // longer points to a light: omnidirectional, Manhattan distance.
@@ -175,16 +175,23 @@ BlockLight blockLightAt(vec3 playerPos, vec3 flatNormal, vec3 normal) {
     return b;
 }
 
-#if BLOCKLIGHT_STYLE == 1
+#if BLOCKLIGHT_STYLE >= 1
 // Color of the light a face gets (luminance 1). The eye adapts in part to the color of a
 // lamp, so its light reads less saturated than its pure color temperature
 // (BLOCKLIGHT_SATURATION), and close to it, where it is bright, it turns white-hot; the
 // color shows in full where the light fades out. direct = blockLightDirect() (1 at one
 // block from the lamp).
 vec3 blockLightTint(vec3 color, float direct) {
+#if BLOCKLIGHT_STYLE == 2
+    // Soft style: the warm color of the lamp (BLOCKLIGHT_SATURATION), only slightly whiter
+    // right at the lamp (no white-hot patch).
+    float hot = smoothstep(0.4, 1.0, direct / BL_PEAK);
+    return saturateColor(color, BLOCKLIGHT_SATURATION * (1.0 - 0.12 * hot));
+#else
     // Whiter only within about a block and a half of the lamp (direct > 0.4).
     float hot = smoothstep(0.4, 1.0, direct);
     return saturateColor(color, BLOCKLIGHT_SATURATION * (1.0 - 0.35 * hot));
+#endif
 }
 #endif
 
@@ -193,7 +200,7 @@ vec3 blockLighting(float lmBlock, vec3 playerPos, vec3 flatNormal, vec3 normal) 
 #ifdef USE_DIR_FLOOD
     lmBlock = occludedBlockLight(lmBlock, playerPos, flatNormal);
 #endif
-#if BLOCKLIGHT_STYLE == 1
+#if BLOCKLIGHT_STYLE >= 1
     float level = saturate(lmBlock) * 15.0;
     if (level <= 0.0) return vec3(0.0);
     BlockLight b = blockLightAt(playerPos, flatNormal, normal);
@@ -226,10 +233,10 @@ vec3 heldLight(vec3 playerPos, vec3 normal, int level, int id, float side) {
     vec3 toLight = heldLightPosition(side) - playerPos;
     float dist = length(toLight);
     float lm = saturate((float(level) - dist) / 15.0);
-    vec4 e = isEmitter(id) ? emitterLight(id) : vec4(blackbody(float(BLOCKLIGHT_TEMP)), 1.0);
+    vec4 e = isEmitter(id) ? emitterLight(id) : vec4(blockLightDefaultColor(), 1.0);
     float flicker = emitterFlickers(id) ? flameFlicker(3.0 + side) : 1.0;
     vec3 l = toLight / max(dist, 1e-3);
-#if BLOCKLIGHT_STYLE == 1
+#if BLOCKLIGHT_STYLE >= 1
     // The true distance to the hand is known: windowed inverse square from it, the
     // dimmer items (level < 15) as if they were further away.
     if (lm <= 0.0) return vec3(0.0);

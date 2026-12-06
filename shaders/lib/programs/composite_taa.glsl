@@ -37,7 +37,13 @@ float manualExposure() {
     float eyeBlock = saturate(float(eyeBrightnessSmooth.x) / 240.0);
     float indoor = 0.02 + 0.5 * BLOCKLIGHT_INTENSITY * pow(eyeBlock, 3.0);
     float illum = max(mix(indoor, outdoor, eyeSky * eyeSky), indoor) + 1e-5;
+#if CAVE_STYLE == 1 && defined WORLD_OVERWORLD
+    // Dark caves: the ceiling of the automatic adaptation in caves (see below).
+    float night = nightAmount(normalize(mat3(gbufferModelViewInverse) * sunPosition).y);
+    return clamp(0.9 * pow(illum, -0.8), 0.3, mix(30.0, caveMaxExposure(), caveAdaptation(night)));
+#else
     return clamp(0.9 * pow(illum, -0.8), 0.3, 30.0);
+#endif
 }
 
 #ifdef VSH
@@ -158,6 +164,9 @@ void main() {
     // averages a large block), weighted towards the center of the screen.
     float lod = max(log2(max(viewWidth, viewHeight)) - 4.0, 0.0);
     float sumLog = 0.0, sumW = 0.0;
+#if CAVE_STYLE == 1 && NIGHT_STYLE == 1 && defined WORLD_OVERWORLD
+    float litW = 0.0;  // weight of the samples lit well above moonlight (lamp light)
+#endif
     for (int y = 0; y < 5; ++y) {
         for (int x = 0; x < 7; ++x) {
             vec2 uv = (vec2(x, y) + 0.5) / vec2(7.0, 5.0);
@@ -168,6 +177,9 @@ void main() {
             float w = exp(-dot(c, c) * 4.0);
             sumLog += log2(max(lum, 1e-6)) * w;
             sumW += w;
+#if CAVE_STYLE == 1 && NIGHT_STYLE == 1 && defined WORLD_OVERWORLD
+            litW += w * smoothstep(0.006, 0.02, lum);
+#endif
         }
     }
     float avgLum = exp2(sumLog / max(sumW, 1e-6));
@@ -175,12 +187,26 @@ void main() {
     // In the dark the eye adapts less than a camera would: lights stay lights.
     float slope = 0.75;
     float maxExposure = 32.0;
+#if CAVE_STYLE == 1 && defined WORLD_OVERWORLD
+    // Dark caves: in the dark the eye stops adapting well before a camera would (pupil
+    // at its widest, slow and partial rod adaptation): an unlit cave stays near black,
+    // a torch-lit cave a dark space with warm pools of light, a lamp-lit room or village
+    // square at night is not lifted to daylight.
+  #if NIGHT_STYLE == 1
+    // Everywhere: the night vision regime below raises the ceiling again for views lit
+    // by the night sky only (moonlit landscapes), not for lamp-lit ones.
+    maxExposure = caveMaxExposure();
+  #else
+    // Outdoors at night the classic night keeps its adaptation.
+    maxExposure = mix(32.0, caveMaxExposure(), caveAdaptation(nightAmount(normalize(mat3(gbufferModelViewInverse) * sunPosition).y)));
+  #endif
+#endif
 #ifdef USE_INDOOR_ADAPTATION
     // In a room by day the eye is in daylight vision and adapts fully to the room: the
     // room reads, the patch of sun and the windows stay far brighter (and bloom).
     float indoor = indoorDaylight();
     slope = mix(0.75, 1.0, indoor);
-    maxExposure = mix(32.0, 64.0, indoor);
+    maxExposure = mix(maxExposure, 64.0, indoor);
 #endif
 #if UNDERWATER_STYLE == 1
     // Under water the eye adapts only in part: the depths stay dark blue, the surface
@@ -200,6 +226,13 @@ void main() {
     // is seen with the cones and keeps the classic adaptation.
     float nightOut = nightAmount(normalize(mat3(gbufferModelViewInverse) * sunPosition).y) * smoothstep(0.1, 0.6, eyeSkyLight())
                    * (1.0 - smoothstep(0.0012, 0.004, avgLum));
+  #if CAVE_STYLE == 1
+    // Dark caves: a view with a fair share of lamp-lit surfaces (well above any moonlit
+    // ground) is also seen with the cones. The log-average alone takes a lamp-lit room or
+    // square for a moonlit view (its dark corners and the night sky weigh as much as the
+    // lit floor), and would lift it to daylight.
+    nightOut *= 1.0 - smoothstep(0.1, 0.3, litW / max(sumW, 1e-6));
+  #endif
     if (nightOut > 0.0) {
         target *= mix(1.0, 1.3 * NIGHT_BRIGHTNESS, nightOut);
         // The eye never fully adapts: a moonless night stays dark (the full moon does not

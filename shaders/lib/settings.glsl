@@ -15,18 +15,28 @@
 // Look of the block light (lib/lighting/lighting.glsl, blocklight.glsl, emitters.glsl):
 // 0 = classic (vanilla level -> soft curve, glowing blocks follow the eye halfway),
 // 1 = realistic (windowed inverse square with a short bounced tail, faces turned away
-// from the lamp darker, white-hot centers, lamp blocks keep their texture).
-#define BLOCKLIGHT_STYLE 1 // [0 1]
-// Realistic style: soft light bounced around the lamps (0 = direct light only).
+// from the lamp darker, white-hot centers, lamp blocks keep their texture),
+// 2 = soft (the realistic light with a wide source and a long gentle tail: moderate warm
+// pools without a hot core, warm-yellow flames, softly glowing flames and furnaces).
+#define BLOCKLIGHT_STYLE 2 // [0 1 2]
+// Realistic and soft styles: soft light bounced around the lamps (0 = direct light only).
 #define BLOCKLIGHT_BOUNCE 1.0 // [0.0 0.5 1.0 1.5 2.0]
-// Realistic style: color saturation of the block light (1 = pure color temperature).
+// Realistic and soft styles: color saturation of the block light (1 = pure color temperature).
 #define BLOCKLIGHT_SATURATION 1.0 // [0.5 0.6 0.7 0.8 0.9 1.0 1.1 1.2]
-// Realistic style, colored lights (High, Ultra): probes in the light volume find how far
+// Realistic and soft styles, colored lights (High, Ultra): probes in the light volume find how far
 // the lamp really is (0 = off: diamond-shaped pools of vanilla light, smooth everywhere;
 // 1 = rounder pools, a few dark patches in rough caves; 2 = also the exact direction of
 // the lamp, more patches where several lights meet). Off by default.
 #define BLOCKLIGHT_PROBES 0 // [0 1 2]
 #define MIN_LIGHT 1.0 // [0.0 0.5 1.0 2.0 4.0]
+// Caves (lib/programs/composite_taa.glsl, lib/lighting/lighting.glsl): 0 = classic (the
+// eye adaptation lifts a dark cave or a lamp-lit room almost to daylight), 1 = dark caves
+// (the adaptation falls short in the dark, as the eye's does: unlit caves stay near
+// black, lamps make warm pools in a dark space; outdoors at night is left to NIGHT_STYLE).
+#define CAVE_STYLE 1 // [0 1]
+// Dark caves (CAVE_STYLE 1): how far the eye adaptation falls short in the dark
+// (each step of 0.5 = one stop darker caves and lamp-lit rooms).
+#define CAVE_DARKNESS 1.0 // [0.5 0.75 1.0 1.25 1.5 2.0]
 #define VANILLA_AO 0.85 // [0.0 0.25 0.5 0.75 0.85 1.0]
 #define COLORED_LIGHTS
 #define COLORED_LIGHTS_RANGE 0 // [0 1]

@@ -81,6 +81,17 @@ float eyeSkyLight() {
 #endif
 }
 
+// Dark caves (CAVE_STYLE 1, Overworld). The eye cannot gain as much in the dark as a
+// camera: in a cave or a lamp-lit room its adaptation stops CAVE_DARKNESS x 2 stops short
+// of the classic ceiling (32). Outdoors at night the night vision model of NIGHT_STYLE
+// keeps the adaptation (moonlit landscapes). `night` = nightAmount() of the sun.
+float caveAdaptation(float night) {
+    return 1.0 - night * smoothstep(0.1, 0.6, eyeSkyLight());
+}
+float caveMaxExposure() {
+    return 32.0 * exp2(-2.0 * CAVE_DARKNESS);
+}
+
 #define viewSize vec2(viewWidth, viewHeight)
 #define texelSize (1.0 / vec2(viewWidth, viewHeight))
 
