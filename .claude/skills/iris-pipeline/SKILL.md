@@ -10,7 +10,7 @@ description: Structure d'un shader pack Iris/OptiFine pour Solstice (programmes,
 shaders/
   shaders.properties      # options, profils, buffers, custom uniforms, images
   dimension.properties    # mappe les dimensions (vanilla + moddées) vers les dossiers
-  lang/en_US.lang, fr_FR.lang
+  lang/en_US.lang (anglais, repli pour toutes les langues), fr_FR.lang (+ fr_CA/fr_CH copiés par tools/sync_lang.py)
   lib/                    # code partagé, inclus avec #include "/lib/..."
     settings.glsl         # TOUS les #define d'options, un seul endroit
     common/  atmosphere/  lighting/  shadows/  water/  clouds/  post/
@@ -31,6 +31,9 @@ Rappel : quand un dossier `worldX` existe, seul son contenu est chargé pour cet
 4. `deferred*` : AO (GTAO/SSAO), éclairage des opaques, ciel/atmosphère dans une petite LUT.
 5. `gbuffers_water` / translucides : eau, verre, glace.
 6. `composite*` : réflexions (SSR), brouillard volumétrique + godrays, nuages volumétriques (demi-résolution), TAA, bloom (chaîne de downsample), exposition automatique.
+   Numérotation actuelle : `composite` (lumière volumétrique), `composite1` (nuages), `composite2` (passe principale : eau, verre, réflexions, pluie), `composite3`–`composite5` (DOF : préfiltre demi-résolution, gather, résolution ; désactivées sans DOF), `composite6` (TAA), `composite7` (flou de mouvement), `composite8` (bloom : tuiles, demi-résolution), `composite9` (bloom : somme des niveaux grossiers au 1/4 de résolution, lue par `final` ; halos des lampes dans le brouillard), `composite10`–`composite12` (exposition locale : statistiques au 1/8 de résolution dans `colortex13`, flou séparable, coefficients du filtre guidé ; désactivées sans LOCAL_EXPOSURE).
+   `deferred1` (demi-résolution) regroupe le path tracing d'Ultra, le rebond du soleil, les ombres des lampes (`colortex12`) et la GI en espace écran (`colortex14`).
+   La pluie proche passe par `gbuffers_weather` avec un geometry shader (`.gsh`, étages « vgf » dans `tools/gen_programs.py`).
 7. `final` : tonemap, étalonnage couleur, netteté légère.
 
 Documenter dans `lib/common/buffers.glsl` le rôle et le format de **chaque** colortex (ex. `colortex0 = RGBA16F scene HDR`). Un buffer sans entrée dans ce tableau est interdit.
@@ -47,3 +50,14 @@ Ciel noir étoilé spécifique, lumière directionnelle froide et diffuse, brume
 - Profils : `profile.PERFORMANCE`, `profile.MEDIUM`, `profile.HIGH`, `profile.ULTRA` (contenu défini par le skill `gpu-budget`).
 - Désactiver un programme entier via `program.<nom>.enabled=<OPTION>` plutôt qu'un `if` dans le shader quand un effet est coupé.
 - Traductions FR et EN pour chaque option.
+
+## Pièges vérifiés dans le code d'Iris
+- Uniforms personnalisés : `uniform.<type>.<nom> = <expression>` (avec des points). Écrit `uniform.float nom = …`, Iris écarte la ligne sans erreur et la valeur reste à 0. Le validateur le refuse.
+- Iris passe les sources au préprocesseur avant de lire `RENDERTARGETS` : un programme à variantes peut en porter un par branche `#ifdef`.
+
+## Terrain lointain (Distant Horizons, Voxy)
+- Sans pack de ressources, Iris remplit `normals` d'une normale plate (127, 127, 255, 255) et `specular` de zéros (`PBRType.java`) : « pas de données PBR » = spéculaire nul **et** normale plate, pas une normale nulle.
+- Terrain lointain : pas de carte d'ombres ; ses ombres viennent d'une marche en espace écran (`lodShadow`, `lib/common/lod.glsl`, option `LOD_SHADOWS`).
+- Distant Horizons : programmes `dh_terrain`, `dh_water`, `dh_generic` (source `lib/programs/dh_terrain.glsl`), pas de `dh_shadow`.
+- Voxy : `voxy.json`, `voxy_opaque.glsl`, `voxy_translucent.glsl` dans chaque dossier de dimension, générés par `tools/gen_programs.py` (source `lib/voxy/surface.glsl`). Pas de `#version`, pas de déclaration d'uniform, pas de commentaire dans le JSON.
+- Les deux écrivent le même g-buffer que le terrain du jeu ; les passes lisent leur profondeur via `lib/common/lod.glsl`. Voxy dessine ses LOD translucides avant les passes différées, Distant Horizons après.

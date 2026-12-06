@@ -1,17 +1,17 @@
 ---
 name: gpu-budget
-description: Règles de performance et contenu des presets de Solstice (Performance, Moyen, Haute, Ultra), avec la RTX 5060 comme GPU de référence. À utiliser avant d'ajouter un effet coûteux, en optimisant, ou en modifiant les profils.
+description: Règles de performance et contenu des presets de Solstice (Performance, Moyen, Haute, Ultra), pour une gamme de GPU (le pack est destiné à être publié). À utiliser avant d'ajouter un effet coûteux, en optimisant, ou en modifiant les profils.
 ---
 
 # Budget GPU de Solstice
 
-## Cibles de départ (RTX 5060, 1080p, render distance 16)
-Ce sont des objectifs à confirmer avec les mesures du joueur, pas des garanties :
-- Performance : 144+ FPS
-- Moyen : 100+ FPS
-- Haute : 75+ FPS
-- Ultra : 60+ FPS
-Si une phase fait chuter le preset Haute sous sa cible, on optimise avant de passer à la suite.
+## À qui s'adresse chaque preset
+Le pack sera publié : aucun preset n'est calé sur une carte graphique précise, et aucun chiffre de FPS n'est annoncé sans mesure en jeu.
+- Performance : GPU modestes ou intégrés. Rien de coûteux, tout ce qui est facultatif est coupé.
+- Moyen : cartes d'entrée de gamme récentes.
+- Haute : cartes de milieu de gamme. C'est le rendu de référence du pack.
+- Ultra : haut de gamme (path tracing, reflets tracés).
+Un nouvel effet coûteux est coupé dans Performance, et son coût est borné (distance, nombre de pas, demi-résolution) pour les autres. Si une phase alourdit nettement Haute, on optimise avant de passer à la suite.
 
 ## Règles d'optimisation
 1. **Demi-résolution + temporel** pour tout ce qui est flou par nature : godrays/brouillard volumétrique, nuages, AO, SSR rugueuses. Upscale bilatéral guidé par la profondeur.
