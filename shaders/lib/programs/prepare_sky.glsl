@@ -8,6 +8,7 @@
 #include "/lib/common/noise.glsl"
 #include "/lib/atmosphere/atmosphere.glsl"
 #include "/lib/atmosphere/dimension_fog.glsl"
+#include "/lib/atmosphere/end_planet.glsl"
 
 #ifdef VSH
 flat out vec3 sunDir;
@@ -89,6 +90,8 @@ vec3 dimensionAmbient() {
 vec3 dimensionSky(vec3 dir) {
   #ifdef WORLD_NETHER
     return dimensionAmbient() * (0.6 + 0.4 * saturate(-dir.y * 0.5 + 0.5));
+  #elif END_STYLE == 1
+    return endSpaceGradient(dir);
   #else
     float h = dir.y * 0.5 + 0.5;
     return mix(vec3(0.004, 0.002, 0.006), vec3(0.012, 0.007, 0.02), h);
@@ -109,8 +112,29 @@ void main() {
     vec3 endLight = vec3(0.80, 0.78, 1.0) * 0.55;
     if (px.x == SKYC_SUN || px.x == SKYC_LIGHT) result = endLight;
   #endif
+  #if defined WORLD_END && END_STYLE == 1
+    // Deep sky: the light comes from the sky above, the void below is dark. Upward faces
+    // of the island get much more ambient light than the undersides, and shaded stone
+    // keeps its relief.
+    vec3 sh0 = amb * 1.3;
+    vec3 shY = amb * 1.0;
+    #ifdef END_PLANET
+    // Planetshine: the disk of the planet as a small, faint light source (L1 projection of
+    // a clamped cosine: 1/4 + n.l / 2).
+    vec3 shine = END_PLANET_MEAN * END_PLANET_SOLID_ANGLE * RCP_PI * 1.5;
+    sh0 += shine * 0.25;
+    #endif
+    if (px.x == SKYC_SH0) result = sh0;
+    if (px.x == SKYC_SH2) result = shY;
+    #ifdef END_PLANET
+    if (px.x == SKYC_SH1) result = shine * 0.5 * END_PLANET_DIR.x;
+    if (px.x == SKYC_SH2) result = shY + shine * 0.5 * END_PLANET_DIR.y;
+    if (px.x == SKYC_SH3) result = shine * 0.5 * END_PLANET_DIR.z;
+    #endif
+  #else
     if (px.x == SKYC_SH0) result = amb;
     if (px.x == SKYC_SH2) result = amb * 0.25;
+  #endif
     if (px.x == SKYC_FOG || px.x == SKYC_ZENITH) result = amb;
     outData = vec4(result, 1.0);
 }

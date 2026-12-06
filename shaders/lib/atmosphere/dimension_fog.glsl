@@ -57,8 +57,32 @@ float endFogDensity(vec3 worldPos) {
     // Wisps: the layers are torn by slow 3D noise.
     vec3 q = worldPos * vec3(0.022, 0.06, 0.022) + vec3(frameTimeCounter * 0.004, 0.0, 0.0);
     layers *= 0.2 + 1.6 * smoothstep(0.3, 0.75, valueNoise3(q) * 0.7 + valueNoise3(q * 2.9 + 3.3) * 0.3);
+#if END_STYLE == 1
+    // Deep sky: the thin haze everywhere fades out high above the islands, so the sky
+    // stays dark behind the upper layers.
+    return (0.0003 * (1.0 - 0.75 * smoothstep(90.0, 170.0, worldPos.y)) + layers) * END_FOG_DENSITY;
+#else
     return (0.0003 + layers) * END_FOG_DENSITY;
+#endif
 }
+
+#if END_STYLE == 1
+// Share of the light of the sky and of the End light that reaches the haze at height y
+// (END_STYLE 1): the layers above shade the void below them, so the haze darkens with
+// depth and the void looks bottomless.
+float endHazeLight(float y) {
+    return mix(0.06, 1.0, smoothstep(-10.0, 62.0, y));
+}
+#endif
+
+#if END_STYLE == 1
+// Background of the End sky (END_STYLE 1): violet-black space, a faint glow of the haze
+// layers towards the horizon, a darker abyss below. Also the far sky of the sky LUT.
+vec3 endSpaceGradient(vec3 dir) {
+    vec3 sky = vec3(0.0010, 0.00065, 0.0017) * (1.0 - 0.6 * smoothstep(0.0, -0.9, dir.y));
+    return sky + vec3(0.0016, 0.0009, 0.0024) * exp(-abs(dir.y - 0.02) * 7.0);
+}
+#endif
 
 // Current End flash (vanilla 1.21.9+, exposed by Iris): intensity 0-1 and world direction.
 float endFlash() {
