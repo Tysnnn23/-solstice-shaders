@@ -19,6 +19,7 @@ Solstice aims for natural light rather than a filter: a physically based sky, su
 - [Profiles](#profiles)
 - [Installation](#installation)
 - [Credits](#credits)
+- [License](#license)
 
 ## Requirements
 - Minecraft Java **26.2**
@@ -81,3 +82,6 @@ The profiles are not tuned for any specific graphics card. Performance targets m
 
 ## Credits
 Solstice is written from scratch. It takes visual inspiration from Photon, Complementary Unbound, Chocapic13, BSL, Bliss, Solas, Super Duper Vanilla and Derivative, studied through gameplay and public screenshots. No code from other packs was used. The scientific references behind each effect are listed in `CREDITS.md`.
+
+## License
+All rights reserved, with permissions: play, screenshots, videos and streams (monetized or not), personal modifications, and unmodified inclusion in modpacks that download it from the official page are allowed. Re-uploading, publishing modified versions, reusing the code or logo, and selling it require written permission. See `LICENSE`.

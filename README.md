@@ -66,4 +66,6 @@ Le menu donne des boutons cliquables pour aller à chaque zone, changer l'heure 
 Les règles du projet sont dans `CLAUDE.md`, les skills dans `.claude/skills/`.
 
 ## Licence
-Pas encore choisie par l'auteur (voir `CREDITS.md` pour les licences des projets dont Solstice s'inspire).
+Licence personnelle, tous droits réservés : voir `LICENSE`. En résumé :
+- autorisé : jouer avec, faire des captures, vidéos et streams (même monétisés), le modifier pour soi, l'inclure non modifié dans un modpack qui le télécharge depuis sa page officielle ;
+- interdit sans permission écrite : le republier (modifié ou non), publier une version modifiée, reprendre son code ou son logo, le vendre, se l'attribuer.

@@ -69,3 +69,7 @@ Requires an OpenGL-capable GPU. Iris does not support Vulkan on 26.2.
 ---
 
 Solstice is written from scratch. It takes visual inspiration from Photon, Complementary Unbound, Chocapic13, BSL, Bliss, Solas, Super Duper Vanilla and Derivative, studied only through gameplay and public screenshots. No code from other packs is used.
+
+## 📜 License
+All rights reserved, with permissions. You may play with Solstice, make screenshots, videos and streams (monetized or not), modify it for your own use, and include it unmodified in modpacks that download it from this page. You may not re-upload it, publish modified versions, reuse its code or logo, or sell it without written permission. See the LICENSE file for the full text.
+
