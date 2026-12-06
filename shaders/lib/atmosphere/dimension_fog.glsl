@@ -63,9 +63,13 @@ float endFogDensity(vec3 worldPos) {
     layers *= 0.2 + 1.6 * smoothstep(0.3, 0.75, valueNoise3(q) * 0.7 + valueNoise3(q * 2.9 + 3.3) * 0.3);
 #endif
 #if END_STYLE == 1
-    // Deep sky: the thin haze everywhere fades out high above the islands, so the sky
-    // stays dark behind the upper layers.
-    return (0.0003 * (1.0 - 0.75 * smoothstep(90.0, 170.0, worldPos.y)) + layers) * END_FOG_DENSITY;
+    // Deep sky: the haze is a layer that thins with altitude above the islands (scale
+    // height 16 blocks over y = 70, nothing at all above y = 170). A ray looking up from
+    // the island leaves it within a few dozen blocks: optical depth ~0.03 at 30 degrees,
+    // so the planet and the stars stay crisp, while the void below and the horizon keep
+    // their haze. (The upper layers at 86 and 130 are kept, thinned by the same law.)
+    float aloft = exp(-max(worldPos.y - 70.0, 0.0) / 16.0) * (1.0 - smoothstep(140.0, 170.0, worldPos.y));
+    return (0.0003 + layers) * aloft * END_FOG_DENSITY;
 #else
     return (0.0003 + layers) * END_FOG_DENSITY;
 #endif
