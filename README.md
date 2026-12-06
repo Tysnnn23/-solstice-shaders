@@ -1,5 +1,7 @@
 # Solstice Shaders
 
+<p align="center"><img src="assets/logo/solstice-logo-stacked.png" alt="Solstice" width="320"></p>
+
 Shader pack réaliste pour **Minecraft Java 26.2**, chargé par **Iris 1.11+** (Sodium requis), rendu OpenGL.
 Inspiré de Photon, Complementary Unbound et Chocapic13, mais écrit de zéro (voir `CREDITS.md`).
 
@@ -53,6 +55,7 @@ Les profils ne visent pas une carte graphique précise : Performance pour les ma
 Le menu donne des boutons cliquables pour aller à chaque zone, changer l'heure (de l'aube à minuit, ou la figer) et la météo (pluie, orage). Zones : maison à lampes (fuite de lumière), maison ouverte, maison à porte en chêne (lumière par les trous), salon éclairé par ses vitres (soleil du matin et du soir), galerie des reflets (sol poli, métaux), boîte de Cornell et pièce éclairée par un trou (path tracing), tunnel de 22 lumières colorées, cubes de verre, salle des vitraux (godrays colorés), murs de verre, matériaux, 6 lacs de biomes différents, mer avec ponton, laboratoire d'ombres, forêt, grotte souterraine avec puits de lumière.
 
 ## Développement
+- `python3 tools/logo/make_logo.py` : régénère le logo (`assets/logo/`, SVG et PNG).
 - `python3 tools/validate.py` : compile chaque programme pour chaque profil (glslang), vérifie le menu, les traductions et les buffers. `--gl` compile aussi avec le pilote OpenGL.
 - `python3 tools/gen_programs.py` : régénère les fichiers fins `world*/` à partir de `shaders/lib/programs/`.
 - `python3 tools/gen_noise.py` : régénère la texture de bruit 3D des nuages.

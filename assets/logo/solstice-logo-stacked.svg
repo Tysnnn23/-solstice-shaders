@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 777 742" width="777" height="742"><g transform="translate(132.5 40)">
+  <defs>
+    <clipPath id="discs"><circle cx="256" cy="256" r="236"/></clipPath>
+    <clipPath id="aboves"><rect x="0" y="0" width="512" height="300"/></clipPath>
+    <linearGradient id="skys" x1="0" y1="20" x2="0" y2="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0a1230"/>
+      <stop offset="0.42" stop-color="#2b2a5c"/>
+      <stop offset="0.72" stop-color="#9a4a5a"/>
+      <stop offset="0.9" stop-color="#e2804a"/>
+      <stop offset="1" stop-color="#ffbf6e"/>
+    </linearGradient>
+    <linearGradient id="seas" x1="0" y1="300" x2="0" y2="492" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2a2a52"/>
+      <stop offset="0.3" stop-color="#121a3a"/>
+      <stop offset="1" stop-color="#050816"/>
+    </linearGradient>
+    <radialGradient id="suns" cx="256" cy="294" r="84" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fffaf0"/>
+      <stop offset="0.55" stop-color="#ffe3a6"/>
+      <stop offset="1" stop-color="#ffa95a"/>
+    </radialGradient>
+    <radialGradient id="glows" cx="256" cy="300" r="210" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffc27a" stop-opacity="0.75"/>
+      <stop offset="0.3" stop-color="#ff9a5a" stop-opacity="0.34"/>
+      <stop offset="0.6" stop-color="#ff8a50" stop-opacity="0.1"/>
+      <stop offset="1" stop-color="#ff7a4a" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="refls" cx="256" cy="300" r="1" gradientUnits="userSpaceOnUse"
+        gradientTransform="translate(256 300) scale(150 120) translate(-256 -300)">
+      <stop offset="0" stop-color="#ffb066" stop-opacity="0.45"/>
+      <stop offset="0.5" stop-color="#ff9a58" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#ff9050" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="glints" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffb05a" stop-opacity="0.55"/>
+      <stop offset="0.5" stop-color="#fff0c8"/>
+      <stop offset="1" stop-color="#ffb05a" stop-opacity="0.55"/>
+    </linearGradient>
+    <linearGradient id="rims" x1="0" y1="0" x2="0" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#6d74a8"/>
+      <stop offset="0.58" stop-color="#ffcf8a"/>
+      <stop offset="1" stop-color="#3a4270"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#discs)">
+    <rect x="0" y="0" width="512" height="300" fill="url(#skys)"/>
+    <circle cx="150" cy="120" r="2.2" fill="#fff4dd" opacity="0.92"/><circle cx="196" cy="86" r="1.4" fill="#fff4dd" opacity="0.78"/><circle cx="318" cy="96" r="1.8" fill="#fff4dd" opacity="0.85"/><circle cx="362" cy="140" r="1.3" fill="#fff4dd" opacity="0.77"/><circle cx="244" cy="64" r="1.2" fill="#fff4dd" opacity="0.75"/><circle cx="122" cy="178" r="1.1" fill="#fff4dd" opacity="0.73"/><circle cx="398" cy="196" r="1.0" fill="#fff4dd" opacity="0.72"/><circle cx="286" cy="150" r="0.9" fill="#fff4dd" opacity="0.70"/>
+    <rect x="0" y="300" width="512" height="212" fill="url(#seas)"/>
+    <rect x="0" y="0" width="512" height="300" fill="url(#glows)"/>
+    <ellipse cx="256" cy="306" rx="150" ry="120" fill="url(#refls)"/>
+    <g clip-path="url(#aboves)"><circle cx="256" cy="300" r="84" fill="url(#suns)"/></g>
+    <rect x="0" y="299.25" width="512" height="1.5" fill="#ffd9a0" opacity="0.8"/>
+    <rect x="186.0" y="307.2" width="140.0" height="5.5" rx="2.75" fill="url(#glints)" opacity="1.00"/><rect x="200.0" y="319.2" width="69.4" height="5.5" rx="2.75" fill="url(#glints)" opacity="0.95"/><rect x="278.4" y="319.2" width="33.6" height="5.5" rx="2.75" fill="url(#glints)" opacity="0.95"/><rect x="188.0" y="332.2" width="38.1" height="5.5" rx="2.75" fill="url(#glints)" opacity="0.85"/><rect x="239.7" y="332.2" width="68.0" height="5.5" rx="2.75" fill="url(#glints)" opacity="0.85"/><rect x="315.8" y="332.2" width="16.3" height="5.5" rx="2.75" fill="url(#glints)" opacity="0.85"/><rect x="214.0" y="345.8" width="52.1" height="4.5" rx="2.25" fill="url(#glints)" opacity="0.75"/><rect x="272.8" y="345.8" width="25.2" height="4.5" rx="2.25" fill="url(#glints)" opacity="0.75"/><rect x="202.0" y="359.8" width="30.2" height="4.5" rx="2.25" fill="url(#glints)" opacity="0.62"/><rect x="243.0" y="359.8" width="54.0" height="4.5" rx="2.25" fill="url(#glints)" opacity="0.62"/><rect x="303.5" y="359.8" width="13.0" height="4.5" rx="2.25" fill="url(#glints)" opacity="0.62"/><rect x="225.0" y="374.8" width="38.4" height="4.5" rx="2.25" fill="url(#glints)" opacity="0.52"/><rect x="268.4" y="374.8" width="18.6" height="4.5" rx="2.25" fill="url(#glints)" opacity="0.52"/><rect x="214.0" y="389.8" width="23.5" height="4.5" rx="2.25" fill="url(#glints)" opacity="0.42"/><rect x="245.9" y="389.8" width="42.0" height="4.5" rx="2.25" fill="url(#glints)" opacity="0.42"/><rect x="293.0" y="389.8" width="10.1" height="4.5" rx="2.25" fill="url(#glints)" opacity="0.42"/><rect x="234.0" y="405.8" width="27.3" height="4.5" rx="2.25" fill="url(#glints)" opacity="0.32"/><rect x="264.8" y="405.8" width="13.2" height="4.5" rx="2.25" fill="url(#glints)" opacity="0.32"/><rect x="227.0" y="422.8" width="16.2" height="4.5" rx="2.25" fill="url(#glints)" opacity="0.24"/><rect x="249.0" y="422.8" width="29.0" height="4.5" rx="2.25" fill="url(#glints)" opacity="0.24"/><rect x="281.5" y="422.8" width="7.0" height="4.5" rx="2.25" fill="url(#glints)" opacity="0.24"/><rect x="242.0" y="440.8" width="17.4" height="4.5" rx="2.25" fill="url(#glints)" opacity="0.16"/><rect x="261.6" y="440.8" width="8.4" height="4.5" rx="2.25" fill="url(#glints)" opacity="0.16"/>
+  </g>
+  <circle cx="256" cy="256" r="240" fill="none" stroke="url(#rims)" stroke-width="7"/>
+</g><g transform="translate(39.95253906250002 622)"><path d="M34.375 81.318359375C51.77734375 81.318359375 63.37890625 71.9189453125 63.37890625 58.0078125C63.37890625 46.8359375 56.07421875 39.9609375 40.498046875 36.09375L31.4208984375 33.837890625C19.8193359375 30.9375 15.361328125 27.3388671875 15.361328125 21.1083984375C15.361328125 13.1591796875 22.7197265625 7.5732421875 33.0859375 7.5732421875C43.935546875 7.5732421875 50.9716796875 13.642578125 51.5625 23.6328125H61.123046875C60.693359375 8.271484375 50.05859375 -1.2890625 33.408203125 -1.2890625C16.7041015625 -1.2890625 5.80078125 7.7880859375 5.80078125 21.591796875C5.80078125 32.4951171875 12.568359375 38.8330078125 28.896484375 42.861328125L37.8662109375 45.0634765625C49.4140625 47.91015625 53.7109375 51.77734375 53.7109375 58.4375C53.7109375 67.03125 46.0302734375 72.509765625 34.375 72.509765625C21.5380859375 72.509765625 14.072265625 65.6884765625 14.072265625 54.248046875H4.189453125C4.189453125 70.8984375 15.8984375 81.318359375 34.375 81.318359375Z M135.1646484375 81.318359375C156.38046875 81.318359375 171.526953125 64.0771484375 171.526953125 40.068359375C171.526953125 15.9521484375 156.38046875 -1.2890625 135.1646484375 -1.2890625C113.948828125 -1.2890625 98.80234375 15.9521484375 98.80234375 40.068359375C98.80234375 64.0771484375 113.948828125 81.318359375 135.1646484375 81.318359375ZM135.1646484375 72.294921875C120.608984375 72.294921875 108.4703125 60.80078125 108.4703125 40.068359375C108.4703125 19.228515625 120.608984375 7.734375 135.1646484375 7.734375C149.6666015625 7.734375 161.858984375 19.228515625 161.858984375 40.068359375C161.858984375 60.80078125 149.6666015625 72.294921875 135.1646484375 72.294921875Z M210.71015625 80.029296875H258.942578125V71.435546875H220.378125V0.0H210.71015625Z M322.403125 81.318359375C339.80546875 81.318359375 351.40703125 71.9189453125 351.40703125 58.0078125C351.40703125 46.8359375 344.10234375 39.9609375 328.526171875 36.09375L319.4490234375 33.837890625C307.8474609375 30.9375 303.389453125 27.3388671875 303.389453125 21.1083984375C303.389453125 13.1591796875 310.7478515625 7.5732421875 321.1140625 7.5732421875C331.963671875 7.5732421875 338.9998046875 13.642578125 339.590625 23.6328125H349.151171875C348.721484375 8.271484375 338.08671875 -1.2890625 321.436328125 -1.2890625C304.7322265625 -1.2890625 293.82890625 7.7880859375 293.82890625 21.591796875C293.82890625 32.4951171875 300.596484375 38.8330078125 316.924609375 42.861328125L325.8943359375 45.0634765625C337.4421875 47.91015625 341.7390625 51.77734375 341.7390625 58.4375C341.7390625 67.03125 334.0583984375 72.509765625 322.403125 72.509765625C309.5662109375 72.509765625 302.100390625 65.6884765625 302.100390625 54.248046875H292.217578125C292.217578125 70.8984375 303.9265625 81.318359375 322.403125 81.318359375Z M384.68203124999997 8.59375H410.78554687499997V80.029296875H420.45351562499997V8.59375H446.44960937499997V0.0H384.68203124999997Z M493.15234374999994 0.0H483.48437499999994V80.029296875H493.15234374999994Z M569.3423828125 81.318359375C586.1001953125 81.318359375 599.4205078125 70.8984375 602.3208984375 54.248046875H592.491796875C589.7525390625 65.849609375 580.890234375 72.294921875 569.3423828125 72.294921875C552.4771484375 72.294921875 542.003515625 59.08203125 542.003515625 40.068359375C542.003515625 20.947265625 552.4771484375 7.734375 569.3423828125 7.734375C580.99765625 7.734375 589.8599609375 14.2333984375 592.4380859375 25.888671875H602.3208984375C599.366796875 9.1845703125 586.1001953125 -1.2890625 569.3423828125 -1.2890625C547.159765625 -1.2890625 532.335546875 15.8447265625 532.335546875 40.068359375C532.335546875 64.130859375 547.2134765625 81.318359375 569.3423828125 81.318359375Z M641.2892578125 80.029296875H693.33515625V71.435546875H650.9572265625V43.3447265625H690.219921875V34.7509765625H650.9572265625V8.59375H693.33515625V0.0H641.2892578125Z" fill="#f6e7cc"/></g></svg>

@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <clipPath id="disci"><circle cx="256" cy="256" r="236"/></clipPath>
+    <clipPath id="abovei"><rect x="0" y="0" width="512" height="300"/></clipPath>
+    <linearGradient id="skyi" x1="0" y1="20" x2="0" y2="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0a1230"/>
+      <stop offset="0.42" stop-color="#2b2a5c"/>
+      <stop offset="0.72" stop-color="#9a4a5a"/>
+      <stop offset="0.9" stop-color="#e2804a"/>
+      <stop offset="1" stop-color="#ffbf6e"/>
+    </linearGradient>
+    <linearGradient id="seai" x1="0" y1="300" x2="0" y2="492" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2a2a52"/>
+      <stop offset="0.3" stop-color="#121a3a"/>
+      <stop offset="1" stop-color="#050816"/>
+    </linearGradient>
+    <radialGradient id="suni" cx="256" cy="294" r="84" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fffaf0"/>
+      <stop offset="0.55" stop-color="#ffe3a6"/>
+      <stop offset="1" stop-color="#ffa95a"/>
+    </radialGradient>
+    <radialGradient id="glowi" cx="256" cy="300" r="210" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffc27a" stop-opacity="0.75"/>
+      <stop offset="0.3" stop-color="#ff9a5a" stop-opacity="0.34"/>
+      <stop offset="0.6" stop-color="#ff8a50" stop-opacity="0.1"/>
+      <stop offset="1" stop-color="#ff7a4a" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="refli" cx="256" cy="300" r="1" gradientUnits="userSpaceOnUse"
+        gradientTransform="translate(256 300) scale(150 120) translate(-256 -300)">
+      <stop offset="0" stop-color="#ffb066" stop-opacity="0.45"/>
+      <stop offset="0.5" stop-color="#ff9a58" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#ff9050" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="glinti" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffb05a" stop-opacity="0.55"/>
+      <stop offset="0.5" stop-color="#fff0c8"/>
+      <stop offset="1" stop-color="#ffb05a" stop-opacity="0.55"/>
+    </linearGradient>
+    <linearGradient id="rimi" x1="0" y1="0" x2="0" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#6d74a8"/>
+      <stop offset="0.58" stop-color="#ffcf8a"/>
+      <stop offset="1" stop-color="#3a4270"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#disci)">
+    <rect x="0" y="0" width="512" height="300" fill="url(#skyi)"/>
+    <circle cx="150" cy="120" r="2.2" fill="#fff4dd" opacity="0.92"/><circle cx="196" cy="86" r="1.4" fill="#fff4dd" opacity="0.78"/><circle cx="318" cy="96" r="1.8" fill="#fff4dd" opacity="0.85"/><circle cx="362" cy="140" r="1.3" fill="#fff4dd" opacity="0.77"/><circle cx="244" cy="64" r="1.2" fill="#fff4dd" opacity="0.75"/><circle cx="122" cy="178" r="1.1" fill="#fff4dd" opacity="0.73"/><circle cx="398" cy="196" r="1.0" fill="#fff4dd" opacity="0.72"/><circle cx="286" cy="150" r="0.9" fill="#fff4dd" opacity="0.70"/>
+    <rect x="0" y="300" width="512" height="212" fill="url(#seai)"/>
+    <rect x="0" y="0" width="512" height="300" fill="url(#glowi)"/>
+    <ellipse cx="256" cy="306" rx="150" ry="120" fill="url(#refli)"/>
+    <g clip-path="url(#abovei)"><circle cx="256" cy="300" r="84" fill="url(#suni)"/></g>
+    <rect x="0" y="299.25" width="512" height="1.5" fill="#ffd9a0" opacity="0.8"/>
+    <rect x="186.0" y="307.2" width="140.0" height="5.5" rx="2.75" fill="url(#glinti)" opacity="1.00"/><rect x="200.0" y="319.2" width="69.4" height="5.5" rx="2.75" fill="url(#glinti)" opacity="0.95"/><rect x="278.4" y="319.2" width="33.6" height="5.5" rx="2.75" fill="url(#glinti)" opacity="0.95"/><rect x="188.0" y="332.2" width="38.1" height="5.5" rx="2.75" fill="url(#glinti)" opacity="0.85"/><rect x="239.7" y="332.2" width="68.0" height="5.5" rx="2.75" fill="url(#glinti)" opacity="0.85"/><rect x="315.8" y="332.2" width="16.3" height="5.5" rx="2.75" fill="url(#glinti)" opacity="0.85"/><rect x="214.0" y="345.8" width="52.1" height="4.5" rx="2.25" fill="url(#glinti)" opacity="0.75"/><rect x="272.8" y="345.8" width="25.2" height="4.5" rx="2.25" fill="url(#glinti)" opacity="0.75"/><rect x="202.0" y="359.8" width="30.2" height="4.5" rx="2.25" fill="url(#glinti)" opacity="0.62"/><rect x="243.0" y="359.8" width="54.0" height="4.5" rx="2.25" fill="url(#glinti)" opacity="0.62"/><rect x="303.5" y="359.8" width="13.0" height="4.5" rx="2.25" fill="url(#glinti)" opacity="0.62"/><rect x="225.0" y="374.8" width="38.4" height="4.5" rx="2.25" fill="url(#glinti)" opacity="0.52"/><rect x="268.4" y="374.8" width="18.6" height="4.5" rx="2.25" fill="url(#glinti)" opacity="0.52"/><rect x="214.0" y="389.8" width="23.5" height="4.5" rx="2.25" fill="url(#glinti)" opacity="0.42"/><rect x="245.9" y="389.8" width="42.0" height="4.5" rx="2.25" fill="url(#glinti)" opacity="0.42"/><rect x="293.0" y="389.8" width="10.1" height="4.5" rx="2.25" fill="url(#glinti)" opacity="0.42"/><rect x="234.0" y="405.8" width="27.3" height="4.5" rx="2.25" fill="url(#glinti)" opacity="0.32"/><rect x="264.8" y="405.8" width="13.2" height="4.5" rx="2.25" fill="url(#glinti)" opacity="0.32"/><rect x="227.0" y="422.8" width="16.2" height="4.5" rx="2.25" fill="url(#glinti)" opacity="0.24"/><rect x="249.0" y="422.8" width="29.0" height="4.5" rx="2.25" fill="url(#glinti)" opacity="0.24"/><rect x="281.5" y="422.8" width="7.0" height="4.5" rx="2.25" fill="url(#glinti)" opacity="0.24"/><rect x="242.0" y="440.8" width="17.4" height="4.5" rx="2.25" fill="url(#glinti)" opacity="0.16"/><rect x="261.6" y="440.8" width="8.4" height="4.5" rx="2.25" fill="url(#glinti)" opacity="0.16"/>
+  </g>
+  <circle cx="256" cy="256" r="240" fill="none" stroke="url(#rimi)" stroke-width="7"/>
+</svg>
