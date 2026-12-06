@@ -6,6 +6,20 @@
 
 Solstice aims for natural light rather than a filter: a physically based sky, sunlight that fills a room through a single window, calm water that mirrors a low sun, and nights that are actually dark. Every effect has its own setting, and four profiles cover everything from modest GPUs to path tracing.
 
+## Contents
+- [Requirements](#requirements)
+- [Features](#features)
+  - [Sky and atmosphere](#sky-and-atmosphere)
+  - [Clouds and weather](#clouds-and-weather)
+  - [Light and shadows](#light-and-shadows)
+  - [Water](#water)
+  - [Nether and End](#nether-and-end)
+  - [Materials and post-processing](#materials-and-post-processing)
+  - [Compatibility](#compatibility)
+- [Profiles](#profiles)
+- [Installation](#installation)
+- [Credits](#credits)
+
 ## Requirements
 - Minecraft Java **26.2**
 - **Iris 1.11+** with **Sodium**

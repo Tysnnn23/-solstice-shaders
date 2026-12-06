@@ -1,0 +1,1 @@
+Realistic shader pack for Minecraft 26.2 (Iris): physical sky, soft shadows, sunlit rooms, calm water, dark nights, deep Nether and a ringed planet in the End. 4 profiles up to path tracing.
