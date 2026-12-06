@@ -2,6 +2,34 @@
 
 Format : une section par version, la plus récente en haut.
 
+## [1.15.0] — Eau qui coule réaliste, grottes sombres, lampes douces
+
+### Eau qui coule (option `WATER_FLOW_STYLE`, « Liquide » par défaut ; « Classique » = 1.14 à l'identique)
+- Fini les rayures blanches dures et les facettes en éclats de glace sur les cascades et les ruisseaux.
+- Chutes d'eau : rideau translucide et un peu blanchi par l'air, traînées douces qui descendent, ce qui est derrière est déformé à travers.
+- Eau en pente : surface lisse qui suit le courant, reflets adoucis, plus de plans clairs/sombres d'un bloc à l'autre.
+- Écume douce là où le courant est fort et au pied des chutes (`WATER_FLOW_FOAM`).
+- L'eau qui tombe a son propre identifiant dans `block.properties` ; l'eau calme est inchangée au pixel près.
+
+### Grottes (option `CAVE_STYLE`, « Sombres » par défaut, réglage `CAVE_DARKNESS`)
+- La cause : l'adaptation de l'œil pouvait multiplier la luminosité par 32 dans le noir. Sous terre elle est maintenant limitée (×8 par défaut), dehors rien ne change.
+- Une grotte sans lumière est presque noire (on devine encore les formes), une grotte éclairée garde des flaques de lumière dans le noir.
+- Plus de lumière de pièce qui fuit dans les grottes fermées ; une scène éclairée par des lampes la nuit n'est plus prise pour un clair de lune.
+
+### Torches, lanternes, fours (style `BLOCKLIGHT_STYLE` « Doux », par défaut)
+- Lumière plus douce : plus de cœur blanc brûlé près de la torche, décroissance longue et progressive.
+- Couleurs jaune chaud plutôt qu'orange foncé (torche, lanterne, feu de camp, glowstone).
+- Flammes et textures lumineuses moins éblouissantes, façade du four allumé qui rougeoie doucement.
+- Les anciens styles restent disponibles (Avancé → Rendus classiques).
+
+### Limites connues
+- Rien n'a été vu en jeu : banc de rendu logiciel uniquement, FPS non mesurés.
+- Le seuil « scène éclairée par des lampes » (nuit) est une estimation à confirmer en jeu.
+- La bouche du four reste un peu pâle ; les flaques de lumière gardent la forme en losange de l'éclairage vanilla.
+- De loin, une chute d'eau devient un ruban pâle assez uniforme ; pas encore de brume au pied des chutes.
+
+Bancs : `falls`, `falls_close`, `stream`, `cavern_dark`, `cavern_torches`, `cavern_furnace`, `cave`, `lamps_room`, `lamps_night`, `cornell_lamp`, `lights_row`, `lab_cave_mouth`, `noon`, `night`.
+
 ## [1.14.1] — Zip sans commentaires : Solstice-26.2-IRIS.zip
 
 - Le zip livré s'appelle désormais `Solstice-26.2-IRIS.zip`.

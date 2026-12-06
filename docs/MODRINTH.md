@@ -22,12 +22,14 @@ It aims for natural light rather than a filter: a physically based sky, sunlight
 - Sunlight in rooms: one window lights the whole room and picks up the colour of the walls
 - Block lights with the real colour of each source (torch, lantern, soul fire…), flickering flames, held-item light
 - Coloured lights that blend together without leaking through walls
+- Soft, warm torch and lantern light, and caves that stay genuinely dark
 - SSAO / GTAO, screen-space GI, and full path tracing on Ultra
 
 ## 🌊 Water
 - Gentle swell with broken reflections, deep dark water, colour by biome
 - Refraction, absorption and caustics
 - Sharp sun glints dancing on walls and under bridges
+- Translucent, aerated waterfalls and streams that follow the current, with soft foam
 - Underwater: deep blue tint, caustics on the seabed, light rays from the surface, Snell's window
 
 ## 🔥 Nether and End

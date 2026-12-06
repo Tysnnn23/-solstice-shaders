@@ -42,11 +42,13 @@ Solstice aims for natural light rather than a filter: a physically based sky, su
 - Shadows with a penumbra sized to the real sun: sharp at contact, soft further away. Coloured shadows and light shafts through stained glass, and light passing through leaves.
 - Sunlight in rooms: the sun patch from a window lights the whole room and picks up the colour of the walls and floor, while the eye adapts to the interior.
 - Block lights with the real colour of each source (torch, lantern, soul fire…), flickering flames and held-item light. Coloured lights blend together, but they do not leak through walls; they do pass through the holes of doors and trapdoors.
+- Soft, warm torch and lantern light, and caves that stay genuinely dark: the eye never adapts enough to make a cave look like daylight.
 - Ambient occlusion (SSAO / GTAO), screen-space GI, and full path tracing on the Ultra profile.
 
 ### Water
 - Gentle swell with broken reflections, deep dark water, refraction, absorption and colour by biome.
 - Caustics, and sharp sun glints that dance on walls and under bridges.
+- Translucent, aerated waterfalls and streams that follow the current, with soft foam.
 - Underwater view with a deep blue tint, caustics on the seabed, light rays from the surface and Snell's window.
 
 ### Nether and End
